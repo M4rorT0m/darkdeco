@@ -33,9 +33,10 @@ const SCENES := {
 	"rooftops": "res://rooftops/scene.gd",
 	"undercity": "res://undercity/scene.gd",
 	"interior": "res://interior/scene.gd",
+	"casino": "res://casino/scene.gd",
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
 }
-const SCENE_KEYS := ["city", "rooftops", "undercity", "interior"]   ## keys 1, 2, ...
+const SCENE_KEYS := ["city", "rooftops", "undercity", "interior", "casino"]   ## keys 1, 2, ...
 const FADE_TIME := 0.45
 
 var opts: Dictionary = {}
@@ -102,7 +103,11 @@ func _ready() -> void:
 		look.camera.position = Vector3(c[0], c[1], c[2])
 		look.camera.rotation = Vector3(deg_to_rad(c[4]), deg_to_rad(c[3]), 0.0)
 	else:
-		rig = load("res://scripts/camera_rig.gd").new()
+		# a scene may bring its own camera rig (config CAMERA_RIG; the casino's rail camera)
+		var rig_path := "res://scripts/camera_rig.gd"
+		if cfg.get_script_constant_map().has("CAMERA_RIG"):
+			rig_path = String(cfg.CAMERA_RIG)
+		rig = load(rig_path).new()
 		rig.name = "CameraRig"
 		add_child(rig)
 		rig.setup(look, cfg, opts)

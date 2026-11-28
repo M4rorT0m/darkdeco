@@ -45,13 +45,15 @@ static func profile_yaw(p: Vector3) -> float:
 
 func _make_player(test_script: String) -> void:
 	# the city's player cfg (scripts/actors/people.gd _make_player); no fog indoors, no lamp
-	var cfg := {
-		"coat": "#16191c", "hat": "#18140f", "skin": "#5e5650", "hand": "#3a3230", "hair": "#16120e",
+	var cfg := PersonRig.detective_look({
+		"coat": "#16191c", "hat": "#18140f", "skin": "#5e5650", "hand": "#544c47", "hair": "#16120e",
 		"trousers": "#1a1512", "shoes": "#120d0a",
 		"sweater": "#35242a", "shirt": "#7d7a74", "tie": "#4d1b1d",
 		"rx_coat": 0.0, "rx_hat": 0.0, "rx_skin": 0.0, "rx_legs": 0.0, "fog": 0.0,
 		"stride": 0.92, "arm_swing": 9.0, "lean": 3.0, "toe_off": 20.0, "head_pitch": 16.0,
-	}
+		# painted light from the pendant lamp (to his right, above)
+		"key": Vector3(0.6, 0.62, 0.5),
+	})
 	var rig := _new_rig(cfg, 1.0)
 	player = PlayerScript.new()
 	player.name = "Player"

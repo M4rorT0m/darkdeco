@@ -110,6 +110,7 @@ func _new_rig(cfg: Dictionary, scl: float) -> Node3D:
 			cfg[k] = Color.WHITE
 		for k in ["rx_coat", "rx_hat", "rx_skin", "rx_legs", "fog"]:
 			cfg[k] = 0.0
+		cfg["detail"] = 0     # a silhouette mask: no painted light or layers
 	var r: Node3D = PersonRig.new()
 	r.name = "Rig"
 	r.setup(world, cfg)
@@ -133,7 +134,7 @@ static func profile_yaw(p: Vector3) -> float:
 
 func _make_player(test_script: String) -> void:
 	var at := PLAYER_FEET + Vector3(0, 1.1, 0)
-	var cfg := _cfg_colors(_tuned("player", {
+	var cfg := PersonRig.detective_look(_cfg_colors(_tuned("player", {
 		# coat #16191c (dark core px 1080-1091 / 546-578), face #7f756c (1091,543) lit by the
 		# gooseneck lamp: baked, since the lamp's orange cannot give the painting's grey-beige
 		"coat": "#16191c", "hat": "#18140f", "skin": "#8a8076", "hand": "#4b4140", "hair": "#16120e",
@@ -141,7 +142,9 @@ func _make_player(test_script: String) -> void:
 		"trousers": "#1a1512", "shoes": "#120d0a",
 		"rx_coat": 0.03, "rx_hat": 0.04, "rx_skin": 0.12, "rx_legs": 0.10,
 		"stride": 0.92, "arm_swing": 9.0, "lean": 1.0, "toe_off": 20.0,
-	}), at)
+		# painted light from the gooseneck lamp over the walkway (to his right, above)
+		"key": Vector3(0.7, 0.55, 0.3),
+	}), at))
 	var rig := _new_rig(cfg, PLAYER_SCALE)
 	player = PlayerScript.new()
 	player.name = "Player"

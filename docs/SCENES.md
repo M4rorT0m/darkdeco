@@ -9,6 +9,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | `rooftops` | `rooftops/scene.gd` | the snowy high levels: rooftops, a skywalk, a super-red sky |
 | `undercity` | `undercity/scene.gd` | the snowy street at the canyon bottom: black foundations, mist, a thin sun shaft, a kiosk (key 3) |
 | `interior` | `interior/scene.gd` | first time inside: a Hopper-style room seen through a doorway, the murder scene (key 4) |
+| `charsheet` | `charsheet/scene.gd` | dev only, no key: the figure's character sheet (a turnaround row on a studio wall), rendered with `python charsheet/sheet.py OUT.png` |
 
 > **Never start Godot yourself.** The user is often playing fullscreen on this machine, and any
 > visible Godot window takes focus and kicks them out. Run the game only through
@@ -34,6 +35,9 @@ its own world, built after the previous one is freed, so the coordinates may ove
 
 The player is the node in group `"player"` (a CharacterBody3D using `scripts/actors/player.gd`
 with a `scripts/actors/person_rig.gd` rig; see `_make_player` in `scripts/actors/people.gd`).
+Pass the player's rig cfg through `PersonRig.detective_look(cfg)`, so every scene shows the
+same detective (the detailed coat, no face, his hat brim); add a `"key"` direction toward the
+scene's main light for the painted two-tone shading.
 After a switch, main.gd moves it to `SPAWNS[spawn]` and sets its `yaw`.
 
 ## Switching

@@ -98,7 +98,7 @@ func _tv(who: String, key: String, dflt: float) -> float:
 
 ## Colors are authored "as seen in the concept at the concept position": unfog them there.
 static func _cfg_colors(cfg: Dictionary, at: Vector3) -> Dictionary:
-	for k in ["coat", "hat", "skin", "hand", "hair", "trousers", "shoes"]:
+	for k in ["coat", "hat", "skin", "hand", "hair", "trousers", "shoes", "sweater", "shirt", "tie"]:
 		if cfg.has(k):
 			cfg[k] = Builder.unfog(cfg[k], at)
 	return cfg
@@ -106,7 +106,7 @@ static func _cfg_colors(cfg: Dictionary, at: Vector3) -> Dictionary:
 
 func _new_rig(cfg: Dictionary, scl: float) -> Node3D:
 	if _mask:
-		for k in ["coat", "hat", "skin", "hand", "hair", "trousers", "shoes"]:
+		for k in ["coat", "hat", "skin", "hand", "hair", "trousers", "shoes", "sweater", "shirt", "tie"]:
 			cfg[k] = Color.WHITE
 		for k in ["rx_coat", "rx_hat", "rx_skin", "rx_legs", "fog"]:
 			cfg[k] = 0.0
@@ -137,6 +137,7 @@ func _make_player(test_script: String) -> void:
 		# coat #16191c (dark core px 1080-1091 / 546-578), face #7f756c (1091,543) lit by the
 		# gooseneck lamp: baked, since the lamp's orange cannot give the painting's grey-beige
 		"coat": "#16191c", "hat": "#18140f", "skin": "#8a8076", "hand": "#4b4140", "hair": "#16120e",
+		"sweater": "#35242a", "shirt": "#7d7a74", "tie": "#4d1b1d",
 		"trousers": "#1a1512", "shoes": "#120d0a",
 		"rx_coat": 0.03, "rx_hat": 0.04, "rx_skin": 0.12, "rx_legs": 0.10,
 		"stride": 0.92, "arm_swing": 9.0, "lean": 1.0, "toe_off": 20.0,

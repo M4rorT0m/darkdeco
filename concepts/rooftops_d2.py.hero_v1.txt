@@ -1,0 +1,189 @@
+# ---------------------------------------------------------------------------------------------
+# the hero: the corner, the triangle terrace, the tower above with its crown
+# ---------------------------------------------------------------------------------------------
+HERO = ("#1b222a", "#1c2a33", "#30495a")         # hero faces: top, at the terrace, at the frame bottom
+KL, KC, KR = 1.2, 1.0, 0.8                       # brightness: left facade (faces the canyon light), chamfer, right
+
+
+def hero_ramp(k, v_top=0.0):
+    c = [mul(x, k) for x in HERO]
+    vt = pr(XT, 0, DT)[1]
+    return [(v_top - 40, c[0]), (HZ, mix(c[0], c[1], 0.6)), (vt, c[1]), (H + 80, c[2])]
+
+
+def hero_lower(kit):
+    """the two facades of the corner below the terrace, dropping into the haze: fins, lit slits"""
+    yb = -400.0
+    wall(kit, T, BL, yb, 0.0, hero_ramp(KL), z=DT + 0.4, name="hero.lower_l")
+    wall(kit, T, BR, yb, 0.0, hero_ramp(KR), z=DT + 0.4, name="hero.lower_r")
+    # fins: pilasters along both facades (lighter on the left face, darker slots on the right)
+    for s in np.arange(1.6, LF - 0.5, 2.6):
+        wall(kit, fl(s), fl(s + 0.7), yb, 0.0, hero_ramp(KL * 1.12), z=DT + 0.35, name="hero.fin_l")
+    for s in np.arange(1.2, LF - 0.5, 2.6):
+        wall(kit, fr(s), fr(s + 0.5), yb, 0.0, hero_ramp(KR * 0.82), z=DT + 0.35, name="hero.slot_r")
+    # the corner quoin: a thin lighter strip right at the edge (catches the sky)
+    wall(kit, T, fl(0.35), yb, HP, hero_ramp(KL * 1.25), z=DT + 0.3, name="hero.quoin")
+    # lit slit columns, warm at their feet, in pairs
+    for (s, v_from, rows_lit) in [(4.9, 0.6, 0.75), (5.5, 0.6, 0.6), (10.1, 0.6, 0.7), (10.7, 0.6, 0.55)]:
+        slits_on(kit, fl, s, -1.5, -14.0, lit=rows_lit, seed=int(s * 10), warm=("#7c573c", "#b88058"), name="hero.slit_l")
+    for s in (5.4,):
+        slits_on(kit, fr, s, -1.5, -14.0, lit=0.5, seed=77, warm=("#66574f", "#9a7656"), name="hero.slit_r")
+
+
+def slits_on(kit, face, s, y_top, y_bot, *, lit=0.7, seed=0, warm=("#7c573c", "#b88058"), name="slits", w_m=0.45,
+             pane_m=1.6, gap_m=0.9):
+    """a column of slit windows on a receding facade at facade distance s, from y_top down to y_bot"""
+    rs = np.random.RandomState(seed)
+    y = y_top
+    p0, p1 = face(s), face(s + w_m)
+    while y - pane_m > y_bot:
+        if rs.rand() < lit:
+            (u0, v0), (u1, v1) = pr(p0[0], y, p0[1]), pr(p1[0], y - pane_m, p1[1])
+            vt = min(pr(p0[0], y, p0[1])[1], pr(p1[0], y, p1[1])[1])
+            vb = max(pr(p0[0], y - pane_m, p0[1])[1], pr(p1[0], y - pane_m, p1[1])[1])
+            wall(kit, p0, p1, y - pane_m, y, [(vt, warm[0]), (vb, warm[1])], z=min(p0[1], p1[1]) - 0.06,
+                 name=name, emissive=True)
+        y -= pane_m + gap_m
+
+
+def terrace(kit):
+    """the triangle: the floor between the parapets, snow on it, the parapets (low deco bands with
+    a coping, a snow line, a stepped pylon at the tip)"""
+    # floor (y 0): the triangle T, A, B; snow band over it (pale, cooler toward the back)
+    tri = [pr(A[0], 0, A[1]), pr(B[0], 0, B[1]), pr(T[0], 0, T[1])]
+    vA, vT = tri[0][1], tri[2][1]
+    kit.add(tri, DW - 1, [(vA, "#5f7279"), (vT, "#8a9ca2")], z=DW - 0.6, dv=[A[1], B[1], T[1]], name="terrace.floor")
+    kit.add(tri, DW - 1, [(vA - 2, "#7d8f95"), (vA + 14, "#8c9ea3"), (vT, "#aab8bb")], z=DW - 0.59, alpha=0.92, soft=0.6,
+            dv=[A[1], B[1], T[1]], snow=True, name="terrace.snow")
+    # parapets: outer faces (part of the facades), coping, snow
+    for (face, end, k, nm) in ((fl, A, KL, "l"), (fr, B, KR, "r")):
+        p_end = end
+        wall(kit, T, p_end, -0.25, HP, [(pr(T[0], HP, T[1])[1] - 30, mul("#1e2a32", k)), (pr(T[0], 0, T[1])[1], mul("#1a2730", k))],
+             z=DT + 0.05, name="parapet_%s.face" % nm)
+        wall(kit, T, p_end, HP - 0.16, HP, mul("#2a3a44", k), z=DT + 0.04, name="parapet_%s.coping" % nm)
+        wall(kit, T, p_end, HP - 0.26, HP - 0.16, mul("#121a20", k), z=DT + 0.04, name="parapet_%s.shadow" % nm)
+        snow_line3(kit, T, p_end, HP, px_at(0.16, DT), "#9daeb2" if nm == "l" else "#8c9ea3", z=DT + 0.03,
+                   name="parapet_%s.snow" % nm, seed=3 if nm == "l" else 5)
+    # the tip pylon: a small stepped pedestal at the corner (deco), snow on each step
+    u_t, _ = pr(T[0], 0, T[1])
+    vt0 = pr(T[0], -0.25, T[1])[1]
+    steps = [(0.55, HP + 0.25), (0.40, HP + 0.55), (0.26, HP + 0.85)]
+    for i, (hw, top) in enumerate(steps):
+        pw = px_at(hw, DT)
+        vtop = pr(T[0], top, DT)[1]
+        kit.slab([(u_t - pw, vt0), (u_t - pw, vtop), (u_t + pw, vtop), (u_t + pw, vt0)], DT - 0.1,
+                 [(vtop, mul("#24323b", 1.0 - 0.06 * i)), (vt0, "#1a252d")], name="pylon.%d" % i)
+        kit.rect(u_t, vtop, u_t + pw, vt0, DT - 0.105, [(vtop, "#151f26"), (vt0, "#121b21")], name="pylon.%d.side" % i)
+        snow_ledge(kit, u_t - pw, u_t + pw, vtop, DT - 0.12, 1.6, "#a6b4b8", droop=0.3)
+
+
+def hero_upper(kit):
+    """the tower above the terrace: the chamfer wall (frontal) with the lounge, its two receding
+    side faces up to the setback at eye level, then a C-style stepped crown and spire"""
+    # side faces (coplanar with the facades below), from the terrace up to the setback
+    wall(kit, A, BL, 0.0, YS, hero_ramp(KL), z=DW + 1.5, name="hero.upper_l")
+    wall(kit, B, BR, 0.0, YS, hero_ramp(KR), z=DW + 1.5, name="hero.upper_r")
+    for s in np.arange(SA + 1.2, LF - 0.5, 2.6):
+        wall(kit, fl(s), fl(s + 0.7), 0.0, YS, hero_ramp(KL * 1.12), z=DW + 1.45, name="hero.fin_ul")
+    # chamfer wall: frontal flat at DW
+    uA, vA = pr(A[0], 0, DW)
+    uB, _ = pr(B[0], 0, DW)
+    vS = pr(A[0], YS, DW)[1]
+    kit.rect(uA, vS, uB, vA + 1, DW, hero_ramp(KC), name="hero.chamfer")
+    # pilasters on the chamfer wall: light at its left edge, dark at its right, two piers
+    kit.rect(uA, vS, uA + 12, vA + 1, DW - 0.02, hero_ramp(KC * 1.22), name="hero.chamfer.fin_l")
+    kit.rect(uB - 12, vS, uB, vA + 1, DW - 0.02, hero_ramp(KC * 0.8), name="hero.chamfer.fin_r")
+    cu = (uA + uB) / 2
+    for du in (-58, 52):
+        kit.rect(cu + du, vS, cu + du + 7, vA + 1, DW - 0.02, [(vS, "#232a31"), (HZ + 60, "#1f2d36"), (vA, "#22323c")],
+                 name="hero.chamfer.pier")
+    # lit strip pairs high on the chamfer wall (cool at the top, warm at their feet)
+    for u0 in (cu - 40, cu - 30, cu + 24, cu + 34):
+        lit_strip(kit, u0, u0 + 6, vS + 22, vS + 92, DW - 0.03, name="hero.strip")
+    for u0 in (uA + 26, uB - 32):
+        lit_strip(kit, u0, u0 + 5, vS + 120, vS + 200, DW - 0.03, cool="#36424a", warm="#9a7254", hot="#b8845a",
+                  name="hero.strip_lo")
+    snow_ledge(kit, uA, uB, vS, DW - 0.05, 2.0, SNOW_PINK)
+    # snow along the setback of the side faces (at eye level: a flat line)
+    for (p0, p1) in ((A, BL), (B, BR)):
+        (u0, v0), (u1, v1) = pr(p0[0], YS, p0[1]), pr(p1[0], YS, p1[1])
+        snow_ledge(kit, min(u0, u1), max(u0, u1), v0, max(p0[1], p1[1]) - 0.05, 1.8, SNOW_PINK)
+    # the crown (frontal masses behind the setback, C's crown B in miniature)
+    d = DW + 1.0
+    w0 = uB - uA
+    mass(kit, uA + 6, uB - 6, vS - 18, d + 0.04, fins=[(uA + 6, uA + 18, 1.22), (uB - 18, uB - 6, 0.8)],
+         name="crown.base", v_mid=HZ + 120)
+    mass(kit, uA + 6, uA + 66, vS - 70, d + 0.03, crown=[(10, 8, 24, "slant")], fins=[(uA + 6, uA + 16, 1.22)],
+         name="crown.wing_l", v_mid=HZ + 120)
+    mass(kit, uB - 66, uB - 6, vS - 92, d + 0.03, crown=[(10, 12, 28)], spire=(40, 4, "needle"), tip_h=50,
+         fins=[(uB - 18, uB - 6, 0.8)], name="crown.wing_r", v_mid=HZ + 120)
+    c0, c1 = cu - w0 * 0.27, cu + w0 * 0.27
+    t = mass(kit, c0, c1, vS - 120, d, crown=[(16, 46), (14, 36), (12, 28, "slant")], spire=(74, 26, "stepped"),
+             tip_h=100, fins=[(c0, c0 + 12, 1.22), (c1 - 12, c1, 0.8)], name="crown", v_mid=HZ + 120)
+    for u0 in (cu - 22, cu - 12, cu + 6, cu + 16):
+        lit_strip(kit, u0, u0 + 6, vS - 160, vS - 126, d - 0.03, name="crown.strip")
+    return t
+
+
+def lounge(kit):
+    """The warm focal point: the glazed observation lounge in the chamfer wall at terrace level
+    (C's kiosk built into the tower), its door open onto the terrace."""
+    d = DW - 0.1
+    vf = pr(A[0], 0, DW)[1]                            # floor line at the chamfer wall
+    uA, _ = pr(A[0], 0, DW)
+    uB, _ = pr(B[0], 0, DW)
+    cu = (uA + uB) / 2
+    h = px_at(3.4, DW)                                  # glass height
+    g0, g1 = cu - 96, cu + 30                           # glass
+    dr0, dr1 = cu + 36, cu + 62                         # door
+    fr0, fr1 = g0 - 10, dr1 + 10
+    kit.slab([(fr0, vf), (fr0, vf - h - 6), (fr0 + 10, vf - h - 6), (fr0 + 10, vf - h - 12), (fr0 + 24, vf - h - 12),
+              (fr0 + 24, vf - h - 18), (fr1 - 24, vf - h - 18), (fr1 - 24, vf - h - 12), (fr1 - 10, vf - h - 12),
+              (fr1 - 10, vf - h - 6), (fr1, vf - h - 6), (fr1, vf)], d, [(vf - h - 18, "#20282e"), (vf, "#161e23")],
+             name="lounge.frame")
+    kit.rect(g0 - 2, vf - h - 2, dr1 + 2, vf, d - 0.01, [(vf - h, "#121a1f"), (vf, "#141c21")], name="lounge.recess")
+    kit.rect(g0, vf - h, g1, vf - 1, d - 0.02, [(vf - h, "#8a5c3c"), (vf - h * 0.7, "#b77c4c"), (vf - h * 0.28, "#d99a5e"),
+                                                (vf - 1, "#e3a86c")], emissive=True, name="lounge.interior")
+    kit.rect(g0, vf - h * 0.26, g1, vf - h * 0.19, d - 0.025, [(vf - h * 0.26, "#4a3220"), (vf - h * 0.19, "#3a2818")],
+             name="lounge.counter")
+    kit.person(g0 + 70, vf - h * 0.21, d, "counter", height_px=px_at(1.45, DW), color="#1d130c", z=d - 0.026,
+               name="lounge.attendant")
+    nm = 5
+    pw = (g1 - g0) / nm
+    for lu in (g0 + pw * 1.0, g0 + pw * 3.5):
+        kit.rect(lu - 0.4, vf - h, lu + 0.4, vf - h * 0.78, d - 0.027, "#4a3422", name="lounge.lamp_cord")
+        kit.lamp(lu, vf - h * 0.75, d - 0.028, r_px=2.2, color="#f0c080", core="#fff0d0", halo=4.0, halo_alpha=0.5,
+                 spill=None, shade="#3a2a1c")
+    kit.add([[(g0 + k * pw - 1.1, vf - h), (g0 + k * pw + 1.1, vf - h), (g0 + k * pw + 1.1, vf - 1),
+              (g0 + k * pw - 1.1, vf - 1)] for k in range(1, nm)], d - 0.03, "#2a1d14", name="lounge.mullions")
+    for k in range(nm):
+        u = g0 + k * pw + pw / 2
+        kit.slab([(u - pw * 0.38, vf - h), (u, vf - h - 5), (u + pw * 0.38, vf - h)], d - 0.02, "#a8774f", emissive=True,
+                 name="lounge.fan")
+    kit.rect(dr0, vf - h * 0.92, dr1, vf, d - 0.02, [(vf - h * 0.92, "#b88050"), (vf, "#dca064")], emissive=True,
+             name="lounge.door")
+    kit.rect(dr0, vf - h * 0.92, dr0 + 5, vf, d - 0.03, "#33271f", name="lounge.door_leaf")
+    snow_ledge(kit, fr0 + 24, fr1 - 24, vf - h - 18, d - 0.05, 1.8, "#a08c88")
+    snow_ledge(kit, fr0, fr1, vf - h - 6, d - 0.05, 1.2, "#a08c88", droop=0.3)
+    kit.lamp((dr0 + dr1) / 2, vf - h - 1, d - 0.2, r_px=1.6, halo=5.0, halo_alpha=0.6, spill=None, shade="#14191d")
+    kit.person(dr0 + 15, vf + 0.3, DW - 0.4, "stairs", color="#17110d", z=d - 0.3, name="lounge.figure")
+    kit.glow(cu - 20, vf - h * 0.45, d - 0.3, 130, "#a0603a", 0.22, sy=0.5, name="lounge.halo")
+    return vf, (g0, g1, dr0, dr1)
+
+
+def terrace_details(kit, vf, lg):
+    g0, g1, dr0, dr1 = lg
+    # amber snow in front of the lounge (its light on the terrace), soft
+    tri = [pr(A[0], 0, A[1]), pr(B[0], 0, B[1]), pr(T[0], 0, T[1])]
+    kit.add(tri, DW - 1, {"type": "radial", "center": [(g0 + dr1) / 2, vf + 2], "radius": [190, 34],
+                          "stops": [[0.0, "#c08e64", 0.85], [0.45, "#a47d5d", 0.55], [1.0, "#8a6a52", 0.0]]},
+            z=DW - 0.58, snow=True, soft=0.6, dv=[A[1], B[1], T[1]], name="terrace.snow_amber")
+    # the walker (the game's player) out at the tip, looking down; footprints from the door
+    d_w = DT + 2.1
+    xw = XT - 0.9
+    u_w, v_w = pr(xw, 0, d_w)
+    door = pr(A[0] + PT + 0.9, 0, DW - 0.4)
+    kit.footprints([(door[0], door[1]), (u_w - 3, v_w - 0.5)], y=0.0, alpha=0.8, color="#5a6a71", name="terrace.prints")
+    kit.person(u_w, v_w, d_w, "walker", color="#0b1014", z=DT + 2.0, name="player")
+
+

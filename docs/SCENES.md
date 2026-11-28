@@ -7,6 +7,8 @@ The game has several scenes that share one framework (camera, look, builder, act
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
 | `rooftops` | `rooftops/scene.gd` | the snowy high levels: rooftops, a skywalk, a super-red sky |
+| `undercity` | `undercity/scene.gd` | the snowy street at the canyon bottom: black foundations, mist, a thin sun shaft, a kiosk (key 3) |
+| `interior` | `interior/scene.gd` | first time inside: a Hopper-style room seen through a doorway, the murder scene (key 4) |
 
 > **Never start Godot yourself.** The user is often playing fullscreen on this machine, and any
 > visible Godot window takes focus and kicks them out. Run the game only through

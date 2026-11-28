@@ -4,7 +4,7 @@ extends Node3D
 ## portals (walk into a doorway); a switch reloads this node with Sim.scene changed.
 ##
 ## Command line (after `--`):
-##   --scene=NAME         scene to start in (city, rooftops; default city)
+##   --scene=NAME         scene to start in (city, rooftops, undercity; default city)
 ##   --spawn=NAME         start the walker at that spawn point of the scene
 ##   --shot=PATH          render a screenshot to PATH (PNG) and quit
 ##   --shot-time=T        simulation time to freeze at for the shot (default 0 = concept pose)
@@ -31,8 +31,10 @@ const Builder = preload("res://scripts/builder.gd")
 const SCENES := {
 	"city": "res://scripts/scenes/city.gd",
 	"rooftops": "res://rooftops/scene.gd",
+	"undercity": "res://undercity/scene.gd",
+	"interior": "res://interior/scene.gd",
 }
-const SCENE_KEYS := ["city", "rooftops"]   ## keys 1, 2, ...
+const SCENE_KEYS := ["city", "rooftops", "undercity", "interior"]   ## keys 1, 2, ...
 const FADE_TIME := 0.45
 
 var opts: Dictionary = {}

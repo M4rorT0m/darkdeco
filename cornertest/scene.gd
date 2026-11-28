@@ -21,8 +21,8 @@ const ACTORS := ["train", "people"]
 
 const CONCEPT := "res://reference/concept.jpg"
 
-## the travelling camera (replaces scripts/camera_rig.gd)
-const CAMERA_RIG := "res://cornertest/camera_rail.gd"
+## Saved local camera controls and follow behavior, fitted to this scene's existing route.
+const CAMERA_RIG := "res://cornertest_b/camera_transfer/camera.gd"
 const PLAYER_HOME := Vector3(19.293, 0.0, -34.667)
 const FOLLOW_GAIN := Vector3.ZERO
 const PARALLAX := Vector2(0.6, 0.25)

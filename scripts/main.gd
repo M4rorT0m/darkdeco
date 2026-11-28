@@ -30,6 +30,7 @@ const Builder = preload("res://scripts/builder.gd")
 
 const SCENES := {
 	"city": "res://scripts/scenes/city.gd",
+	"cornertest_b": "res://cornertest_b/junction/scene.gd",
 	"rooftops": "res://rooftops/scene.gd",
 	"undercity": "res://undercity/scene.gd",
 	"interior": "res://interior/scene.gd",

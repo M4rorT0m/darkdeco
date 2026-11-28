@@ -33,6 +33,15 @@ Every scene uses the same fixed camera and lens (the camera only slides, it neve
 Reuse the existing character rig (`scripts/actors/person_rig.gd` / `people.gd`). Never
 invent a new character. Full rules: `docs/STYLE_BIBLE.md`.
 
+## Railings and barriers
+- Derive railings from the actual walkable boundaries, throughout the project. Protect
+  both open sides of a bridge and connect them continuously to the adjoining walkway
+  railings, with joined corners and clear openings at walkable junctions.
+- Do not draw arbitrary fence runs, duplicate rails, floating ends, or rails across
+  an intended route. Walls already enclosing a path do not need a second barrier.
+- Visible barriers and their blocking colliders must agree. Check bridge ends, stairs,
+  galleries and branches together in plan and from the playable camera views.
+
 ## Git workflow
 - **Never commit or push directly to `main`.** `main` must always open and run.
 - Start each task from an up-to-date main, on a new branch:

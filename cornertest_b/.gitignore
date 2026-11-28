@@ -1,0 +1,3 @@
+# Review evidence is local, just like the repository's screenshots/ directory.
+captures/
+__pycache__/

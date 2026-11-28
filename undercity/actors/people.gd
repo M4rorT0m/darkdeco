@@ -52,13 +52,13 @@ static func profile_yaw(p: Vector3) -> float:
 
 func _make_player(test_script: String) -> void:
 	# the city's player cfg (scripts/actors/people.gd _make_player), unchanged
-	var cfg := _cfg_colors({
+	var cfg := PersonRig.detective_look(_cfg_colors({
 		"coat": "#16191c", "hat": "#18140f", "skin": "#8a8076", "hand": "#4b4140", "hair": "#16120e",
 		"sweater": "#35242a", "shirt": "#7d7a74", "tie": "#4d1b1d",
 		"trousers": "#1a1512", "shoes": "#120d0a",
 		"rx_coat": 0.03, "rx_hat": 0.04, "rx_skin": 0.12, "rx_legs": 0.10,
 		"stride": 0.92, "arm_swing": 9.0, "lean": 1.0, "toe_off": 20.0,
-	}, PLAYER_FEET + Vector3(0, 1.1, 0))
+	}, PLAYER_FEET + Vector3(0, 1.1, 0)))
 	var rig := _new_rig(cfg, PLAYER_SCALE)
 	player = PlayerScript.new()
 	player.name = "Player"

@@ -53,6 +53,10 @@ const TORSO_RINGS := [
 	[0.662, 0.030, 0.080, 0.068, 0.072],
 ]
 
+## The detective's look (the player, in every scene): the detailed figure and his wider hat
+## brim. A scene passes its player cfg through detective_look(); keys it already set win.
+const DETECTIVE := {"detail": 3, "brim_scale": 1.18}
+
 var world
 var cfg: Dictionary = {}
 
@@ -73,6 +77,21 @@ var _coat_col := Color.BLACK
 var _coat_rx := 0.1
 var _coat_fog := 1.0
 
+## cfg "detail": 0 = the plain figure (deco_surface, as before); 1 = painted light (two flat
+## tones per colour, shaders/deco_person.gdshader); 2 = + tailoring (lapels, collar, belt,
+## storm flap, cuffs, hat ribbon, a mitten hand with a thumb); 3 = + the shaped head (no
+## face), the brim's shadow and hair, so the hat can come off (set_hat)
+var detail := 0
+var _mat: ShaderMaterial
+var _tf := 1.0
+var _tb := 1.0
+var _tdz := 0.0
+var _tw := 1.0
+var _skirt_open_col := Color.BLACK
+var hat_node: Node3D         ## fedora (+ the brim's shadow on the face); see set_hat()
+var hair_hat_node: Node3D    ## hair as worn under the hat (sides and nape only)
+var hair_full_node: Node3D   ## the full haircut (hat off)
+
 # last leg solution (pelvis-local y,z of knee and ankle) for the skirt
 var _leg_k: Array = [Vector2.ZERO, Vector2.ZERO]
 var _leg_a: Array = [Vector2.ZERO, Vector2.ZERO]
@@ -80,6 +99,9 @@ var _hip_z: Array = [0.0, 0.0]
 
 
 ## cfg keys (all optional):
+##   detail (0..3, see `detail` below; 0 = default, the plain figure), hat_on (default true),
+##   key (Vector3, world direction toward the painted key light; detail >= 1),
+##   hand_turn (deg the hanging hand is turned so its back shows from the front; detail >= 2)
 ##   coat, hat, skin, hand, hair, trousers, shoes : sRGB colors (before fog; hand = skin)
 ##   legs_w (1 = wide 1930s trousers, 0 = slim legs), hair_y (hairline, neck local)
 ##   sweater (+ shirt, tie): sRGB; when set, the coat hangs open at the chest over a V-neck
@@ -94,6 +116,11 @@ func setup(p_world, p_cfg: Dictionary) -> void:
 	_coat_col = Builder.C(cfg.get("coat", "#16191c"))
 	_coat_rx = float(cfg.get("rx_coat", 0.12))
 	_coat_fog = float(cfg.get("fog", 1.0))
+	detail = int(cfg.get("detail", 0))
+	if detail > 0:
+		_mat = person_material(world)
+		if cfg.has("key"):
+			_mat.set_shader_parameter("key_dir", cfg["key"])
 	_build_skeleton()
 	_build_meshes()
 	pose_walk(0.0, 0.0, 0.0)
@@ -133,11 +160,72 @@ func _build_skeleton() -> void:
 # Meshes (built once, local space of each joint)
 # =====================================================================================
 
+static func detective_look(p_cfg: Dictionary) -> Dictionary:
+	for k in DETECTIVE:
+		if not p_cfg.has(k):
+			p_cfg[k] = DETECTIVE[k]
+	return p_cfg
+
+
 func _builder(node: Node3D):
 	var b = world.new_builder(node, "person")
 	b.view_origin = Vector3(0, 2, 1000)
 	b.fog = _coat_fog
+	if detail > 0:
+		b.target = b.custom_buffer(_mat)
 	return b
+
+
+## The people material of this scene (one per world): deco_surface + the painted key light.
+static func person_material(p_world) -> ShaderMaterial:
+	if not p_world.mats.has("person"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/deco_person.gdshader")
+		p_world.mats["person"] = m
+	return p_world.mats["person"]
+
+
+## Finish a part: with painted light, give every vertex its paint normal (the face normals
+## that meet at a point, averaged when they are within smooth_deg of each other, so round
+## forms get one clean shadow edge and real creases stay hard), then commit.
+func _finish(b, smooth_deg: float = 75.0, strength: float = 1.0) -> void:
+	if detail > 0:
+		paint_normals(b.target, smooth_deg, strength)
+	b.commit()
+
+
+static func paint_normals(g, smooth_deg: float, strength: float = 1.0) -> void:
+	var cnt: int = g.verts.size()
+	var buckets := {}
+	var keys: Array = []
+	keys.resize(cnt)
+	for i in cnt:
+		var p: Vector3 = g.verts[i]
+		var key := Vector3i(roundi(p.x * 4000.0), roundi(p.y * 4000.0), roundi(p.z * 4000.0))
+		keys[i] = key
+		if not buckets.has(key):
+			buckets[key] = []
+		# distinct face normals only (a quad's two triangles count once)
+		var nrm: Vector3 = g.normals[i]
+		var dup := false
+		for q in buckets[key]:
+			if (q as Vector3).dot(nrm) > 0.9995:
+				dup = true
+				break
+		if not dup:
+			buckets[key].append(nrm)
+	var cos_max: float = cos(deg_to_rad(smooth_deg))
+	for i in cnt:
+		var ni: Vector3 = g.normals[i]
+		var acc := Vector3.ZERO
+		for q in buckets[keys[i]]:
+			if ni.dot(q) >= cos_max:
+				acc += q
+		acc = acc.normalized() if acc.length_squared() > 1e-8 else ni
+		g.c0[i * 4] = acc.x
+		g.c0[i * 4 + 1] = acc.y
+		g.c0[i * 4 + 2] = acc.z
+		g.c0[i * 4 + 3] = strength
 
 
 ## Elliptic ring at height y: x = rx sin(a), z = cz + (zf | zb) cos(a); a = 0 is the front.
@@ -218,6 +306,380 @@ func _build_front(b, tf: float, tdz: float, tw: float) -> void:
 		b.poly(PackedVector3Array([p0, p1, p2, p3]), shirt)
 
 
+# -------------------------------------------------------------------------------------
+# Tailoring (detail >= 2): flat shapes laid onto the coat, one layer above it
+# -------------------------------------------------------------------------------------
+
+## c made darker (k < 1) or a step lighter (k > 1), keeping its hue
+static func _tone(c: Color, k: float) -> Color:
+	if k <= 1.0:
+		return Color(c.r * k, c.g * k, c.b * k, c.a)
+	var t: float = (k - 1.0)
+	return Color(c.r + (1.0 - c.r) * t * 0.25, c.g + (1.0 - c.g) * t * 0.25, c.b + (1.0 - c.b) * t * 0.25, c.a)
+
+
+## coat ring parameters [cz, rx, zf, zb] at pelvis-local height y (this figure's build)
+func _torso_at(y: float) -> Array:
+	var last: int = TORSO_RINGS.size() - 1
+	var r0: Array = TORSO_RINGS[0]
+	var r1: Array = TORSO_RINGS[0]
+	if y >= float(TORSO_RINGS[last][0]):
+		r0 = TORSO_RINGS[last]
+		r1 = r0
+	else:
+		for k in range(last):
+			if y >= float(TORSO_RINGS[k][0]) and y <= float(TORSO_RINGS[k + 1][0]):
+				r0 = TORSO_RINGS[k]
+				r1 = TORSO_RINGS[k + 1]
+	var t: float = clampf((y - float(r0[0])) / maxf(float(r1[0]) - float(r0[0]), 1e-4), 0.0, 1.0)
+	return [lerpf(float(r0[1]), float(r1[1]), t) + _tdz, lerpf(float(r0[2]), float(r1[2]), t) * _tw,
+		lerpf(float(r0[3]), float(r1[3]), t) * _tf, lerpf(float(r0[4]), float(r1[4]), t) * _tb]
+
+
+## Point on the coat (torso local) at pelvis-local height y and angle a (0 = front, 90 deg =
+## the figure's left, 180 = back), pushed out by off.
+func _tp(y: float, a: float, off: float = 0.0) -> Vector3:
+	var r := _torso_at(y)
+	var c: float = cos(a)
+	return Vector3((float(r[1]) + off) * sin(a), y - WAIST_Y, float(r[0]) + ((float(r[2]) if c >= 0.0 else float(r[3])) + off) * c)
+
+
+## Point on the chest (torso local) in front of pelvis-local (x, y), lifted off by off.
+func _chest_pt(x: float, y: float, off: float = 0.0) -> Vector3:
+	# keep clear of the coat's side (the chest falls away steeply there)
+	var lim: float = float(_torso_at(y)[1]) * 0.9
+	x = clampf(x, -lim, lim)
+	var up: float = smoothstep(0.50, 0.60, y) * 1.4
+	return Vector3(x, y - WAIST_Y + off * up, _chest_z(y, x, _tf, _tdz, _tw) + off)
+
+
+## A strip wrapped around a ringed form. pt = Callable(v, a, off) -> Vector3 (local point at
+## "height" v and angle a, pushed out by off); rows = [[v, a0, a1, off], ...]. flip = the
+## strip faces inward (the inside of a collar).
+func _band(b, pt: Callable, rows: Array, col, cols: int = 6, flip: bool = false) -> void:
+	for r in range(rows.size() - 1):
+		var ra: Array = rows[r]
+		var rb: Array = rows[r + 1]
+		for c in cols:
+			var u0: float = float(c) / cols
+			var u1: float = float(c + 1) / cols
+			var p00: Vector3 = pt.call(ra[0], lerpf(ra[1], ra[2], u0), ra[3])
+			var p01: Vector3 = pt.call(ra[0], lerpf(ra[1], ra[2], u1), ra[3])
+			var p11: Vector3 = pt.call(rb[0], lerpf(rb[1], rb[2], u1), rb[3])
+			var p10: Vector3 = pt.call(rb[0], lerpf(rb[1], rb[2], u0), rb[3])
+			var um: float = (u0 + u1) * 0.5
+			var inner: Vector3 = pt.call((float(ra[0]) + float(rb[0])) * 0.5,
+				(lerpf(ra[1], ra[2], um) + lerpf(rb[1], rb[2], um)) * 0.5, (float(ra[3]) + float(rb[3])) * 0.5 - 0.04)
+			_out_tri(b, p00, p01, p11, col, inner, flip)
+			_out_tri(b, p00, p11, p10, col, inner, flip)
+
+
+## one triangle facing away from the point `inner` (or toward it with flip)
+func _out_tri(b, p0: Vector3, p1: Vector3, p2: Vector3, col, inner: Vector3, flip: bool = false) -> void:
+	var n: Vector3 = (p1 - p0).cross(p2 - p0)
+	if n.length_squared() < 1e-14:
+		return
+	n = n.normalized()
+	if (n.dot((p0 + p1 + p2) / 3.0 - inner) < 0.0) != flip:
+		n = -n
+	b.tri(p0, p1, p2, col, n)
+
+
+## A flat shape "painted" onto a curved front surface: the outline (x, y) is triangulated,
+## split into pieces no longer than DECAL_EDGE, and every point placed by
+## pt = Callable(x, y, off).
+func _decal(b, outline: PackedVector2Array, pt: Callable, off: float, col) -> void:
+	var idx: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
+	for i in range(0, idx.size(), 3):
+		_decal_tri(b, outline[idx[i]], outline[idx[i + 1]], outline[idx[i + 2]], pt, off, col, 5)
+
+
+func _decal_tri(b, p0: Vector2, p1: Vector2, p2: Vector2, pt: Callable, off: float, col, sub: int) -> void:
+	var longest: float = maxf(p0.distance_to(p1), maxf(p1.distance_to(p2), p2.distance_to(p0)))
+	if sub <= 0 or longest < DECAL_EDGE:
+		var a: Vector3 = pt.call(p0.x, p0.y, off)
+		var c: Vector3 = pt.call(p1.x, p1.y, off)
+		var d: Vector3 = pt.call(p2.x, p2.y, off)
+		var n: Vector3 = (c - a).cross(d - a)
+		if n.length_squared() < 1e-16:
+			return
+		n = n.normalized()
+		if n.z < 0.0:
+			n = -n
+		b.tri(a, c, d, col, n)
+		return
+	var m01: Vector2 = (p0 + p1) * 0.5
+	var m12: Vector2 = (p1 + p2) * 0.5
+	var m20: Vector2 = (p2 + p0) * 0.5
+	_decal_tri(b, p0, m01, m20, pt, off, col, sub - 1)
+	_decal_tri(b, m01, p1, m12, pt, off, col, sub - 1)
+	_decal_tri(b, m20, m12, p2, pt, off, col, sub - 1)
+	_decal_tri(b, m01, m12, m20, pt, off, col, sub - 1)
+
+
+static func _mirror(pts: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(pts.size() - 1, -1, -1):
+		out.append(Vector2(-pts[i].x, pts[i].y))
+	return out
+
+
+static func _shift(pts: PackedVector2Array, d: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in pts:
+		out.append(p + d)
+	return out
+
+
+## The trench coat: worn open over the suit (shirt, tie), with notched lapels, a turned-up
+## collar, a belt with a buckle and the storm flap across the back. Every layer also gets a
+## narrow painted shadow on the coat below its edge, so the layers read in any light.
+func _build_tailoring(b, coat: Color) -> void:
+	var suit := _col("sweater", "#241c1e")
+	var shirt := _col("shirt", "#7d7a74")
+	var tie := _col("tie", "#4d1b1d")
+	var shadow := _tone(coat, 0.5)
+	var top := 0.655
+	var open_y := 0.19          # where the coat fronts meet (just above the belt)
+	var open_w := 0.082         # half width of the opening at the collar
+	# --- what shows in the opening: suit, shirt, tie -------------------------------------
+	_v_panel(b, top, open_y, open_w, 0.003, suit, _tf, _tdz, _tw)
+	_v_panel(b, top, 0.47, 0.046, 0.006, shirt, _tf, _tdz, _tw)
+	_v_panel(b, top, 0.475, 0.011, 0.009, tie, _tf, _tdz, _tw)
+	_v_panel(b, top, 0.622, 0.019, 0.011, tie, _tf, _tdz, _tw)
+	# shirt collar points
+	var cpt := Callable(self, "_chest_pt")
+	var collar_pt := PackedVector2Array([Vector2(0.004, 0.652), Vector2(0.046, 0.655), Vector2(0.030, 0.598)])
+	_decal(b, collar_pt, cpt, 0.0125, _tone(shirt, 1.25))
+	_decal(b, _mirror(collar_pt), cpt, 0.0125, _tone(shirt, 1.25))
+	# --- lapels ---------------------------------------------------------------------------
+	var k: float = open_w / (top - open_y)
+	var lapel := PackedVector2Array([
+		Vector2(k * (0.612 - open_y) - 0.006, 0.612), Vector2(0.104, 0.612), Vector2(0.132, 0.578),
+		Vector2(0.106, 0.552), Vector2(0.156, 0.520), Vector2(0.098, 0.38), Vector2(0.020, 0.200),
+		Vector2(-0.002, 0.200),
+	])
+	var lapel_col := _tone(coat, 1.22)
+	for side in [1.0, -1.0]:
+		var o: PackedVector2Array = lapel if side > 0.0 else _mirror(lapel)
+		_decal(b, _shift(o, Vector2(0.007 * side, -0.02)), cpt, 0.0045, shadow)
+		_decal(b, o, cpt, 0.009, lapel_col)
+	# --- collar, turned up around the back of the neck -----------------------------------
+	var cl := Callable(self, "_collar_pt")
+	var a0: float = deg_to_rad(42.0)
+	var a1: float = deg_to_rad(318.0)
+	_band(b, cl, [[0.0, a0, a1, 0.0], [0.55, a0, a1, 0.0], [1.0, a0, a1, 0.0]], lapel_col, 14)
+	_band(b, cl, [[1.0, a0, a1, 0.0], [1.0, a0, a1, -0.012]], lapel_col, 14)
+	_band(b, cl, [[0.15, a0, a1, -0.012], [1.0, a0, a1, -0.012]], _tone(coat, 0.7), 14, true)
+	# --- storm flap across the back, its shadow below --------------------------------------
+	var yk := Callable(self, "_yoke_pt")
+	var b0: float = deg_to_rad(112.0)
+	var b1: float = deg_to_rad(248.0)
+	_band(b, yk, [[-0.16, b0, b1, 0.003], [0.02, b0, b1, 0.003]], shadow, 12)
+	_band(b, yk, [[0.0, b0, b1, 0.008], [0.45, b0, b1, 0.007], [1.0, b0, b1, 0.002]], coat, 12)
+	_band(b, yk, [[0.0, b0, b1, 0.003], [0.0, b0, b1, 0.008]], coat, 12)
+	# --- belt, buckle, shadow under the belt ------------------------------------------------
+	var tpc := Callable(self, "_tp")
+	var belt_lo := PackedVector3Array()
+	var belt_hi := PackedVector3Array()
+	for i in 20:
+		var a: float = TAU * float(i) / 20.0
+		belt_lo.append(_tp(0.128, a, 0.009))
+		belt_hi.append(_tp(0.174, a, 0.009))
+	stack(b, [belt_lo, belt_hi], coat)
+	var metal := coat.lerp(Builder.C(cfg.get("buckle", "#8a7858")), 0.45)
+	var belt_pt := func(x: float, y: float, off: float) -> Vector3:
+		var r := _torso_at(y)
+		var rx: float = float(r[1]) + 0.009
+		return Vector3(x, y - WAIST_Y, float(r[0]) + (float(r[2]) + 0.009) * sqrt(maxf(1.0 - (x / rx) * (x / rx), 0.0)) + off)
+	_decal(b, PackedVector2Array([Vector2(-0.024, 0.125), Vector2(0.024, 0.125), Vector2(0.024, 0.177), Vector2(-0.024, 0.177)]), belt_pt, 0.004, metal)
+	_decal(b, PackedVector2Array([Vector2(-0.014, 0.136), Vector2(0.014, 0.136), Vector2(0.014, 0.166), Vector2(-0.014, 0.166)]), belt_pt, 0.006, _tone(coat, 0.8))
+
+
+## collar surface: v = 0 on the coat at the base of the neck, 1 = the upper edge (higher at
+## the back), a = angle around the neck, off = outward
+func _collar_pt(v: float, a: float, off: float) -> Vector3:
+	var lo: Vector3 = _tp(0.608, a, 0.004 + off)
+	var back: float = clampf(-cos(a), 0.0, 1.0)
+	var y_top: float = lerpf(0.668, 0.708, back)
+	var hi := Vector3((0.098 + off) * sin(a), y_top - WAIST_Y, 0.047 + _tdz + (0.082 + off) * cos(a))
+	return lo.lerp(hi, v)
+
+
+## storm flap surface on the back: v = 0 its lower edge (a shallow V), 1 = at the shoulders
+func _yoke_pt(v: float, a: float, off: float) -> Vector3:
+	var c: float = clampf(1.0 - absf(a - PI) / deg_to_rad(68.0), 0.0, 1.0)
+	var y_lo: float = 0.385 - 0.035 * c
+	return _tp(lerpf(y_lo, 0.555, v), a, off)
+
+
+# -------------------------------------------------------------------------------------
+# Head (detail >= 3): a shaped head without a face, and hair under (or without) the hat
+# -------------------------------------------------------------------------------------
+
+## head cross-sections, neck local: [y, cz, rx, zf, zb, e]; e < 1 squares the section off
+## (a jaw with corners), 1 = an ellipse
+const HEAD_RINGS := [
+	[-0.020, 0.030, 0.047, 0.050, 0.046, 1.0],     # neck
+	[0.020, 0.034, 0.047, 0.052, 0.048, 1.0],
+	[0.030, 0.050, 0.046, 0.074, 0.054, 0.9],      # under the chin
+	[0.046, 0.053, 0.064, 0.079, 0.068, 0.78],     # chin and jaw corner
+	[0.078, 0.055, 0.074, 0.0805, 0.080, 0.78],    # mouth level
+	[0.105, 0.055, 0.078, 0.079, 0.086, 0.82],     # cheekbones
+	[0.142, 0.055, 0.079, 0.081, 0.086, 0.86],     # brow
+	[0.200, 0.054, 0.077, 0.077, 0.077, 0.9],      # forehead
+	[0.232, 0.050, 0.064, 0.060, 0.070, 1.0],
+	[0.248, 0.048, 0.034, 0.030, 0.040, 1.0],      # crown
+]
+const HAIR_N := 36
+const DECAL_EDGE := 0.016      ## m: painted shapes are split into pieces no longer than this
+
+
+static func head_ring(y: float, cz: float, rx: float, zf: float, zb: float, e: float, n: int = 16) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for i in n:
+		var a: float = TAU * float(i) / float(n)
+		pts.append(_head_xz(a, cz, rx, zf, zb, e, y))
+	return pts
+
+
+static func _head_xz(a: float, cz: float, rx: float, zf: float, zb: float, e: float, y: float) -> Vector3:
+	var sn: float = sin(a)
+	var cs: float = cos(a)
+	return Vector3(rx * signf(sn) * pow(absf(sn), e), y, cz + (zf if cs >= 0.0 else zb) * signf(cs) * pow(absf(cs), e))
+
+
+## head section [cz, rx, zf, zb, e] at neck-local height y
+static func _head_at(y: float) -> Array:
+	var last: int = HEAD_RINGS.size() - 1
+	var r0: Array = HEAD_RINGS[0]
+	var r1: Array = HEAD_RINGS[0]
+	if y >= float(HEAD_RINGS[last][0]):
+		r0 = HEAD_RINGS[last]
+		r1 = r0
+	else:
+		for k in range(last):
+			if y >= float(HEAD_RINGS[k][0]) and y <= float(HEAD_RINGS[k + 1][0]):
+				r0 = HEAD_RINGS[k]
+				r1 = HEAD_RINGS[k + 1]
+	var t: float = clampf((y - float(r0[0])) / maxf(float(r1[0]) - float(r0[0]), 1e-4), 0.0, 1.0)
+	var out: Array = []
+	for k in range(1, 6):
+		out.append(lerpf(float(r0[k]), float(r1[k]), t))
+	return out
+
+
+## point on the head at height y and angle a (0 = front, 90 deg = his left), pushed out
+func _hp(y: float, a: float, off: float = 0.0) -> Vector3:
+	var r := _head_at(y)
+	return _head_xz(a, float(r[0]), float(r[1]) + off, float(r[2]) + off, float(r[3]) + off, float(r[4]), y)
+
+
+## The head has no face: a clean form (jaw, chin, the jaw's shadow on the neck). The user
+## rejected drawn features (brows, eyes, mouth) on this figure; do not add them back unasked.
+func _build_head(b, skin: Color) -> void:
+	var under := _tone(skin, 0.66)
+	var skin_shade := func(p: Vector3, _n: Vector3) -> Color:
+		return under if p.y < 0.026 else skin
+	var rings: Array = []
+	for r in HEAD_RINGS:
+		rings.append(head_ring(float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])))
+	stack(b, rings, skin_shade)
+
+
+## lower edge of the hair around the head (neck-local y) at angle a: forehead, temple,
+## sideburn, the arc over the ear, the tapered nape
+static func _hair_edge(a: float) -> float:
+	var d: float = absf(rad_to_deg(wrapf(a, -PI, PI)))
+	var pts := [[0.0, 0.200], [30.0, 0.201], [50.0, 0.197], [58.0, 0.170], [63.0, 0.134], [78.0, 0.130], [84.0, 0.152], [108.0, 0.155], [122.0, 0.114], [150.0, 0.094], [180.0, 0.088]]
+	for k in range(pts.size() - 1):
+		if d <= float(pts[k + 1][0]):
+			return lerpf(float(pts[k][1]), float(pts[k + 1][1]), (d - float(pts[k][0])) / (float(pts[k + 1][0]) - float(pts[k][0])))
+	return 0.088
+
+
+## Hair, two versions: the full haircut (swept back, with a wave over the forehead) for the
+## bare head, and the strip that shows below the hat band. set_hat() shows one of them.
+func _build_hair(hair: Color, rx_hat: float) -> void:
+	hair_full_node = Node3D.new()
+	hair_full_node.name = "hair"
+	neck.add_child(hair_full_node)
+	var b = _builder(hair_full_node)
+	b.light = rx_hat
+	# short sides and back: a thin layer close to the head, a shade darker
+	var side_col := _tone(hair, 0.86)
+	var rings: Array = []
+	for t in [0.0, 0.5, 1.0]:
+		var pts := PackedVector3Array()
+		for i in HAIR_N:
+			var a: float = TAU * float(i) / float(HAIR_N)
+			var y: float = lerpf(_hair_edge(a), 0.208, t)
+			var q: Vector3 = _hp(y, a, 0.0035)
+			pts.append(q)
+		rings.append(pts)
+	for i in range(rings.size() - 1):
+		b.loft(rings[i], rings[i + 1], side_col, false)
+	# the top: one mass swept from the forehead back over the crown, a step wider than the
+	# sides, parted on his right and piled higher toward the part. Built from cross-sections
+	# front to back: [z, half width, base y, peak y, sideways shift]
+	var secs := [
+		[0.1335, 0.056, 0.199, 0.212, -0.004],
+		[0.118, 0.070, 0.196, 0.256, -0.005],
+		[0.092, 0.080, 0.190, 0.284, -0.004],
+		[0.052, 0.084, 0.185, 0.284, 0.0],
+		[0.006, 0.084, 0.177, 0.270, 0.0],
+		[-0.029, 0.072, 0.160, 0.242, 0.0],
+		[-0.045, 0.046, 0.150, 0.204, 0.0],
+	]
+	# the arch across the head: [x / half width, height 0..1]; the part is the notch
+	var arch := [[1.0, 0.0], [0.94, 0.40], [0.78, 0.70], [0.50, 0.86], [0.15, 0.94], [-0.20, 1.0],
+		[-0.46, 0.96], [-0.60, 0.72], [-0.70, 0.74], [-0.92, 0.42], [-1.0, 0.0]]
+	# the hairline under the first section: up at the temples, a point in the middle
+	var line := [[-0.62, 0.007], [-0.30, 0.011], [0.0, -0.005], [0.30, 0.011], [0.62, 0.007]]
+	var caps: Array = []
+	for k in secs.size():
+		var sc: Array = secs[k]
+		var pts2 := PackedVector3Array()
+		for q2 in arch:
+			pts2.append(Vector3(float(sc[1]) * float(q2[0]) + float(sc[4]), lerpf(float(sc[2]), float(sc[3]), float(q2[1])), float(sc[0])))
+		for q3 in line:
+			pts2.append(Vector3(float(sc[1]) * float(q3[0]) + float(sc[4]), float(sc[2]) + (float(q3[1]) if k == 0 else 0.0), float(sc[0])))
+		caps.append(pts2)
+	for i in range(caps.size() - 1):
+		b.loft(caps[i], caps[i + 1], hair, false)
+	b.poly(caps[0], hair, Vector3(0, 0, 1))
+	b.poly(caps[caps.size() - 1], hair, Vector3(0, 0, -1))
+	_finish(b, 50.0)
+
+	hair_hat_node = Node3D.new()
+	hair_hat_node.name = "hair_under_hat"
+	neck.add_child(hair_hat_node)
+	b = _builder(hair_hat_node)
+	b.light = rx_hat
+	var lo := PackedVector3Array()
+	var mid := PackedVector3Array()
+	var hi := PackedVector3Array()
+	for i in HAIR_N:
+		var a3: float = TAU * float(i) / float(HAIR_N)
+		var y0: float = minf(_hair_edge(a3), 0.170)
+		lo.append(_hp(y0, a3, 0.004))
+		mid.append(_hp(lerpf(y0, 0.172, 0.5), a3, 0.0055))
+		hi.append(_hp(0.172, a3, 0.005))
+	b.loft(lo, mid, hair, false)
+	b.loft(mid, hi, hair, false)
+	_finish(b, 50.0)
+
+
+## Hat on or off (the haircut underneath changes with it).
+func set_hat(on: bool) -> void:
+	if hat_node:
+		hat_node.visible = on
+	if hair_hat_node:
+		hair_hat_node.visible = on
+	if hair_full_node:
+		hair_full_node.visible = not on
+
+
 ## Trouser cross-section at height y: 6 flat facets, a sharp crease at the front and a
 ## flatter back (pressed wool, not a tube). k = 0 gives a softer 8-sided slim leg.
 ## brk > 0 drops the back of the ring (the hem breaks over the shoe at the front).
@@ -293,13 +755,21 @@ func _build_meshes() -> void:
 	var tb: float = float(cfg.get("torso_b", 1.0))
 	var tdz: float = float(cfg.get("torso_dz", 0.0))
 	var tw: float = float(cfg.get("torso_w", 1.0))
+	_tf = tf
+	_tb = tb
+	_tdz = tdz
+	_tw = tw
 	var rings: Array = []
 	for r in TORSO_RINGS:
 		rings.append(ring(float(r[0]) - WAIST_Y, float(r[1]) + tdz, float(r[2]) * tw, float(r[3]) * tf, float(r[4]) * tb, 12))
 	stack(b, rings, coat)
-	if cfg.has("sweater"):
+	if detail >= 2:
+		_skirt_open_col = _tone(coat, 0.62)
+		_skirt_open_col.a = _coat_fog
+		_build_tailoring(b, coat)
+	elif cfg.has("sweater"):
 		_build_front(b, tf, tdz, tw)
-	b.commit()
+	_finish(b)
 
 	# --- head + fedora ---------------------------------------------------------------
 	b = _builder(neck)
@@ -312,15 +782,24 @@ func _build_meshes() -> void:
 			return skin
 		# one hairline all round, just above the ear (no hair down the back of the neck)
 		return hair if p.y >= hair_y else skin
-	stack(b, [
-		ring(-0.02, 0.030, 0.048, 0.050, 0.045, 10),
-		ring(0.035, 0.055, 0.066, 0.070, 0.066, 10),
-		ring(0.068, 0.057, 0.072, 0.074, 0.075, 10),
-		ring(0.11, 0.058, 0.078, 0.078, 0.084, 10),
-		ring(0.12, 0.058, 0.078, 0.078, 0.085, 10),
-		ring(0.185, 0.056, 0.076, 0.076, 0.086, 10),
-		ring(0.225, 0.056, 0.055, 0.060, 0.065, 10),
-	], face_shade)
+	if detail >= 3:
+		_build_head(b, skin)
+	else:
+		stack(b, [
+			ring(-0.02, 0.030, 0.048, 0.050, 0.045, 10),
+			ring(0.035, 0.055, 0.066, 0.070, 0.066, 10),
+			ring(0.068, 0.057, 0.072, 0.074, 0.075, 10),
+			ring(0.11, 0.058, 0.078, 0.078, 0.084, 10),
+			ring(0.12, 0.058, 0.078, 0.078, 0.085, 10),
+			ring(0.185, 0.056, 0.076, 0.076, 0.086, 10),
+			ring(0.225, 0.056, 0.055, 0.060, 0.065, 10),
+		], face_shade)
+	_finish(b, 58.0)
+	# the hat is its own node, so it can come off (set_hat)
+	hat_node = Node3D.new()
+	hat_node.name = "hat"
+	neck.add_child(hat_node)
+	b = _builder(hat_node)
 	b.light = rx_hat
 	# brim (world y ~1.735): an ellipse 0.28 x 0.30 m, slightly turned down at the front
 	var hs: float = float(cfg.get("brim_scale", 1.0))
@@ -343,7 +822,22 @@ func _build_meshes() -> void:
 		ring(0.282, 0.062, 0.066, 0.072, 0.070, 12),
 		ring(0.290, 0.065, 0.040, 0.050, 0.048, 12),
 	], hat)
-	b.commit()
+	if detail >= 2:
+		# the ribbon around the crown
+		stack(b, [
+			ring(0.187, 0.062, 0.0865, 0.0985, 0.0945, 12),
+			ring(0.216, 0.062, 0.0845, 0.0960, 0.0925, 12),
+		], _col("hat_band", "#0b0908") if cfg.has("hat_band") else _tone(hat, 0.5))
+	if detail >= 3:
+		# the brim's shadow across the eyes (painted; it goes away with the hat)
+		b.light = rx_skin
+		var hpc := Callable(self, "_hp")
+		_band(b, hpc, [[0.112, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036], [0.150, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036],
+			[0.180, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036]], _tone(skin, 0.52), 16)
+	_finish(b)
+	if detail >= 3:
+		_build_hair(hair, rx_hat)
+	set_hat(bool(cfg.get("hat_on", true)))
 
 	# --- arms ------------------------------------------------------------------------
 	for i in 2:
@@ -356,20 +850,57 @@ func _build_meshes() -> void:
 			ring(-0.005, 0.0, 0.058, 0.064, 0.062, 8),
 			ring(0.025, 0.0, 0.040, 0.046, 0.046, 8),
 		], coat)
-		b.commit()
+		_finish(b)
 		b = _builder(elbows[i])
 		b.light = rx_coat
 		stack(b, [
 			ring(-FOREARM, 0.0, 0.050, 0.052, 0.050, 8),
 			ring(0.02, 0.0, 0.054, 0.056, 0.055, 8),
 		], coat)
+		if detail >= 2:
+			# sleeve strap above the cuff, and a sliver of shirt cuff at the wrist
+			stack(b, [
+				ring(-FOREARM + 0.045, 0.0, 0.0565, 0.0585, 0.0565, 8),
+				ring(-FOREARM + 0.078, 0.0, 0.0575, 0.0595, 0.0575, 8),
+			], coat)
+		_finish(b)
+		var hn := Node3D.new()
+		hn.name = "hand"
+		elbows[i].add_child(hn)
+		b = _builder(hn)
+		if detail >= 2:
+			stack(b, [
+				ring(-FOREARM - 0.010, 0.001, 0.023, 0.033, 0.031, 8),
+				ring(-FOREARM + 0.004, 0.0, 0.023, 0.033, 0.031, 8),
+			], _col("shirt", "#7d7a74"))
 		b.light = rx_skin
-		stack(b, [
-			ring(-FOREARM - 0.095, 0.012, 0.026, 0.040, 0.030, 8),
-			ring(-FOREARM - 0.03, 0.005, 0.032, 0.046, 0.040, 8),
-			ring(-FOREARM + 0.005, 0.0, 0.030, 0.040, 0.036, 8),
-		], hand)
-		b.commit()
+		if detail >= 2:
+			# a mitten with a thumb (no separate fingers): a narrow wrist, widest at the
+			# knuckles, a rounded tip, the fingers curled a little toward the palm (palm
+			# = toward the body), and the whole hand turned so the back of it shows from
+			# the front, the way a relaxed arm hangs
+			var palm: float = -1.0 if i == 1 else 1.0      # +x for the right hand
+			# ONE piece: the thumb is the front of the palm swelling out and stepping back
+			# in at its tip (a notch in the outline), not a separate part
+			stack(b, [
+				ring(-FOREARM - 0.112, 0.002, 0.007, 0.016, 0.015, 8, 0.018 * palm),
+				ring(-FOREARM - 0.104, 0.002, 0.012, 0.027, 0.025, 8, 0.015 * palm),
+				ring(-FOREARM - 0.086, 0.002, 0.016, 0.034, 0.032, 8, 0.008 * palm),
+				ring(-FOREARM - 0.064, 0.002, 0.0175, 0.036, 0.034, 8, 0.002 * palm),
+				ring(-FOREARM - 0.058, 0.002, 0.018, 0.037, 0.034, 8),
+				ring(-FOREARM - 0.054, 0.002, 0.018, 0.050, 0.034, 8),      # thumb tip
+				ring(-FOREARM - 0.036, 0.002, 0.018, 0.049, 0.033, 8),
+				ring(-FOREARM - 0.016, 0.001, 0.018, 0.040, 0.031, 8),
+				ring(-FOREARM + 0.005, 0.0, 0.018, 0.026, 0.024, 8),
+			], hand)
+			hn.rotation = Vector3(0.0, deg_to_rad(float(cfg.get("hand_turn", 35.0))) * palm, 0.0)
+		else:
+			stack(b, [
+				ring(-FOREARM - 0.095, 0.012, 0.026, 0.040, 0.030, 8),
+				ring(-FOREARM - 0.03, 0.005, 0.032, 0.046, 0.040, 8),
+				ring(-FOREARM + 0.005, 0.0, 0.030, 0.040, 0.036, 8),
+			], hand)
+		_finish(b)
 
 	# --- legs ------------------------------------------------------------------------
 	# 1930s wide-leg trousers: flat-sided (6 facets, a front crease), straight and wide
@@ -384,7 +915,7 @@ func _build_meshes() -> void:
 			trouser_ring(-THIGH, lerpf(0.06, 0.072, lw), lerpf(0.064, 0.076, lw), lerpf(0.062, 0.072, lw), lw),
 			trouser_ring(0.04, lerpf(0.062, 0.068, lw), lerpf(0.064, 0.07, lw), lerpf(0.060, 0.066, lw), lw),
 		], trousers)
-		b.commit()
+		_finish(b)
 		b = _builder(knees[i])
 		b.light = rx_legs
 		# knee: the thigh ends and the shin starts exactly at the joint with the same
@@ -400,17 +931,17 @@ func _build_meshes() -> void:
 		var bc = _builder(cap)
 		bc.light = rx_legs
 		stack(bc, [trouser_ring(-1.0, kn_rx, kn_zf, kn_zb, lw), trouser_ring(1.0, kn_rx, kn_zf, kn_zb, lw)], trousers)
-		bc.commit()
+		_finish(bc)
 		var hem_lo: float = lerpf(-SHIN + 0.02, -SHIN + 0.005, lw)
 		stack(b, [
 			trouser_ring(hem_lo, lerpf(0.052, 0.080, lw), lerpf(0.056, 0.084, lw), lerpf(0.054, 0.080, lw), lw, lerpf(0.0, 0.012, lw)),
 			trouser_ring(0.0, lerpf(0.06, 0.072, lw), lerpf(0.064, 0.076, lw), lerpf(0.062, 0.072, lw), lw),
 		], trousers)
-		b.commit()
+		_finish(b)
 		b = _builder(ankles[i])
 		b.light = rx_legs
 		_dress_shoe(b, shoes)
-		b.commit()
+		_finish(b)
 
 	# --- coat skirt (dynamic) ----------------------------------------------------------
 	_skirt_top = ring(WAIST_Y + 0.02, -0.005, 0.168, 0.156, 0.166, SKIRT_N)
@@ -418,7 +949,7 @@ func _build_meshes() -> void:
 	skirt_mi = MeshInstance3D.new()
 	skirt_mi.name = "skirt"
 	skirt_mi.mesh = skirt_mesh
-	skirt_mi.material_override = world.mats.get("surface")
+	skirt_mi.material_override = _mat if detail > 0 else world.mats.get("surface")
 	skirt_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pelvis.add_child(skirt_mi)
 
@@ -454,8 +985,11 @@ func _update_skirt(hem: PackedVector3Array) -> void:
 		var mid: Vector3 = (a + b + c + d) * 0.25
 		if nrm.dot(mid - Vector3(0, mid.y, center.z)) < 0.0:
 			nrm = -nrm
-		_tri(verts, norms, cols, uv2, a, b, c, nrm, col, lw)
-		_tri(verts, norms, cols, uv2, a, c, d, nrm, col, lw)
+		var fc: Color = col
+		if detail >= 2 and i == 0:
+			fc = _skirt_open_col     # the front overlap: one fold of shadow below the belt
+		_tri(verts, norms, cols, uv2, a, b, c, nrm, fc, lw)
+		_tri(verts, norms, cols, uv2, a, c, d, nrm, fc, lw)
 	# bottom cap (fan), faces down
 	for i in n:
 		var j: int = (i + 1) % n
@@ -467,7 +1001,32 @@ func _update_skirt(hem: PackedVector3Array) -> void:
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_TEX_UV2] = uv2
 	skirt_mesh.clear_surfaces()
-	skirt_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if detail > 0:
+		# paint normals: the side normals averaged around the cone (one clean shadow edge)
+		var pn := PackedFloat32Array()
+		pn.resize(verts.size() * 4)
+		var col_n: Array = []
+		for i in n:
+			var h: int = (i + n - 1) % n
+			col_n.append((norms[h * 6] + norms[i * 6]).normalized())
+		for v in verts.size():
+			var q: Vector3 = norms[v]
+			if v < n * 6:
+				# which ring column does this vertex sit on?
+				var seg: int = v / 6
+				var p: Vector3 = verts[v]
+				var i0: int = seg
+				var i1: int = (seg + 1) % n
+				var on0: bool = p.distance_squared_to(_skirt_top[i0]) < 1e-10 or p.distance_squared_to(hem[i0]) < 1e-10
+				q = col_n[i0] if on0 else col_n[i1]
+			pn[v * 4] = q.x
+			pn[v * 4 + 1] = q.y
+			pn[v * 4 + 2] = q.z
+			pn[v * 4 + 3] = 1.0
+		arr[Mesh.ARRAY_CUSTOM0] = pn
+		skirt_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	else:
+		skirt_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 
 ## Godot front faces are clockwise seen from the normal side (same rule as DecoBuilder).

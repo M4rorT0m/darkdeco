@@ -33,6 +33,7 @@ const SCENES := {
 	"rooftops": "res://rooftops/scene.gd",
 	"undercity": "res://undercity/scene.gd",
 	"interior": "res://interior/scene.gd",
+	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
 }
 const SCENE_KEYS := ["city", "rooftops", "undercity", "interior"]   ## keys 1, 2, ...
 const FADE_TIME := 0.45

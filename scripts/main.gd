@@ -35,8 +35,9 @@ const SCENES := {
 	"interior": "res://interior/scene.gd",
 	"casino": "res://casino/scene.gd",
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
+	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
 }
-const SCENE_KEYS := ["city", "rooftops", "undercity", "interior", "casino"]   ## keys 1, 2, ...
+const SCENE_KEYS := ["city", "rooftops", "undercity", "interior", "casino", "cornertest"]   ## keys 1, 2, ...
 const FADE_TIME := 0.45
 
 var opts: Dictionary = {}

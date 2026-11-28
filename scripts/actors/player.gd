@@ -138,6 +138,11 @@ func _physics_process(delta: float) -> void:
 	var inp := _input_vector()
 	# camera relative: the fixed camera looks down -Z, x right
 	var wish := Vector3(inp.x, 0.0, inp.y)
+	# a camera that turns (the casino's rail, casino/camera_rail.gd) marks itself with the meta
+	# "walk_yaw": the input turns with its yaw, so "forward" stays "into the picture"
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.has_meta("walk_yaw"):
+		wish = wish.rotated(Vector3.UP, cam.global_rotation.y)
 	var target_speed: float = (RUN_SPEED if _running() else WALK_SPEED) * minf(wish.length(), 1.0)
 	var want: Vector3 = wish.normalized() * target_speed if wish.length() > 0.01 else Vector3.ZERO
 	var hv := Vector3(velocity.x, 0.0, velocity.z)

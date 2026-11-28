@@ -22,7 +22,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONCEPT = os.path.join(ROOT, "reference", "concept.jpg")
+# another scene's concept: set DECO_CONCEPT (e.g. casino/reference/concept.png)
+CONCEPT = os.environ.get("DECO_CONCEPT") or os.path.join(ROOT, "reference", "concept.jpg")
 
 
 def font(sz=12):

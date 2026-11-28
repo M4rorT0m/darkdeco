@@ -8,7 +8,8 @@ import argparse, os
 import numpy as np
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONCEPT = os.path.join(ROOT, "reference", "concept.jpg")
+# another scene's concept: set DECO_CONCEPT (e.g. casino/reference/concept.png)
+CONCEPT = os.environ.get("DECO_CONCEPT") or os.path.join(ROOT, "reference", "concept.jpg")
 
 def hexc(m): return "#%02x%02x%02x" % tuple(int(round(c)) for c in m)
 

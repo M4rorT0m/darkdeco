@@ -1,0 +1,78 @@
+# Dark Deco: instructions for AI agents (Codex, Claude Code, ...)
+
+This file is read automatically by Codex (`AGENTS.md`) and by Claude Code (via `CLAUDE.md`).
+Two people work on this repo, each with their own AI agent: one on Windows, one on macOS.
+Read this file, then `docs/SCENES.md`, before changing anything.
+
+## The project
+- A playable art-deco noir game in **Godot 4.7.2 (Forward+)**, GDScript. Main scene:
+  `scenes/main.tscn`. The scene registry is in `scripts/main.gd`.
+- **Scenes** (each one a config script plus its own folder of regions and actors):
+  | scene | folder / config | status |
+  |---|---|---|
+  | city | `regions/`, `scripts/scenes/city.gd` | done, the reference look |
+  | rooftops | `rooftops/` | concept stage (`concepts/`) |
+  | undercity | `undercity/` (notes: `undercity/DESIGN.md`) | playable WIP |
+  | interior | `interior/` (notes: `interior/DESIGN.md`) | playable WIP, the murder room |
+- **Shared framework** (be careful, both people depend on it): `scripts/*.gd`,
+  `scripts/actors/*` (player, person_rig, people, mocap gait clips), `shaders/`.
+- **Docs:**
+  - `docs/SCENES.md`: the scene config format, switching, tools, the hole test.
+  - `docs/AGENT_GUIDE.md`: the DecoBuilder API and the region script shape.
+  - `docs/STYLE_BIBLE.md`: the look, with measured palette and rules.
+  - `docs/WORLD_PLAN.md`: camera math.
+  - `docs/DESIGN.md`: the game design.
+
+## The look (non-negotiable)
+Flat, **layered** art deco, not 3D. The world is built as camera-facing flat silhouettes at
+5-7 discrete depths, separated by teal haze (#3c5764), with near-black edge slabs, vertical
+deco towers, bridges as thin bands across the frame, painted light (window strips, small
+halos, one warm focal point) and red **only in the sky**. Avoid these: deep decks pointing
+into the picture, visible top faces, real point-light pools, modeled CG detail, texture/noise.
+Every scene uses the same fixed camera and lens (the camera only slides, it never rotates).
+Reuse the existing character rig (`scripts/actors/person_rig.gd` / `people.gd`). Never
+invent a new character. Full rules: `docs/STYLE_BIBLE.md`.
+
+## Git workflow
+- **Never commit or push directly to `main`.** `main` must always open and run.
+- Start each task from an up-to-date main, on a new branch:
+  `git switch main && git pull && git switch -c <short-topic>` (for example `interior-clock`).
+- Make small commits with clear messages. Push the branch and open a **pull request**
+  (`gh pr create`). The other person takes a quick look and merges.
+- Keep branches short-lived (merge within a day or two). Rebase or merge `main` in if
+  your branch gets behind.
+- **Always commit the `.uid` files** Godot creates next to scripts and resources.
+- Never commit `.godot/`, `screenshots/` or `__pycache__/` (already in `.gitignore`).
+- Don't rewrite shared history (no force-push to `main`, no rebasing other people's branches).
+
+## Who owns what (avoid editing the same files at once)
+Godot `.tscn`/`.tres` scene files are text, but conflicts in them are painful to resolve. Stay
+inside the folder you own. If you must touch a shared framework file (`scripts/`,
+`scripts/actors/`, `shaders/`, `tools/`, `docs/SCENES.md`), keep the edit minimal and mention
+it in the PR description, so the other person knows.
+
+| area | owner |
+|---|---|
+| city, undercity, interior, rooftops (existing scenes) | nte23 (Windows) |
+| _new scenes / features: fill in when agreed_ | _friend (macOS)_ |
+
+New scene = new folder (like `undercity/`) + one registry line in `scripts/main.gd`.
+
+## Running and testing
+### macOS
+- Install Godot 4.7.2 (same version, or project files churn), open `project.godot`, press F5.
+- Command line: `/Applications/Godot.app/Contents/MacOS/Godot --path . -- --scene=interior`
+  (game args such as `--scene=`, `--spawn=` and `--gap-color` are listed in `docs/SCENES.md`).
+- `tools/shot.py`, `tools/holes.py` and `tools/hidden_run.py` are **Windows-only** right now
+  (a hard-coded Windows Godot path and hidden-desktop Win32 calls). Don't "fix" them by
+  breaking Windows. If you need them on the Mac, add a macOS branch (Godot path from an
+  env var `GODOT`, run without the hidden desktop) that leaves Windows behavior unchanged.
+### Windows (nte23's machine)
+- **Never start Godot visibly** (no editor, no direct exe runs, no `--headless`/`--quit-after`
+  check runs, no `--visible`): the user plays fullscreen while agents work. Render only through
+  `python tools/shot.py ...` / `python tools/holes.py ...`, which use a hidden desktop.
+### Checks before opening a PR
+- The game starts without script errors, and you tried the scene you changed.
+- New or changed geometry passes the hole test for its scene (`python tools/holes.py --scene <name>`
+  on Windows; on the Mac, look for gaps with `--gap-color` across the drift range).
+- Put a screenshot of the visual change in the PR.

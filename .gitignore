@@ -1,0 +1,9 @@
+# Godot 4
+.godot/
+/android/
+
+# Python
+__pycache__/
+
+# generated renders and screenshots
+screenshots/

@@ -1,0 +1,62 @@
+# Scenes
+
+The game has several scenes that share one framework (camera, look, builder, actors).
+`scripts/main.gd` keeps the registry:
+
+| name | config | what |
+|---|---|---|
+| `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
+| `rooftops` | `rooftops/scene.gd` | the snowy high levels: rooftops, a skywalk, a super-red sky |
+
+> **Never start Godot yourself.** The user is often playing fullscreen on this machine, and any
+> visible Godot window takes focus and kicks them out. Run the game only through
+> `python tools/shot.py ...` and `python tools/holes.py ...`. They render on a hidden Windows
+> desktop (tools/hidden_run.py), so nothing appears on screen. Do not call the Godot exe
+> directly (no `--headless`, `--quit-after`, `--editor` or check runs), and never pass `--visible`.
+
+## Scene config (a script of constants)
+| constant | meaning |
+|---|---|
+| `TITLE` | display name |
+| `REGION_DIR`, `REGIONS`, `OPTIONAL_REGIONS` | static world: `REGION_DIR/<name>.gd`, each `func build(b)` with a DecoBuilder `b` (scripts/builder.gd), built in order |
+| `LOOK` | path of a script with `FOG`, `POST`, `BACKGROUND` (format: `scripts/look_params.gd`). Sets the fog globals, the post filter and the background, and the builder's fog math (`Builder.fog_params`) so `unfog()` / `fogged()` use this scene's fog |
+| `ACTOR_DIR`, `ACTORS` | actor modules `ACTOR_DIR/<name>.gd` with `func setup(world, opts)` |
+| `CONCEPT` | image for the F1/F2 compare overlay, `""` = none |
+| `PLAYER_HOME`, `FOLLOW_GAIN`, `PARALLAX`, `DRIFT_MIN`, `DRIFT_MAX` | camera rig: the camera never rotates; it slides by an offset that follows the walker (`FOLLOW_GAIN` × walker displacement from `PLAYER_HOME`) plus mouse parallax (`PARALLAX` m max), clamped to `DRIFT_MIN..DRIFT_MAX`. That whole offset box must render without holes |
+| `PORTALS` | `[{"center": Vector3, "size": Vector3, "to": "city", "spawn": "from_rooftops"}]`: walking the player into the box loads scene `to` |
+| `SPAWNS` | `{"from_city": {"pos": Vector3, "yaw": radians}}`: where the walker arrives; keep spawns outside portal boxes |
+
+Every scene uses the same camera and lens (builder constants: `CAM` (0, 5.2, 0) looking −Z,
+F = 1000 px, principal point (530, 440), 1672×941). The horizon is at v = 440. Each scene is
+its own world, built after the previous one is freed, so the coordinates may overlap.
+
+The player is the node in group `"player"` (a CharacterBody3D using `scripts/actors/player.gd`
+with a `scripts/actors/person_rig.gd` rig; see `_make_player` in `scripts/actors/people.gd`).
+After a switch, main.gd moves it to `SPAWNS[spawn]` and sets its `yaw`.
+
+## Switching
+- In game: keys **1** / **2** (city / rooftops), or walk into a portal. The screen fades,
+  `Sim.scene` / `Sim.spawn` change, and main.tscn reloads. `Sim.t` keeps running.
+- Command line: `--scene=rooftops`, `--spawn=from_city`, and `--auto-switch=rooftops`
+  (switch 1 s after start, for testing).
+
+## Tools
+```
+python tools/shot.py out.png --scene rooftops                     # render the rooftops start pose
+python tools/shot.py out.png --scene rooftops --extra=--cam-shift=-2,0.5,-1.5 --extra=--gap-color
+python tools/shot.py out.png --scene rooftops --time 7.5          # actors / snow at t = 7.5 s
+python tools/shot.py out.png --scene rooftops --frames 300 --extra=--player-test=left+run:2.5
+```
+`--extra=` repeats (one game argument each). `--gap-color[=#hex]` paints the bare background
+magenta (or the given color), so any hole in the world shows up.
+
+**Hole test:** `python tools/holes.py --scene rooftops` renders the corners, face centers and
+center of the scene's drift box, each with a magenta and a green background. Any pixel that
+differs between the two is a hole, even a partly covered hairline. It writes `*_holes.png`
+maps and exits 1 if anything is found. The city passes with 0 hole pixels. Typical causes and
+fixes:
+- Geometry stops exactly at a frame edge: extend it well past the edge.
+- Two adjacent pieces on different planes share a screen edge: the back piece must reach a few
+  px under the front one, or put a backstop surface behind them.
+- A step between depths needs a side face. Build it along the original camera's ray so it is
+  edge-on, invisible from the rest pose.

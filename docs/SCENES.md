@@ -11,6 +11,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | `interior` | `interior/scene.gd` | first time inside: a Hopper-style room seen through a doorway, the murder scene (key 4) |
 | `casino` | `casino/scene.gd` | the grand casino hall with the poker table; its own long lens and a rail camera that travels with the walker (key 5; notes: `casino/DESIGN.md`) |
 | `charsheet` | `charsheet/scene.gd` | dev only, no key: the figure's character sheet (a turnaround row on a studio wall), rendered with `python charsheet/sheet.py OUT.png` |
+| `cornertest` | `cornertest/scene.gd` | a test for an open world without scene switches (key 6): scene 1 rebuilt as closed 3D solids on a shared plan (`cornertest/plan.gd`), with a camera that travels and turns with the walker up the junction stairs and into a new street behind the right building. F3 is a free camera. Checks: `cornertest/tools/orbit.py` (closed solids from all round), `rail_holes.py`, `match.py`, `sheet.py` |
 
 > **Never start Godot yourself.** The user is often playing fullscreen on this machine, and any
 > visible Godot window takes focus and kicks them out. Run the game only through

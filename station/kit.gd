@@ -1,0 +1,127 @@
+extends "res://backdrop/base.gd"
+## Shared helpers of scene "station"'s parts (regions/*.gd extend this file). Adds to the plain
+## building helpers of backdrop/base.gd (face frames, box / block / prism, piers, dark_run,
+## lit_run with its light budget, the stone colours):
+##   sbox()      a closed box whose faces are cut into a grid of about `step` m, so the painted
+##               light has vertices to live on (the hall, the reveals, the platforms);
+##   the HALL LIGHT: every colour function of base.gd is overridden to add the station hall's
+##               painted light (hall_k) in linear light (tower/light.gd Light.add). Outside the
+##               hall zone k is 0, so the rest of the building keeps the plain stone.
+## The hall light: the glowing glass back wall (a broad area source, tower/light.gd), a weak warm
+## fill inside the hall, and a painted term on the colonnade's reveals, sills and heads that grows
+## toward the inside (as press/regions/hall.gd _win_k).
+
+const S = preload("res://station/plan.gd")
+const Light = preload("res://tower/light.gd")
+
+const FILL := 0.04           ## warm fill everywhere inside the hall
+
+static var _srcs: Array = []
+
+
+## Call first in build() (instead of begin()).
+func start(p_b, seed_value: int, extra_cuts: Array = []) -> void:
+	var ys: Array = extra_cuts.duplicate()
+	ys.append_array([S.deck_y(), S.plat_y(), S.tunnel_top(), S.hall_top(), S.sill_y(), S.head_y()])
+	begin(p_b, S.roof_y(), seed_value, ys)
+	b.light = 0.0
+
+
+# -------------------------------------------------------------------------------------------
+# the hall light
+
+static func hall_srcs() -> Array:
+	if _srcs.is_empty():
+		var y0 := S.plat_y() + 0.5
+		var y1 := S.hall_top() - 4.0
+		_srcs = [Light.area(Vector3(0.0, (y0 + y1) * 0.5, -S.HALL_N + 0.1), Vector3(0, 0, 1),
+			Vector3(S.HALL_HX, 0, 0), Vector3(0, (y1 - y0) * 0.5, 0), 1.35, 15.0, Vector2(0.75, 0.6), 0.6)]
+	return _srcs
+
+
+## Painted light k (0..~1.5) at a point p with normal n.
+static func hall_k(p: Vector3, n: Vector3) -> float:
+	var d := -p.z
+	var c := S.core() + 0.6
+	if absf(p.x) > c or p.y < S.deck_y() - 0.6 or p.y > S.hall_top() + 0.6 or d > S.HALL_N + 0.6 or d < S.FRONT_OUT - 0.6:
+		return 0.0
+	var k := Light.k_at(hall_srcs(), p, n)
+	var in_hall := absf(p.x) <= S.HALL_HX + 0.05 and d >= S.FRONT_IN - 0.05
+	if in_hall:
+		k += FILL if n.y <= 0.5 else FILL * 0.3   # floors take almost no fill: no lit decks
+	# the colonnade's reveals, sills and heads: warmer toward the inside
+	if absf(p.x) <= S.HALL_HX + 0.1 and d <= S.FRONT_IN + 0.1 and d >= S.FRONT_OUT - 0.1 \
+			and p.y >= S.sill_y() - 0.1 and p.y <= S.head_y() + 0.1:
+		var dep := clampf((d - S.FRONT_PIER) / (S.FRONT_IN - S.FRONT_PIER), 0.0, 1.0)
+		var yk := 1.0 - 0.45 * clampf((p.y - S.sill_y()) / (S.head_y() - S.sill_y()), 0.0, 1.0)
+		if absf(n.x) > 0.5:
+			k += (0.12 + 0.6 * pow(dep, 1.3)) * yk
+		elif n.y > 0.5:
+			k += 0.15 + 0.55 * dep
+		elif n.y < -0.5:
+			k += 0.08 + 0.4 * dep
+	return k
+
+
+static func hall_lit(base: Color, p: Vector3, n: Vector3) -> Color:
+	var k := hall_k(p, n)
+	if k <= 0.0005:
+		return base
+	return Light.add(base, k)
+
+
+func wall_col(p: Vector3, n: Vector3) -> Color:
+	return hall_lit(super.wall_col(p, n), p, n)
+
+
+func pier_col(p: Vector3, n: Vector3) -> Color:
+	return hall_lit(super.pier_col(p, n), p, n)
+
+
+## The floor of the hall and the platforms: DEEP stone that takes the light.
+func floor_col(p: Vector3, n: Vector3) -> Color:
+	if n.y > 0.5:
+		return hall_lit(Plan.DEEP.lerp(Plan.WALL, 0.35), p, n)
+	return wall_col(p, n)
+
+
+# -------------------------------------------------------------------------------------------
+# subdivided closed box
+
+func _steps(a: float, c2: float, step: float, extra: Array = []) -> Array:
+	var r: Array = [a, c2]
+	var n := maxi(1, int(ceil((c2 - a) / step)))
+	for i in range(1, n):
+		r.append(a + (c2 - a) * float(i) / float(n))
+	for e in extra:
+		if e > a + 0.05 and e < c2 - 0.05:
+			r.append(e)
+	r.sort()
+	var out: Array = [r[0]]
+	for v in r:
+		if float(v) - float(out[out.size() - 1]) > 0.04:
+			out.append(v)
+	out[out.size() - 1] = c2
+	return out
+
+
+## Closed box x0..x1, y0..y1, d0..d1 (world plan coordinates), every face cut into cells of
+## about `step` m (the y cuts also at `cuts`).
+func sbox(x0: float, x1: float, y0: float, y1: float, d0: float, d1: float, sh, step := 4.0, top := true, bottom := true) -> void:
+	var xs := _steps(x0, x1, step)
+	var ds := _steps(d0, d1, step)
+	var ys := _steps(y0, y1, step, cuts)
+	_grid(func(u, v): return Vector3(u, v, -d1), xs, ys, sh, Kit.N_NORTH)
+	_grid(func(u, v): return Vector3(u, v, -d0), xs, ys, sh, Kit.N_SOUTH)
+	_grid(func(u, v): return Vector3(x1, v, -u), ds, ys, sh, Kit.N_EAST)
+	_grid(func(u, v): return Vector3(x0, v, -u), ds, ys, sh, Kit.N_WEST)
+	if top:
+		_grid(func(u, v): return Vector3(u, y1, -v), xs, ds, sh, Kit.N_UP)
+	if bottom:
+		_grid(func(u, v): return Vector3(u, y0, -v), xs, ds, sh, Kit.N_DOWN)
+
+
+func _grid(f: Callable, us: Array, vs: Array, sh, n: Vector3) -> void:
+	for i in us.size() - 1:
+		for j in vs.size() - 1:
+			b.quad(f.call(us[i], vs[j]), f.call(us[i + 1], vs[j]), f.call(us[i + 1], vs[j + 1]), f.call(us[i], vs[j + 1]), sh, n)

@@ -190,7 +190,7 @@ const LEDGE_OUT := 62.5        ## the ledge's open edge (o), 5 m out of the arch
 const LANDING := [14.0, 68.0]  ## the centre landing: half width (x), open edge (o)
 ## THE LINK (regions/link.gd): the street across the main canyon from the landing to THE COURIER's
 ## doorstep: [half width (x), end (o)]. In this design scene it simply ends in the air.
-const LINK := [5.0, 142.0]
+const LINK := [5.0, 154.0]   ## 154 = lot edge 60 + canyon 90 + the Courier's face 12 m inside its lot - its doorstep 8
 const SIDE_STUB_X := 75.0      ## the east / west stub heads end here (|x|), mid side canyon
 const TOWER_ARCH_H := 26.0     ## the archway through each tower, above the entrance level
 ## The centre pavilion and its gable (the gable and the globe: regions/top.gd).

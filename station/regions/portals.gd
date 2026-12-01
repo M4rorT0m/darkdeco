@@ -26,7 +26,7 @@ func build(p_b) -> void:
 
 
 func _portal(face: int) -> void:
-	var cc := S.core()
+	var cc := S.core_x()
 	var tc := S.portal_tc(face)
 	var yd := S.deck_y()
 	var yb := yd - S.PORTAL_DOWN
@@ -66,7 +66,7 @@ func _portal(face: int) -> void:
 
 
 func _stubs() -> void:
-	var cc := S.core()
+	var cc := S.core_x()
 	var yd := S.deck_y()
 	var d0 := S.tun_d0()
 	var d1 := S.tun_d1()

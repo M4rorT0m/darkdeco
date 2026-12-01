@@ -9,7 +9,7 @@ extends RefCounted
 ## scripts/actors/train.gd). Game args: --train-x=<m> / --train2-x=<m> stand the south / north
 ## train with its nose at x (deterministic shots); --no-train hides both; without them they run.
 
-const TITLE := "Kaufhaus and station"
+const TITLE := "Meridian department store and station"
 
 const REGION_DIR := "res://station/regions/"
 const REGIONS := ["env", "foot", "body", "portals", "station", "store", "top"]

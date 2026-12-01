@@ -42,7 +42,7 @@ static func hall_srcs() -> Array:
 ## Painted light k (0..~1.5) at a point p with normal n.
 static func hall_k(p: Vector3, n: Vector3) -> float:
 	var d := -p.z
-	var c := S.core() + 0.6
+	var c := S.core_x() + 0.6
 	if absf(p.x) > c or p.y < S.deck_y() - 0.6 or p.y > S.hall_top() + 0.6 or d > S.HALL_N + 0.6 or d < S.FRONT_OUT - 0.6:
 		return 0.0
 	var k := Light.k_at(hall_srcs(), p, n)
@@ -125,3 +125,28 @@ func _grid(f: Callable, us: Array, vs: Array, sh, n: Vector3) -> void:
 	for i in us.size() - 1:
 		for j in vs.size() - 1:
 			b.quad(f.call(us[i], vs[j]), f.call(us[i + 1], vs[j]), f.call(us[i + 1], vs[j + 1]), f.call(us[i], vs[j + 1]), sh, n)
+
+
+# -------------------------------------------------------------------------------------------
+# closed hexahedra (arch voussoirs, roof, gargoyles)
+
+## A closed six-faced solid from two rings of four corners (p[0..3] and p[4..7], p[i + 4] facing
+## p[i]); faces may be skew-free quads or triangles (a repeated corner). Normals point out from
+## the solid's centre.
+func hexa(p: Array, sh) -> void:
+	var cen := Vector3.ZERO
+	for q in p:
+		cen += q
+	cen /= 8.0
+	for f in [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]:
+		var a: Vector3 = p[f[0]]
+		var bb: Vector3 = p[f[1]]
+		var cq: Vector3 = p[f[2]]
+		var d: Vector3 = p[f[3]]
+		var n := (cq - a).cross(d - bb)
+		if n.length() < 1e-6:
+			continue
+		n = n.normalized()
+		if n.dot((a + bb + cq + d) * 0.25 - cen) < 0.0:
+			n = -n
+		b.quad(a, bb, cq, d, sh, n)

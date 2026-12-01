@@ -34,15 +34,17 @@ LAYER_STEPS = [1.0, 0.8, 1.25, 0.9, 1.2, 0.85, 1.1]   # = openworld/plan.gd
 W, F, U0 = 1672.0, 1000.0, 530.0                     # = scripts/builder.gd
 
 # = station/plan.gd (only used to aim the cameras)
-HALF = 57.0
+HALF_X = 132.0
+HALF_D = 57.0
 DECK_LAYER = 0
 STORE_LAYER = 3
-ROOF_LAYER = 7
-CAP_H = 10.0 + 4.0
+TOP_LAYER = 5           # the eaves
+TOWER_ABOVE = 65.0      # the towers' caps above the eaves
+TOWER_C = (-125.75, -51.25)   # the west tower's centre (x, d)
 TUN_D = 0.0
 TUN_H = 30.0
 FRONT_OUT = -59.0
-STUB_X = 140.0
+STUB_X = 215.0
 PLAT_H = 1.1
 TRAIN_STAND = -33.0     # south train's nose, standing centred in the hall (65.7 m long)
 TRAIN2_STAND = 33.0     # north train's nose, standing centred in the hall
@@ -71,10 +73,12 @@ def views(gap, depth):
     ground = -depth
     deck = layer_y(DECK_LAYER, gap)
     store = layer_y(STORE_LAYER, gap)
-    roof = layer_y(ROOF_LAYER, gap) + CAP_H
+    eaves = layer_y(TOP_LAYER, gap)
+    roof = eaves + TOWER_ABOVE
     mid = 0.5 * (ground + roof)
-    far = (roof - ground) * 1.12
+    far = (roof - ground) * 1.35
     plat = deck + PLAT_H
+    tx, td = TOWER_C
     return [
         # name, pose (x, y, z, yaw deg right of north, pitch deg down), label[, game args]
         ("front_full", pose_for((0, mid, 0), 0, far), "the whole building from far south"),
@@ -82,16 +86,18 @@ def views(gap, depth):
         ("west_full", pose_for((0, mid, 0), 90, far), "from the west (the west mouth)"),
         ("east_full", pose_for((0, mid, 0), -90, far), "from the east (the east mouth)"),
         ("north_full", pose_for((0, mid, 0), 180, far), "from the north"),
-        ("store_front", pose_for((0, store + 110, FRONT_OUT), 0, 300), "the store front from ~300 m"),
-        ("entrance", pose_for((0, store + 8, FRONT_OUT), 0, 100), "the store entrance at L4 from ~100 m"),
+        ("store_front", pose_for((0, store + 105, FRONT_OUT), 0, 340), "the store front, tower to tower, from ~340 m"),
+        ("arcade", pose_for((0, store + 26, FRONT_OUT), 0, 200), "the arcade at L4: portal and six show windows from ~200 m"),
+        ("entrance", pose_for((0, store + 24, FRONT_OUT), 0, 100), "the portal and doorstep at L4 from ~100 m"),
+        ("top_sw", pose_for((tx, eaves + 34, td), 45, 110, pitch=-8), "the west tower's head and gargoyles from the south-west, slightly below"),
         ("station_front", pose_for((0, deck + 18, FRONT_OUT), 0, 200), "the station front at L1 from ~200 m"),
-        ("mouth_west", (-330.0, deck + 15.0, -TUN_D, 90, 0), "from the west along the tunnel axis"),
-        ("mouth_east", (330.0, deck + 15.0, -TUN_D, -90, 0), "from the east along the tunnel axis"),
-        ("stub_se", pose_for((100, deck + 4, TUN_D), -28, 210), "the long east stub from the south-east at L1, a train on it",
-         ["--train-x=74", "--train2-x=%g" % TRAIN2_STAND]),
+        ("mouth_west", (-HALF_X - 260.0, deck + 15.0, -TUN_D, 90, 0), "from the west along the tunnel axis"),
+        ("mouth_east", (HALF_X + 260.0, deck + 15.0, -TUN_D, -90, 0), "from the east along the tunnel axis"),
+        ("stub_se", pose_for((HALF_X + 45, deck + 4, TUN_D), -28, 230), "the long east stub from the south-east at L1, a train on it",
+         ["--train-x=200", "--train2-x=%g" % TRAIN2_STAND]),
         ("hall_both", (-33.0, plat + 14.0, 49.0, 22, 14), "inside the hall: both trains standing"),
-        ("train_mouth", pose_for((-HALF, deck + 10, TUN_D), 55, 150), "the south train leaving by the west mouth",
-         ["--train-x=-95", "--train2-x=%g" % TRAIN2_STAND]),
+        ("train_mouth", pose_for((-HALF_X, deck + 10, TUN_D), 55, 150), "the south train leaving by the west mouth",
+         ["--train-x=-175", "--train2-x=%g" % TRAIN2_STAND]),
     ]
 
 

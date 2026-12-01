@@ -109,7 +109,7 @@ func _sign() -> void:
 	# the warm glow painted on the band round the letters
 	var warm := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.42)
 	var clear := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.0)
-	var m := 4.5
+	var m := 3.0
 	var inner := [Vector3(-w * 0.5, base - 0.6, zf + 0.04), Vector3(w * 0.5, base - 0.6, zf + 0.04), Vector3(w * 0.5, base + h + 0.6, zf + 0.04), Vector3(-w * 0.5, base + h + 0.6, zf + 0.04)]
 	var outer := [Vector3(-w * 0.5 - m, base - m, zf + 0.04), Vector3(w * 0.5 + m, base - m, zf + 0.04), Vector3(w * 0.5 + m, base + h + m, zf + 0.04), Vector3(-w * 0.5 - m, base + h + m, zf + 0.04)]
 	b.overlay_poly(PackedVector3Array(inner), [warm, warm, warm, warm], 1.0, 0.0)

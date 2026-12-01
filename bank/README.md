@@ -5,7 +5,7 @@ The temple keeps an 82 m frontage above an 86 m upper tier. Its ridge is at **37
 L1 with the default city tuning, below L6 (412 m); the deep foundation runs to -450 m.
 The lower tiers are 112 / 100 / 86 m wide. All layer heights follow `openworld/plan.gd`.
 
-Open **M → AUREL RESERVE — Bank**, or launch the project with `--scene=bank`.
+Press **4**, choose **M → AUREL RESERVE — Bank**, or launch the project with `--scene=bank`.
 
 - **H**: overview using the style lens.
 - **J**: public forecourt on L3, with a monumental entrance and three figures.

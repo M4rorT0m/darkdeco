@@ -21,11 +21,10 @@ extends RefCounted
 ##                            over it; two square corner TOWERS on the front corners, full height,
 ##                            rising above the roof in two steps and ending in lit LIGHT COLUMNS;
 ##                            in the middle of the front a CENTRE PAVILION standing forward and
-##                            rising above the eaves into a stepped GABLE crowned by the store's
-##                            emblem, a big plain GLOBE with thin lit meridians. Not the casino (no
+##                            rising above the eaves into a plain stepped GABLE. Not the casino (no
 ##                            organ-pipe shaft, no fan crown), not THE COURIER (no slab steps,
 ##                            clock drum, mast or ticker).
-##   signature features ..... 1. the GLOBE on the gable (names the store without letters);
+##   signature features ..... 1. the stepped GABLE over the centre pavilion, plain stone;
 ##                            2. at L4 a real ARCADE: a public walk 12 m deep behind five open
 ##                               round arches on heavy piers, tower to tower; behind it the store's
 ##                               real front (the inner wall) with a great glowing portal and two
@@ -38,17 +37,22 @@ extends RefCounted
 ##                               recessed glass; gargoyles on the string course over each pier;
 ##                            4. the towers with their light columns, one carrying a vertical
 ##                               blade sign MERIDIAN;
-##                            5. at the foot, small: the station colonnade with STATION WEST, the
-##                               tunnel (28 x 30 m) with its portals, the trains on 150 m of track.
+##                            5. at the foot: the station colonnade, over it the TALL FRONT (up to
+##                               upper_top()) with STATION WEST in big lit capitals and three tall
+##                               glowing bays, seen through the bridge's opening; out from it at L2
+##                               THE CONCOURSE under the bridge (glass roof, the name on its head);
+##                               the tunnel (28 x 30 m) with its portals, the trains on 150 m of track.
 ##   human-scale places ..... the arcade walk at L4 (the city's walkway layer, like THE COURIER's
 ##                            entrance): the plaza, the inner portal, the tower archways and two
 ##                            stub heads for later bridges (east, west), the bridge to the
 ##                            Courier's doorstep; the station platforms at L2.
 ##   what is lit ............ the inner portal and four inner show windows (painted light through
 ##                            the arches onto piers, soffit, floor and ledge), MERIDIAN over the
-##                            centre arch, the blade sign, the globe's meridians, five pier-front
-##                            bays low, the light columns; the station's glass back wall and its
-##                            sign; at most LIT_MAX (6) strips on the other faces.
+##                            centre arch, the blade sign, lit pier-front bays in loose groups
+##                            (LIT_BAYS), a few strips in the towers' front slots (TOWER_LIT),
+##                            the light columns; the station's glass back wall, its tall front's
+##                            bays and sign, the concourse's glass roof and name; a few
+##                            strips on the other faces (regions/body.gd LIT_PLAN); LIT_BUDGET a part.
 ##
 ## AXES (as in the open world): x east, d = depth NORTH, world z = -d, y up. Axis x 0, d 0; the
 ## FRONT is the long SOUTH face. The tunnel runs along x; its mouths are on the west and east faces.
@@ -56,7 +60,8 @@ extends RefCounted
 ## ground -450, L1 0, L2 80, L3 144, L4 244, L5 316, L6 412, L7 480, L8 568.
 ## SIZE: one lot: every solid inside x +-LOT_X / 2 = 60 and d +-LOT_D / 2 = 60, except named
 ## add-ons: THE PLAZA (to o 86) with its brackets, the two walkway stub heads at L4 (into the
-## side canyons, for later bridges), THE BRIDGE across the main canyon, the gargoyles' heads (about 3 m
+## side canyons, for later bridges), THE BRIDGE across the main canyon, THE CONCOURSE at L2 under
+## it (to o 152, with its bracket and piers), the gargoyles' heads (about 3 m
 ## past the lot) and the track STUBS, which carry the deck and its two tracks out of both mouths to
 ## x = +-STUB_X on one slim pier each (STUB_PIER_X, mid canyon).
 ##
@@ -67,8 +72,11 @@ extends RefCounted
 ##                                      north, east and west faces and of the front below the store
 ##                                      (regions/body.gd)
 ##   portals  the two mouth frames, the track stubs and piers, the rails (regions/portals.gd)
-##   station  the colonnade on the front at L2, the sign, the platforms, the hall's glass back
-##            wall, platform-end railings and the hall's painted light (regions/station.gd)
+##   station  the colonnade on the front at L2, the tall front over it with the sign and the tall
+##            bays, the platforms, the hall's glass back wall, platform-end railings and the
+##            hall's painted light (regions/station.gd)
+##   concourse THE CONCOURSE at L2 out under the bridge: deck, forecourt, hall with its glass
+##            roof, the stepped head with the name, bracket and piers (regions/concourse.gd)
 ##   store    the store front between the towers from the shop band to the cornice: the arcade
 ##            (arch wall, walk floor, inner wall with portal and show windows, painted light),
 ##            the stub heads, the centre pavilion, the sign, the string course
@@ -76,7 +84,7 @@ extends RefCounted
 ##   plaza    THE PLAZA, its brackets and flat arch, THE BRIDGE, paving, kerbs, all the L4
 ##            railings, lanterns, benches and the stand (regions/plaza.gd)
 ##   top      top_y0() .. the towers' caps: the hipped roof, the towers' steps and light columns,
-##            the pavilion's gable and the globe (regions/top.gd)
+##            the pavilion's gable (regions/top.gd)
 ## The arcade walk is a void in the body (walk_voids()): the body's core and tower shafts are built
 ## round it; the store part builds its floor, arch wall and inner wall relief.
 ## The HOLLOW (hollow_boxes()) is owned by the body: its floor, walls and ceiling are faces of the
@@ -158,7 +166,20 @@ const PYLON_X := 42.0          ## the frame's outer edge (x); the pylons run HAL
 const FRAME_Y0_DOWN := 8.0     ## the frame starts this far below the deck
 const FRAME_TOP_UP := 50.0     ## the head band's top above the deck
 const SIGN_TEXT := "STATION WEST"
-const SIGN_H := 4.0            ## letter height
+## THE TALL FRONT (user decision 2026-12-01, "a"): the station's glowing front rises over the
+## colonnade between the pylons, under the plaza and between its brackets, so that what one sees
+## of MERIDIAN through the bridge's opening is the station: over the head band a SIGN BAND with
+## STATION WEST in big lit capitals, over it UPPER_BAYS tall glowing bays between heavy stone (the
+## middle one taller, with a stepped head), the crown on top. Heights hang off the layer stack.
+const SIGN_H := 7.5            ## letter height (shrunk to fit between the pylons if needed)
+const SIGN_BAND_H := 20.0      ## the sign band, from frame_top() up
+const SIGN_BAND_OUT := 0.4     ## it stands this much behind the pylons' front (o)
+const UPPER_BELOW_SHOP := 38.0 ## the tall front's top (under its crown) lies this far below shop_y0()
+const UPPER_BAYS := [[-15.6, 4.8], [0.0, 4.8], [15.6, 4.8]]   ## [centre x, half width]: over the three middle openings
+const UPPER_SILL := 1.5        ## the bays' glass starts this far above the sign band
+const UPPER_HEAD := 7.0        ## stone over the side bays under the top; the middle bay rises into it
+const UPPER_CROWN := [[24.0, 4.0], [13.0, 4.0]]   ## steps on top: [half width, height]
+const UPPER_WALL_O := 58.0     ## the wall face round the bays (o); the glass sits on the core face
 
 ## THE PORTALS (west and east mouths): rings around the clear opening, [grow t, grow y, proud].
 const PORTAL_RINGS := [[6.0, 6.0, 1.5], [12.0, 13.0, 3.0], [19.0, 21.0, 4.5]]
@@ -190,6 +211,11 @@ const INNER_PORTAL := [6.0, 7.5, 17.0, 0.0]
 const INNER_SHOW := [3.3, 4.3, 14.0, 1.5]
 ## Outside: the walkway stub heads on the side faces (the plaza and the bridge: below).
 const SIDE_STUB_X := 75.0      ## the east / west stub heads end here (|x|), mid side canyon
+## The sides (+1 east, -1 west) whose stub head's END edge (x = sx * SIDE_STUB_X) has no railing:
+## the open world's link bridge from the start place lands on the east one (world west once the
+## store is turned to face north). In this design scene that stub simply ends open in the air, like
+## THE BRIDGE does. The side runs stop at the end edge's two corner posts, for the link's rails.
+const STUB_OPEN := [1.0]
 ## THE PLAZA (regions/plaza.gd): the public place at the entrance level in front of the arcade,
 ## tower to tower and round the towers' front corners into the side stub heads (one walkable
 ## surface), carried by ONE form: two giant stepped brackets off the towers' fronts with the
@@ -206,11 +232,47 @@ const ARCH_T := 4.0            ## its thickness (o), back from the front edge
 const BRIDGE_HW := 7.5         ## half width (x): 15 m
 const BRIDGE_END := 154.0      ## its end (o) = the doorstep's edge: lot edge 60 + canyon 90 + the Courier's face 12 m in its lot - its doorstep 8
 const BRIDGE_T := 1.8          ## deck thickness
+## THE OPENING: one big hole through the deck in the middle of the bridge, so one looks down
+## past the plaza's front at STATION WEST far below (the colonnade at L2 under the plaza). A long
+## rectangle with chamfered corners, right after the plaza's front band (the nearer the plaza, the
+## more of the station's front shows through it: it stands at o 59, under the plaza's front at 86),
+## ringed by a very low parapet; round it the bridge widens in one calm form to BRIDGE_WIDE_HW, so
+## a walkable strip of about 3 m stays clear each side, and narrows again (45 deg chamfers) to
+## BRIDGE_HW before the Courier's doorstep.
+const HOLE_HW := 6.0           ## half width (x): 12 m
+const HOLE_O := [90.0, 146.0]  ## its ends (o): 56 m long
+const HOLE_CHAMFER := 2.0      ## its corners, cut at 45 deg
+const PARAPET := [0.5, 0.4]    ## the low parapet round it: height above the deck, thickness (outward)
+const BRIDGE_WIDE_HW := 10.0   ## the bridge's half width round the opening (x)
+const BRIDGE_WIDE_O := 149.0   ## the wide part runs from the plaza's front to here (o), then chamfers in
 const PAVE := 6.0              ## the paving squares (m), one pattern over plaza and bridge
+## THE CONCOURSE (user decision 2026-12-01, "b"; regions/concourse.gd): STATION WEST reaches out at
+## L2 (deck_y()) from the colonnade under the bridge, so that looking down through the opening one
+## sees the station's own roof: ONE long calm form on the axis, a deck with an open FORECOURT
+## before the colonnade (its light spills onto it), then the concourse hall under a long glowing
+## glass roof, and a stepped stone HEAD with a chamfered prow carrying STATION WEST on its roof,
+## lit, read from above, where the rays through the opening land (the overview: o ~120-160).
+## Carried by a stepped bracket off the store's foot and two pairs of slim piers into the haze.
+## In the open world the canyon under it is kept clear (openworld/plan.gd TOWER_KEEP_CLEAR). No
+## colliders (nobody walks there yet). In this design scene it simply ends in the air.
+const CONC_HW := 16.0          ## half width (x) of the hall and the head
+const CONC_O := [58.0, 152.0]  ## from the colonnade's parapet front to the prow's tip (o)
+const CONC_PROW := 8.0         ## the prow's 45 deg chamfers (m along x and o)
+const CONC_LIP := 1.0          ## the deck stands this far out round the hall
+const CONC_T := 3.0            ## deck thickness under deck_y()
+const CONC_FORE := 70.0        ## the forecourt runs from the colonnade to here (o), the hall from here
+const CONC_HALL_H := 8.0       ## the hall's stone mass above the deck
+const CONC_GLASS := [10.0, 1.5, 2.0]   ## the glass roof's lantern: half width, rise, inset from the hall's ends (o)
+const CONC_HEAD_O := 128.0     ## the stone head from here (o) to the prow
+const CONC_HEAD := [[10.0, 0.0], [2.5, 2.0]]   ## the head's steps: [height, inset]
+const CONC_NAME_H := 4.2       ## the letters on the head's roof
+const CONC_PIERS := [[11.0, 100.0], [11.0, 138.0]]   ## slim piers down to the ground: [|x|, o]
+const CONC_PIER_W := 3.0
+const CONC_BRACKET := [[72.0, 8.0], [65.0, 20.0]]   ## the bracket off the store's foot: [out to o, depth under the deck]
 ## The furniture: tall lanterns on plinths [x, o] (the same kind on the plaza and along the
 ## bridge; the last pair stands at the Courier's end), benches [x, o, yaw], the stand.
 const LANTERNS := [[-10.5, 84.4], [10.5, 84.4], [-36.0, 84.4], [36.0, 84.4],
-	[-6.3, 108.0], [6.3, 108.0], [-6.3, 130.0], [6.3, 130.0], [-6.3, 151.6], [6.3, 151.6]]
+	[-9.0, 108.0], [9.0, 108.0], [-9.0, 130.0], [9.0, 130.0], [-6.3, 151.6], [6.3, 151.6]]
 const LANTERN_H := 5.8         ## the lantern's top above the floor
 const BENCHES := [[-23.0, 82.0, 0.0], [23.0, 82.0, 0.0], [-47.0, 76.0, 0.0]]
 const KIOSK := [45.0, 73.0]    ## the stand's centre (x, o); it faces +o (toward the bridge)
@@ -220,29 +282,40 @@ const KIOSK_SIZE := [5.0, 3.2, 3.3]   ## width (x), depth (o), height
 const PLAZA_FIGURES := [
 	[-2.4, 63.2, 1.28, -1.0], [0.4, 64.4, -2.03, -1.0], [2.4, 62.3, PI, 0.3],   # at the centre arch
 	[43.8, 76.4, 2.55, -1.0], [46.4, 76.7, -2.55, -1.0],                         # at the stand
-	[-2.6, 112.0, 0.0, 0.1], [3.1, 126.0, PI, 0.6],                              # crossing the bridge
+	[-8.0, 112.0, 0.0, 0.1], [7.1, 124.0, -PI * 0.5, -1.0],                      # on the bridge's strips; one at the opening's low parapet, looking down
 	[-30.0, 85.2, 0.0, -1.0],                                                    # at the rail, looking down
 	[-17.0, 71.0, 2.76, 0.8],                                                    # crossing the plaza
 	[5.2, 89.5, -1.37, -1.0]]                                                    # waiting at the bridge's head
 const TOWER_ARCH_H := 26.0     ## the archway through each tower, above the entrance level
-## The centre pavilion and its gable (the gable and the globe: regions/top.gd).
+## The centre pavilion and its gable (the gable: regions/top.gd).
 const PAV_X := 14.0            ## half width
 const PAV_FRONT := 60.0        ## its front (o), 2.5 m forward of the arch wall
 const PAV_TOP_UP := 12.0       ## its body rises this far above the eaves
 const GABLE := [[11.0, 8.0], [8.0, 7.0], [5.0, 6.0]]   ## steps on it: [half width, height]
-const GLOBE_R := 7.0           ## the emblem: a plain globe, 14 m
-const GLOBE_PLINTH := [4.0, 3.0]   ## its plinth: [half width, height]
-## The quiet second sign: MERIDIAN stacked on the east tower's front.
-const BLADE_H := 5.0
+## The quiet second sign: MERIDIAN stacked on the east tower's EAST (outer side) face, round the
+## corner from the front (in the open world it looks west over the side canyon toward the walk in).
+## The body leaves that face plain round it (blade_span(); the tower's slot is cut there).
+const BLADE_H := 5.0           ## letter height
+const BLADE_GAP := 1.0         ## gap between the stacked letters
+const BLADE_UP := 12.0         ## its lowest letter's foot above the string course (pier_y0())
+const BLADE_PANEL := [0.8, 2.0]   ## its proud panel: margin round the letters across, above / below
 ## The pier front over the string course: PIER_N + 1 slim piers, even, tower to tower.
 const PIER_N := 14
 const PIER_W := 2.4
 const TRANSOMS := [0.3, 0.56, 0.8]   ## thin stone transoms, as fractions of the pier front height
-## The lit bays (a loose group, low): [bay index 0..PIER_N-1, y0 above pier_y0(), length].
-const LIT_BAYS := [[1, 4.0, 22.0], [2, 6.0, 16.0], [11, 5.0, 24.0], [12, 8.0, 16.0]]
+## The lit bays of the pier front, in loose groups of different lengths and heights, most glass
+## still dark (the user asked for more light on the front after the four low bays): [bay index
+## 0..PIER_N-1 (bays 5..8 lie behind the pavilion), y0 above pier_y0(), length]. A bay may
+## carry more than one lit run.
+const LIT_BAYS := [[0, 34.0, 18.0], [1, 4.0, 22.0], [2, 6.0, 16.0], [2, 56.0, 14.0],
+	[4, 72.0, 26.0], [9, 42.0, 20.0], [11, 5.0, 24.0], [12, 8.0, 16.0], [12, 66.0, 20.0],
+	[13, 24.0, 14.0]]
+## Lit pieces of the towers' slim front slots: [side (-1 west, +1 east), y0 above store_y(), length].
+const TOWER_LIT := [[-1.0, 58.0, 22.0], [-1.0, 118.0, 14.0], [1.0, 88.0, 18.0]]
+## Lit strips a part may draw (station/kit.gd lit_run; backdrop buildings have LIT_MAX 6).
+const LIT_BUDGET := 14
 
-## Light budget outside the station and the store front (backdrop/base.gd lit_run reads
-## backdrop/plan.gd LIT_MAX = 6).
+## Light budget: LIT_BUDGET lit strips a part (station/kit.gd lit_run).
 
 
 static func ground_y() -> float:
@@ -347,11 +420,52 @@ static func openings() -> Array:
 	return r
 
 
-## The front keep-out the body leaves plain (x0, y0, x1-x0, y1-y0): the colonnade frame and crown.
+## The front keep-out the body leaves plain (x0, y0, x1-x0, y1-y0): the colonnade frame and the
+## tall front over it with its crown.
 static func front_clear() -> Rect2:
 	var y0 := frame_y0() - 2.0
-	var y1 := frame_top() + 16.0
+	var y1 := upper_top() + upper_crown_h() + 2.0
 	return Rect2(-PYLON_X - 2.0, y0, (PYLON_X + 2.0) * 2.0, y1 - y0)
+
+
+## The sign band's top = the bays' sill.
+static func sign_top() -> float:
+	return frame_top() + SIGN_BAND_H
+
+
+## The tall front's top under its crown (about y 194 at the default tuning).
+static func upper_top() -> float:
+	return shop_y0() - UPPER_BELOW_SHOP
+
+
+static func upper_crown_h() -> float:
+	var h := 0.0
+	for s in UPPER_CROWN:
+		h += float(s[1])
+	return h
+
+
+## The tall bays' glass [x0, x1, y0, y1]; the middle one reaches higher (its stepped head).
+static func upper_bays() -> Array:
+	var r: Array = []
+	for bay in UPPER_BAYS:
+		var xc: float = bay[0]
+		var hw: float = bay[1]
+		var y1 := upper_top() - (UPPER_HEAD * 0.4 if absf(xc) < 0.1 else UPPER_HEAD)
+		r.append([xc - hw, xc + hw, sign_top() + UPPER_SILL, y1])
+	return r
+
+
+## THE CONCOURSE's plan outline (x, o), convex, counter-clockwise from above: the hall's sides,
+## the prow's chamfers, its tip; grown by `grow` m all round (the deck's lip).
+static func conc_outline(grow := 0.0) -> PackedVector2Array:
+	var h := CONC_HW + grow
+	var o0: float = CONC_O[0]
+	var o1: float = CONC_O[1] + grow
+	# the chamfer line x + o = const, moved out by grow * sqrt(2)
+	var k := CONC_HW + float(CONC_O[1]) - CONC_PROW + grow * sqrt(2.0)
+	return PackedVector2Array([Vector2(-h, o0), Vector2(h, o0), Vector2(h, k - h), Vector2(k - o1, o1),
+		Vector2(-(k - o1), o1), Vector2(-h, k - h)])
 
 
 ## The keep-out on the west and east faces round each mouth, in the face frame t (along the face)
@@ -411,6 +525,31 @@ static func walk_voids() -> Array:
 static func passage_clear(face: int) -> Rect2:
 	var t0 := INNER_BACK if face == 2 else -WALK_OUT
 	return Rect2(t0 - 1.0, store_y() - 3.0, WALK_OUT - INNER_BACK + 2.0, TOWER_ARCH_H + 5.0)
+
+
+## THE OPENING's outline in the bridge deck, (x, o) points counter-clockwise seen from above
+## (x east, o out of the front): a rectangle with HOLE_CHAMFER corners.
+static func hole_outline() -> PackedVector2Array:
+	var h := HOLE_HW
+	var k := HOLE_CHAMFER
+	var o0: float = HOLE_O[0]
+	var o1: float = HOLE_O[1]
+	return PackedVector2Array([Vector2(-h + k, o0), Vector2(h - k, o0), Vector2(h, o0 + k), Vector2(h, o1 - k),
+		Vector2(h - k, o1), Vector2(-h + k, o1), Vector2(-h, o1 - k), Vector2(-h, o0 + k)])
+
+
+## The bridge's half width (x) at o: BRIDGE_WIDE_HW round the opening, a 45 deg chamfer in to
+## BRIDGE_HW after BRIDGE_WIDE_O.
+static func bridge_hw_at(o: float) -> float:
+	return clampf(BRIDGE_WIDE_HW - (o - BRIDGE_WIDE_O), BRIDGE_HW, BRIDGE_WIDE_HW)
+
+
+## The blade's letters (y0 = the lowest letter's foot, y1 = the top letter's head).
+static func blade_span() -> Vector2:
+	var n := STORE_NAME.length()
+	var tall := BLADE_H * n + BLADE_GAP * (n - 1)
+	var y0 := walk_top() + BLADE_UP
+	return Vector2(y0, y0 + tall)
 
 
 ## The pier front: from the string course's top (= the walk's soffit) to the cornice.

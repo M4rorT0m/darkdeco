@@ -7,9 +7,14 @@ extends "res://station/kit.gd"
 ##              FRONT_OUT; between the pylons OPEN_N very tall openings (OPEN_W x sill .. head, a
 ##              stepped head) between broad piers whose fronts stand at FRONT_PIER; a solid parapet
 ##              under the openings (SILL_UP above the platform: the barrier of the platform's open
-##              front, so no railing); a two-step crown on the head band.
-##   sign       "STATION" in lit block capitals (press/letters.gd) on the head band, with a warm
-##              painted glow on the band round it.
+##              front, so no railing).
+##   tall front (user decision 2026-12-01) the pylons rise on to upper_top(); between them over
+##              the head band the SIGN BAND (S.SIGN_BAND_H), over it the wall with UPPER_BAYS tall
+##              glowing bays (clean glass on the core face, a few thin bars, brighter low, deep
+##              stone reveals that take their light), the middle bay with a stepped head; the
+##              crown (UPPER_CROWN) on top. Seen through the bridge's opening from above.
+##   sign       STATION WEST in big lit block capitals (press/letters.gd) on the sign band, with a
+##              warm painted glow on the band round it; warm halos on the stone round the bays.
 ##   platforms  two side platforms (S.platforms()) PLAT_H above the deck, between the colonnade
 ##              and the back wall; the tracks run between them (portals.gd lays the rails).
 ##   back wall  the hall's north wall is one great glowing glass wall (clean glass, a few thin
@@ -19,7 +24,8 @@ extends "res://station/kit.gd"
 ##              rail along the track edges or across the track.
 ## LIGHT: kit.gd hall_k (the glass wall as a tower/light.gd area source, a warm fill and the
 ##   painted reveal term) on every hall surface: platforms, floor, soffit, side walls, the
-##   colonnade's reveals, sills and heads. No engine lights.
+##   colonnade's reveals, sills and heads; kit.gd front_k (the tall bays as area sources) on the
+##   tall front's reveals, sills, heads and pylons. No engine lights.
 ## Axes: x east, d north (world z = -d), y up. Faces 0 north, 1 south (front), 2 east, 3 west.
 
 const Letters = preload("res://press/letters.gd")
@@ -31,13 +37,14 @@ const MULL_W := 1.4
 const MULL_OUT := 1.2
 const GLASS_HEAD := 3.5          ## stone band above the glass under the ceiling
 const RAIL_COL := Color("#141b1f")
-const CROWN := [[24.0, 4.0], [13.0, 4.0]]   ## [half width, height] above the head band
 
 
 func build(p_b) -> void:
-	start(p_b, 4402, [S.frame_y0(), S.frame_top(), S.head_y() - HEAD_STEP_H, S.head_y() - HEAD_STEP_H * 2.0])
+	start(p_b, 4402, [S.frame_y0(), S.frame_top(), S.head_y() - HEAD_STEP_H, S.head_y() - HEAD_STEP_H * 2.0,
+		S.sign_top(), S.upper_top()])
 	c = Vector2.ZERO
 	_colonnade()
+	_upper()
 	_sign()
 	_platforms()
 	_back_wall()
@@ -56,12 +63,13 @@ func _colonnade() -> void:
 	var yt := S.frame_top()
 	var ys := S.sill_y()
 	var yh := S.head_y()
-	# the pylons
+	# the pylons (on up the tall front)
+	var usc := Callable(self, "upper_col")
 	for sx in [-1.0, 1.0]:
 		var xa: float = hx if sx > 0 else -px
 		var xb: float = px if sx > 0 else -hx
-		sbox(xa, xb, y0, yt, S.FRONT_OUT, S.FRONT_IN, psh, 2.0)
-		pier_edges(1, -xb, -xa, -S.FRONT_OUT, y0, yt)
+		sbox(xa, xb, y0, S.upper_top(), S.FRONT_OUT, S.FRONT_IN, usc, 2.0)
+		pier_edges(1, -xb, -xa, -S.FRONT_OUT, y0, S.upper_top())
 	# the parapet under the openings and the head band over them
 	sbox(-hx, hx, y0, ys, S.FRONT_PIER, S.FRONT_IN, psh, 2.0)
 	sbox(-hx, hx, yh, yt, S.FRONT_OUT, S.FRONT_IN, wsh, 2.0)
@@ -80,37 +88,119 @@ func _colonnade() -> void:
 			var ya := yh - HEAD_STEP_H * float(2 - k)
 			sbox(o.x, o.x + w, ya, yh, S.FRONT_PIER + 0.4, S.FRONT_IN, psh, 1.5)
 			sbox(o.y - w, o.y, ya, yh, S.FRONT_PIER + 0.4, S.FRONT_IN, psh, 1.5)
-	# the crown on the head band
-	var y := yt
-	for s in CROWN:
-		var hw: float = s[0]
-		var hh: float = s[1]
-		sbox(-hw, hw, y, y + hh, S.FRONT_OUT, S.FRONT_IN, psh, 3.0)
+
+
+# -------------------------------------------------------------------------------------------
+# the tall front
+
+## Stone of the tall front: faces looking up stay DEEP (they take only the bays' light).
+func upper_col(p: Vector3, n: Vector3) -> Color:
+	if n.y > 0.5:
+		return hall_lit(Plan.DEEP.lerp(Plan.WALL, 0.2), p, n)
+	return pier_col(p, n)
+
+
+func _upper() -> void:
+	var usc := Callable(self, "upper_col")
+	var hx := S.HALL_HX
+	var ysg := S.sign_top()
+	var ytop := S.upper_top()
+	var dco := -S.core_d() + 0.5          # 0.5 m into the core
+	var dw := -S.UPPER_WALL_O
+	# the sign band over the head band, a little behind the pylons' front
+	sbox(-hx, hx, S.frame_top(), ysg, S.FRONT_OUT + S.SIGN_BAND_OUT, dco, usc, 2.0)
+	# the wall round the bays: the stone between them and over them
+	var x := -hx
+	for bay in S.upper_bays():
+		var x0: float = bay[0]
+		var x1: float = bay[1]
+		var y1: float = bay[3]
+		sbox(x, x0, ysg, ytop, dw, dco, usc, 2.0)
+		sbox(x0, x1, y1, ytop, dw, dco, usc, 2.0)
+		if absf(x0 + x1) < 0.1:
+			# the middle bay's stepped head (as the colonnade's openings)
+			for k in 2:
+				var w := HEAD_STEP_W * float(k + 1)
+				var ya := y1 - HEAD_STEP_H * float(2 - k)
+				sbox(x0, x0 + w, ya, y1, dw + 0.4, dco, usc, 1.5)
+				sbox(x1 - w, x1, ya, y1, dw + 0.4, dco, usc, 1.5)
+		x = x1
+	sbox(x, hx, ysg, ytop, dw, dco, usc, 2.0)
+	# the crown
+	var y := ytop
+	for st in S.UPPER_CROWN:
+		var hw: float = st[0]
+		var hh: float = st[1]
+		sbox(-hw, hw, y, y + hh, S.FRONT_OUT, dco, usc, 3.0)
 		pier_edges(1, -hw, hw, -S.FRONT_OUT, y, y + hh)
 		y += hh
+	# the glass on the core face, the hot low hearts, the warm halos on the stone round the bays
+	var zg := S.core_d() + 0.06
+	for bay in S.upper_bays():
+		var x0: float = bay[0]
+		var x1: float = bay[1]
+		var y0: float = bay[2]
+		var y1: float = bay[3]
+		b.view_origin = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, zg + 1000.0)
+		b.window(Vector3(x0, y0, zg), Vector3(x1, y0, zg), Vector3(x1, y1, zg), Vector3(x0, y1, zg), {
+			"color": Plan.LIT, "cols": 2, "rows": 3, "bar": 0.008, "intensity": 1.0,
+			"bottom_boost": 0.8, "top_dim": 0.4, "mullion": 0.12, "fog": 0.0})
+		_heart(x0, x1, y0, y1, zg + 0.08)
+		_ring(x0, x1, y0, y1, S.UPPER_WALL_O + 0.04, 4.5, 0.3)
+		# the light falling out over the sign band's top edge
+		_ring(x0, x1, ysg - 0.1, ysg, -S.FRONT_OUT - S.SIGN_BAND_OUT + 0.04, 5.0, 0.32, [false, false, true, false])
+	b.view_origin = Vector3(0, ysg, 1000.0)
+
+
+## A warm painted ring on a front plane (z = o) round the rectangle x0..x1, y0..y1, fading out over
+## m; sides = [left, right, bottom, top] to draw.
+func _ring(x0: float, x1: float, y0: float, y1: float, o: float, m: float, alpha: float, sides := [true, true, true, true]) -> void:
+	var warm := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, alpha)
+	var clear := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.0)
+	b.view_origin = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, o + 1000.0)
+	var i0 := [Vector3(x0, y0, o), Vector3(x1, y0, o), Vector3(x1, y1, o), Vector3(x0, y1, o)]
+	var o0 := [Vector3(x0 - m, y0 - m, o), Vector3(x1 + m, y0 - m, o), Vector3(x1 + m, y1 + m, o), Vector3(x0 - m, y1 + m, o)]
+	# edges: bottom 0-1, right 1-2, top 2-3, left 3-0
+	var which := [sides[2], sides[1], sides[3], sides[0]]
+	for i in 4:
+		if not which[i]:
+			continue
+		var j := (i + 1) % 4
+		var oa: Vector3 = o0[i]
+		var ob: Vector3 = o0[j]
+		if not which[(i + 3) % 4]:
+			oa = i0[i] + (o0[i] - i0[i]).project(_edge_out(i))
+		if not which[(i + 1) % 4]:
+			ob = i0[j] + (o0[j] - i0[j]).project(_edge_out(i))
+		b.overlay_poly(PackedVector3Array([i0[i], i0[j], ob, oa]), [warm, warm, clear, clear], 1.0, 0.0)
+
+
+func _edge_out(i: int) -> Vector3:
+	return [Vector3.DOWN, Vector3.RIGHT, Vector3.UP, Vector3.LEFT][i]
 
 
 # -------------------------------------------------------------------------------------------
 # the sign
 
+## STATION WEST in the middle of the sign band, as big as fits between the pylons.
 func _sign() -> void:
-	var yh := S.head_y()
-	var yt := S.frame_top()
+	var y0 := S.frame_top()
+	var y1 := S.sign_top()
 	var h := S.SIGN_H
-	var opts := {"wide": 1.15, "track": 0.26}
+	var opts := {"wide": 1.05, "track": 0.2}
 	var w := Letters.width(S.SIGN_TEXT, h, opts)
-	var maxw := S.HALL_HX * 2.0 - 6.0
+	var maxw := S.HALL_HX * 2.0 - 5.0
 	if w > maxw:
 		h *= maxw / w
 		w = maxw
-	var base := yh + (yt - yh - h) * 0.5
-	var zf := -S.FRONT_OUT
+	var base := y0 + (y1 - y0 - h) * 0.5
+	var zf := -S.FRONT_OUT - S.SIGN_BAND_OUT
 	b.view_origin = Vector3(0, base, zf + 1000.0)
 	# the warm glow painted on the band round the letters
 	var warm := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.42)
 	var clear := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.0)
-	var m := 3.0
-	var inner := [Vector3(-w * 0.5, base - 0.6, zf + 0.04), Vector3(w * 0.5, base - 0.6, zf + 0.04), Vector3(w * 0.5, base + h + 0.6, zf + 0.04), Vector3(-w * 0.5, base + h + 0.6, zf + 0.04)]
+	var m := 4.0
+	var inner := [Vector3(-w * 0.5, base - 0.8, zf + 0.04), Vector3(w * 0.5, base - 0.8, zf + 0.04), Vector3(w * 0.5, base + h + 0.8, zf + 0.04), Vector3(-w * 0.5, base + h + 0.8, zf + 0.04)]
 	var outer := [Vector3(-w * 0.5 - m, base - m, zf + 0.04), Vector3(w * 0.5 + m, base - m, zf + 0.04), Vector3(w * 0.5 + m, base + h + m, zf + 0.04), Vector3(-w * 0.5 - m, base + h + m, zf + 0.04)]
 	b.overlay_poly(PackedVector3Array(inner), [warm, warm, warm, warm], 1.0, 0.0)
 	for i in 4:

@@ -98,7 +98,7 @@ def views(gap, depth):
         ("arcade", pose_for((0, store + 18, FRONT_OUT), 0, 150), "the arcade at L4 from ~150 m"),
         ("walk_inside", (-40.0, store + EYE + 3.0, -WALK_D, 90, 0), "inside the arcade walk, looking east along it"),
         ("tower_arch", pose_for((-HALF_X - 6, store + 10, WALK_D), 60, 80), "the west tower's archway and its walkway stub"),
-        ("gable_globe", pose_for((0, eaves + 40, FRONT_OUT), 0, 170, pitch=-6), "the centre gable with the globe"),
+        ("gable", pose_for((0, eaves + 40, FRONT_OUT), 0, 170, pitch=-6), "the centre gable"),
         ("bridge_far", pose_for((0, store - 20, -100), 90, 420), "far side view: plaza and bridge as thin bands, the store behind"),
         ("l4_far", pose_for((0, store, -60), 30, 420), "far view at L4: plaza, brackets, bridge and side stubs"),
         ("station_front", pose_for((0, deck + 18, FRONT_OUT), 0, 200), "the station front at L2 from ~200 m"),

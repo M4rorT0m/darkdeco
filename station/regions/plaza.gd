@@ -12,14 +12,19 @@ extends "res://station/kit.gd"
 ##             fronts, and between them the plaza's front fascia as a flat arch (ARCH_DEPTH: deep
 ##             at the brackets, shallow in the middle). Together they frame the station's
 ##             colonnade far below instead of hiding it (nothing hangs lower between the brackets).
-##   bridge    a deck BRIDGE_HW * 2 wide from the plaza's front edge to BRIDGE_END (the Courier's
-##             doorstep edge), a shallow girder under its middle, no piers: the canyon stays open
-##             on both sides.
+##   bridge    a deck from the plaza's front edge to BRIDGE_END (the Courier's doorstep edge), no
+##             piers: the canyon stays open on both sides. In its middle THE OPENING (HOLE_*), one
+##             big hole with chamfered corners, to look down past the plaza at STATION WEST far
+##             below; a very low parapet (PARAPET) rings it without a gap, its inner faces are DEEP.
+##             Round it the deck widens in one form to BRIDGE_WIDE_HW (a strip of about 3 m clear
+##             each side) and chamfers in to BRIDGE_HW before the doorstep. Two shallow girders run
+##             under the strips, none crosses the hole.
 ##   paving    one calm pattern of PAVE m squares (thin lighter joints) over plaza and bridge; the
-##             two joints either side of the axis run on along the bridge. The floor stays dark.
+##             two joints either side of the axis run on over the bridge's ends, one joint along
+##             each strip, cross joints stop at the parapet. The floor stays dark.
 ##   kerbs     a slim lighter kerb on every open edge; the railings stand on it.
 ##   lanterns  tall lanterns on stepped plinths (LANTERNS): four along the plaza's front edge, three
-##             pairs along the bridge (the last pair at the Courier's end).
+##             pairs along the bridge's outer edges (the last pair at the Courier's end).
 ##   benches   three dark stone benches facing the view (BENCHES).
 ##   stand     ONE kiosk at the plaza's east side (KIOSK) with a short awning, a warm window and a
 ##             small lamp under the awning.
@@ -28,15 +33,17 @@ extends "res://station/kit.gd"
 ## RAILINGS (from the walkable edges): one continuous run per side: from the cheek wall at the
 ## stub's back, round the stub head, along the plaza's side, along its front edge to the bridge,
 ## then along the bridge to the Courier's doorstep, where the Courier's own railing opens (press/
-## regions/front.gd _rail). No rail across the bridge, across an arch or at the doorstep.
-## No colliders (the open world is flown).
+## regions/front.gd _rail). No rail across the bridge, across an arch or at the doorstep. The
+## end of a stub head named in STUB_OPEN (the east one: the open world's link bridge lands there)
+## stays open: that side's run is cut there into two, ending at the end edge's corner posts.
+## Colliders: regions/nav.gd (it repeats the railing points of _rails() and the opening's outline).
 ## Axes: x east, o = -d out of the front (local z), y up.
 
 const RAIL_COL := Color("#141b1f")
 const RAIL_OPTS := {"height": 1.1, "spacing": 1.6, "post_w": 0.09, "rail_w": 0.1, "rail_h": 0.08}
 const JOINT_W := 0.16
 const KERB := [0.45, 0.08, 0.12]       ## kerb: inside the edge, outside it, above the floor
-const GIRDER := [4.5, 2.2]             ## under the bridge: half width, depth below the deck
+const GIRDERS := [6.6, 9.0, 2.2]       ## under the bridge's two strips: x range (|x|), depth below the deck
 const BENCH_COL := Color("#151c20")
 const LAMP_HOT := Color("#f6c27a")
 const LAMP_MID := Color("#d08e4d")
@@ -108,11 +115,22 @@ func _plit(base: Color, p: Vector3, n: Vector3) -> Color:
 	return Light.add(base, k) if k > 0.0005 else base
 
 
-## The walking surface: dark stone, lit only near the sources.
+## The walking surface: dark stone, lit only near the sources. The opening's inner faces (the
+## deck's thickness seen through the hole) are DEEP.
 func floor_col(p: Vector3, n: Vector3) -> Color:
 	if n.y > 0.5:
 		return _plit(Plan.DEEP.lerp(Plan.WALL, 0.3), p, n)
+	if p.y <= ys + 0.01 and absf(p.x) <= S.HOLE_HW + 0.05 and p.z >= float(S.HOLE_O[0]) - 0.05 \
+			and p.z <= float(S.HOLE_O[1]) + 0.05:
+		return Plan.DEEP
 	return pier_col(p, n)
+
+
+## The low parapet round the opening: a lighter top like the kerbs, stone sides.
+func parapet_col(p: Vector3, n: Vector3) -> Color:
+	if n.y > 0.5:
+		return kerb_col(p, n)
+	return _plit(super.pier_col(p, n), p, n)
 
 
 func joint_col(p: Vector3, n: Vector3) -> Color:
@@ -202,11 +220,82 @@ func _arch_depth(x: float) -> float:
 # -------------------------------------------------------------------------------------------
 # the bridge
 
+## The deck round THE OPENING as closed solids: a band at each end, a strip each side, the hole's
+## four corner pieces, the chamfers in to the narrow end; the parapet; the girders.
 func _bridge() -> void:
+	var fl := Callable(self, "floor_col")
+	var y0 := ys - S.BRIDGE_T
+	var w := S.BRIDGE_WIDE_HW
 	var hw := S.BRIDGE_HW
-	obox(-hw, hw, ys - S.BRIDGE_T, ys, S.PLAZA_OUT, S.BRIDGE_END, Callable(self, "floor_col"))
-	var gw: float = GIRDER[0]
-	obox(-gw, gw, ys - S.BRIDGE_T - float(GIRDER[1]), ys - S.BRIDGE_T, S.PLAZA_OUT, S.BRIDGE_END - 1.0, Callable(self, "pier_col"), 3.0)
+	var h := S.HOLE_HW
+	var k := S.HOLE_CHAMFER
+	var o0: float = S.HOLE_O[0]
+	var o1: float = S.HOLE_O[1]
+	var ow := S.BRIDGE_WIDE_O
+	obox(-w, w, y0, ys, S.PLAZA_OUT, o0, fl)
+	obox(-w, w, y0, ys, o1, ow, fl)
+	obox(-hw, hw, y0, ys, ow, S.BRIDGE_END, fl)
+	for sx in [-1.0, 1.0]:
+		obox(minf(sx * h, sx * w), maxf(sx * h, sx * w), y0, ys, o0, o1, fl)
+		# the hole's corners on this side (front, back)
+		_prism([Vector2(sx * (h - k), o0), Vector2(sx * h, o0), Vector2(sx * h, o0 + k)], y0, ys, fl)
+		_prism([Vector2(sx * (h - k), o1), Vector2(sx * h, o1), Vector2(sx * h, o1 - k)], y0, ys, fl)
+		# the chamfer in to the narrow end
+		_prism([Vector2(sx * hw, ow), Vector2(sx * w, ow), Vector2(sx * hw, ow + w - hw)], y0, ys, fl)
+		# a girder under the strip
+		var ga: float = GIRDERS[0]
+		var gb: float = GIRDERS[1]
+		obox(minf(sx * ga, sx * gb), maxf(sx * ga, sx * gb), y0 - float(GIRDERS[2]), y0, S.PLAZA_OUT, ow - 0.5, Callable(self, "pier_col"), 3.0)
+	_parapet()
+
+
+## A closed upright prism over the plan triangle pts [(x, o)] from y0 to y1.
+func _prism(pts: Array, y0: float, y1: float, sh) -> void:
+	var a: Vector2 = pts[0]
+	var bb: Vector2 = pts[1]
+	var cq: Vector2 = pts[2]
+	hexa([Vector3(a.x, y0, a.y), Vector3(bb.x, y0, bb.y), Vector3(cq.x, y0, cq.y), Vector3(cq.x, y0, cq.y),
+		Vector3(a.x, y1, a.y), Vector3(bb.x, y1, bb.y), Vector3(cq.x, y1, cq.y), Vector3(cq.x, y1, cq.y)], sh)
+
+
+## The very low parapet round the opening: one closed ring (a segment per outline edge, mitred),
+## its inner face flush with the hole's edge, PARAPET[1] thick outward.
+func _parapet() -> void:
+	var sh := Callable(self, "parapet_col")
+	var ring := S.hole_outline()
+	var outer := _offset_ring(ring, float(S.PARAPET[1]))
+	var y1 := ys + float(S.PARAPET[0])
+	var n := ring.size()
+	for i in n:
+		var j := (i + 1) % n
+		hexa([Vector3(ring[i].x, ys, ring[i].y), Vector3(ring[j].x, ys, ring[j].y), Vector3(ring[j].x, y1, ring[j].y), Vector3(ring[i].x, y1, ring[i].y),
+			Vector3(outer[i].x, ys, outer[i].y), Vector3(outer[j].x, ys, outer[j].y), Vector3(outer[j].x, y1, outer[j].y), Vector3(outer[i].x, y1, outer[i].y)], sh)
+
+
+## A convex ring of (x, o) points offset outward by t, mitred.
+static func _offset_ring(ring: PackedVector2Array, t: float) -> PackedVector2Array:
+	var cen := Vector2.ZERO
+	for q in ring:
+		cen += q
+	cen /= float(ring.size())
+	var out := PackedVector2Array()
+	var n := ring.size()
+	for i in n:
+		var p0: Vector2 = ring[(i + n - 1) % n]
+		var p1: Vector2 = ring[i]
+		var p2: Vector2 = ring[(i + 1) % n]
+		var n1 := _out_normal(p0, p1, cen)
+		var n2 := _out_normal(p1, p2, cen)
+		out.append(p1 + (n1 + n2) * (t / (1.0 + n1.dot(n2))))
+	return out
+
+
+static func _out_normal(a: Vector2, c2: Vector2, cen: Vector2) -> Vector2:
+	var e := (c2 - a).normalized()
+	var nn := Vector2(e.y, -e.x)
+	if nn.dot((a + c2) * 0.5 - cen) < 0.0:
+		nn = -nn
+	return nn
 
 
 ## The kerbs on every open edge (plaza sides and front, bridge sides).
@@ -216,7 +305,9 @@ func _kerbs() -> void:
 	var ko: float = KERB[1]
 	var kh: float = KERB[2]
 	var hx := S.PLAZA_HX
-	var hw := S.BRIDGE_HW
+	var hw := S.BRIDGE_WIDE_HW
+	var hn := S.BRIDGE_HW
+	var ow := S.BRIDGE_WIDE_O
 	var y0 := ys - 0.3
 	for sx in [-1.0, 1.0]:
 		# the plaza's side, from the stub's front edge to the front corner
@@ -227,10 +318,24 @@ func _kerbs() -> void:
 		var f0: float = sx * (hw - ki)
 		var f1: float = sx * (hx - ki)
 		obox(minf(f0, f1), maxf(f0, f1), y0, ys + kh, S.PLAZA_OUT - ki, S.PLAZA_OUT + ko, ksh, 6.0)
-		# the bridge's side
+		# the bridge's side: the wide part, the chamfer, the narrow end
+		var yb := ys - S.BRIDGE_T - 0.1
 		var b0: float = sx * (hw - ki)
 		var b1: float = sx * (hw + ko)
-		obox(minf(b0, b1), maxf(b0, b1), ys - S.BRIDGE_T - 0.1, ys + kh, S.PLAZA_OUT + ko, S.BRIDGE_END, ksh, 6.0)
+		obox(minf(b0, b1), maxf(b0, b1), yb, ys + kh, S.PLAZA_OUT + ko, ow, ksh, 6.0)
+		var oc := ow + hw - hn
+		var nrm := Vector2(sx, 1.0).normalized()
+		var pa := Vector2(sx * hw, ow)
+		var pb := Vector2(sx * hn, oc)
+		var ia := pa - nrm * ki
+		var ib := pb - nrm * ki
+		var xa := pa + nrm * ko
+		var xb := pb + nrm * ko
+		hexa([Vector3(ia.x, yb, ia.y), Vector3(ib.x, yb, ib.y), Vector3(ib.x, ys + kh, ib.y), Vector3(ia.x, ys + kh, ia.y),
+			Vector3(xa.x, yb, xa.y), Vector3(xb.x, yb, xb.y), Vector3(xb.x, ys + kh, xb.y), Vector3(xa.x, ys + kh, xa.y)], ksh)
+		var n0: float = sx * (hn - ki)
+		var n1: float = sx * (hn + ko)
+		obox(minf(n0, n1), maxf(n0, n1), yb, ys + kh, oc, S.BRIDGE_END, ksh, 6.0)
 
 
 # -------------------------------------------------------------------------------------------
@@ -241,7 +346,6 @@ func _paving() -> void:
 	var jw := JOINT_W * 0.5
 	var y1 := ys + 0.015
 	var hx := S.PLAZA_HX - KERB[0] - 0.05
-	var hw := S.BRIDGE_HW - KERB[0] - 0.05
 	var o_back := S.PAV_FRONT + 0.3
 	var o_front := S.PLAZA_OUT - KERB[0] - 0.05
 	# joints along o (constant x), at +-PAVE/2 + k PAVE: on the plaza
@@ -256,13 +360,27 @@ func _paving() -> void:
 	while o < o_front - 1.0:
 		obox(-hx, hx, ys, y1, o - jw, o + jw, jsh, 3.0)
 		o += S.PAVE
-	# the bridge: the two joints either side of the axis run on; cross joints every PAVE
+	# the bridge: the two joints either side of the axis run on over its two ends (not over the
+	# opening), one joint along each strip; cross joints every PAVE, stopping at the parapet
+	var pt: float = S.PARAPET[1]
+	var o0: float = float(S.HOLE_O[0]) - pt - 0.1
+	var o1: float = float(S.HOLE_O[1]) + pt + 0.1
+	var pr := S.HOLE_HW + pt + 0.05
+	var xs := (pr + S.BRIDGE_WIDE_HW - KERB[0]) * 0.5
 	for sx in [-1.0, 1.0]:
 		var xc: float = sx * S.PAVE * 0.5
-		obox(xc - jw, xc + jw, ys, y1, S.PLAZA_OUT - KERB[0], S.BRIDGE_END - 0.2, jsh, 3.0)
+		obox(xc - jw, xc + jw, ys, y1, S.PLAZA_OUT - KERB[0], o0, jsh, 3.0)
+		obox(xc - jw, xc + jw, ys, y1, o1, S.BRIDGE_END - 0.2, jsh, 3.0)
+		var xm: float = sx * xs
+		obox(xm - jw, xm + jw, ys, y1, S.PLAZA_OUT - KERB[0], S.BRIDGE_WIDE_O, jsh, 3.0)
 	o = S.PLAZA_OUT + S.PAVE
 	while o < S.BRIDGE_END - 1.0:
-		obox(-hw, hw, ys, y1, o - jw, o + jw, jsh, 3.0)
+		var bh := S.bridge_hw_at(o) - KERB[0] - 0.05
+		if o > o0 and o < o1:
+			for sx in [-1.0, 1.0]:
+				obox(minf(sx * pr, sx * bh), maxf(sx * pr, sx * bh), ys, y1, o - jw, o + jw, jsh, 3.0)
+		else:
+			obox(-bh, bh, ys, y1, o - jw, o + jw, jsh, 3.0)
 		o += S.PAVE
 
 
@@ -276,19 +394,27 @@ func _rails() -> void:
 	var to := S.HALF_X + S.TOWER_OUT + 0.05
 	var sxe := S.SIDE_STUB_X - r
 	var hx := S.PLAZA_HX - r
-	var bw := S.BRIDGE_HW - r
+	var bw := S.BRIDGE_WIDE_HW - r
+	var bn := S.BRIDGE_HW - r
+	var oc := S.BRIDGE_WIDE_O + r - r * sqrt(2.0)   # the chamfer's inner line meets x = bw here
 	var front := S.PLAZA_OUT - r
 	var o_end := S.BRIDGE_END + 0.3    # the Courier's own railing stands 0.3 m inside its doorstep's edge
 	for sx in [-1.0, 1.0]:
 		var pts := [Vector2(to, S.INNER_BACK + r), Vector2(sxe, S.INNER_BACK + r), Vector2(sxe, S.WALK_OUT - r),
-			Vector2(hx, S.WALK_OUT - r), Vector2(hx, front), Vector2(bw, front), Vector2(bw, o_end)]
-		var path := PackedVector3Array()
-		var s := ""
-		for p in pts:
-			path.append(Vector3(sx * p.x, ys, p.y))
-			s += " (%.2f, %.2f)" % [sx * p.x, -p.y]
-		b.railing(path, RAIL_COL, RAIL_OPTS)
-		print("[station plaza] railing at y %.1f, (x, d):%s" % [ys, s])
+			Vector2(hx, S.WALK_OUT - r), Vector2(hx, front), Vector2(bw, front), Vector2(bw, oc),
+			Vector2(bn, oc + S.BRIDGE_WIDE_HW - S.BRIDGE_HW), Vector2(bn, o_end)]
+		# an open stub head end (STUB_OPEN): two runs, ending / starting at its corner posts
+		var runs: Array = [pts]
+		if S.STUB_OPEN.has(sx):
+			runs = [pts.slice(0, 2), pts.slice(2)]
+		for run in runs:
+			var path := PackedVector3Array()
+			var s := ""
+			for p in run:
+				path.append(Vector3(sx * p.x, ys, p.y))
+				s += " (%.2f, %.2f)" % [sx * p.x, -p.y]
+			b.railing(path, RAIL_COL, RAIL_OPTS)
+			print("[station plaza] railing at y %.1f, (x, d):%s" % [ys, s])
 
 
 # -------------------------------------------------------------------------------------------

@@ -25,7 +25,7 @@ SHOT = os.path.join(ROOT, "tools", "shot.py")
 EYE = 1.7
 LAYER_STEPS = [1.0, 0.8, 1.25, 0.9, 1.2, 0.85, 1.1]   # = plan.gd
 SPAWN_LAYER = 3
-SPAWN_X = -225.0
+SPAWN_X = -225.0   # the spawn bridge C3-C4 (plan.gd SPAWN_X); no longer the start pose (plan.gd START_*)
 
 
 def layer_y(i, gap):
@@ -40,7 +40,7 @@ def views(gap, depth):
     return [
         # name, kind, pose, extra args, label
         ("overview", "cam", (0, top + 120, 1300, 0, -22, 55), [], "overview from the south"),
-        ("spawn_style", "pose", (SPAWN_X, spawn + EYE, 0, 90, 0), [], "spawn, style lens (the default view)"),
+        ("spawn_style", "pose", (SPAWN_X, spawn + EYE, 0, 90, 0), [], "old spawn bridge C3-C4, style lens (the start until 2026-12-01)"),
         ("top_canyon", "cam", (-700, top + EYE, 0, -90, 0, 70), [], "top layer L8, along the main canyon"),
         ("top_down", "cam", (0, top + EYE, 60, 0, -35, 70), [], "top layer, looking down"),
         ("spawn_down", "cam", (SPAWN_X, spawn + EYE, 0, -90, -30, 70), [], "spawn layer L4, looking down the canyon"),

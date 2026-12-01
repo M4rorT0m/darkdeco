@@ -13,7 +13,7 @@ const Plan = preload("res://openworld/plan.gd")
 
 const TEXT := Color("#b9c7c9")
 const KEYS := "WASD move  E/Q up/down  Shift x3  wheel speed  T/B top/lowest layer  PgUp/PgDn layer  G ground  H home
-V lens  L names  K decor  arrows tune  R reset  Tab/RMB mouse  F3 hud"
+V lens  L names  K decor  arrows tune  R reset  U rebuild buildings  Tab/RMB mouse  F3 hud"
 const DECOR := ["shown", "hidden", "highlighted"]
 
 var _label: Label
@@ -104,6 +104,9 @@ func refresh(st: Dictionary) -> void:
 	for i in items.size():
 		lines.append("%s %-16s %s" % [">" if i == sel else " ", String(items[i][0]), String(items[i][1])])
 
+	var note := String(Engine.get_meta("ow_buildings_note", ""))   # openworld/lots/buildings/building.gd
+	if note != "":
+		lines.append("buildings: " + note)
 	lines.append(KEYS)
 	_label.text = "\n".join(lines)
 

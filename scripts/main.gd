@@ -38,8 +38,11 @@ const SCENES := {
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
 	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
 	"openworld": "res://openworld/scene.gd",   ## the open city at true scale, free fly (key 7)
+	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (key 8)
+	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (key 9)
+	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (no key: --scene=blank)
 }
-const SCENE_KEYS := ["city", "rooftops", "undercity", "interior", "casino", "cornertest", "openworld"]   ## keys 1, 2, ...
+const SCENE_KEYS := ["city", "rooftops", "undercity", "interior", "casino", "cornertest", "openworld", "tower", "press"]   ## keys 1, 2, ...
 const FADE_TIME := 0.45
 
 var opts: Dictionary = {}

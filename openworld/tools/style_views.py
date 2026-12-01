@@ -17,6 +17,7 @@ tuning, layer gap 80: L1 0, L2 80, L3 144, L4 244, L5 316, L6 412, L7 480, L8 56
 --pose=x,y,z,yaw (world z = -d, yaw 0 = north, 90 = east). Grid: columns A..H x_min = -585 + 150 c,
 lots 120 m, side canyons 30 m, main canyon d -45..45.
   dropin      scene 1's pose inside the hand-built place (lots D4 / E4), looking north up the D|E canyon
+              (= the open world's default start since 2026-12-01, plan.gd START_*)
   spawn_east  L4, main canyon just west of the spawn bridge (C3-C4), looking east along the main canyon
   spawn_west  L4, main canyon at the C|D crossing, looking west across the spawn bridge
   side_mid    L5, side canyon B|C (x -300) in row 5, looking north along it across the main canyon

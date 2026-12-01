@@ -15,6 +15,9 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   | undercity | `undercity/` (notes: `undercity/DESIGN.md`) | playable WIP |
   | interior | `interior/` (notes: `interior/DESIGN.md`) | playable WIP, the murder room |
 | openworld | `openworld/` (concept: `docs/OFFENE_STADT.html`) | the new foundation: a to-scale skeleton city to fly through (key 7) |
+| tower | `tower/` | WIP: one building, the casino tower (key 8) |
+| press | `press/` | WIP: one building, the newspaper house (key 9) |
+| blank | `blank/` | template: an empty building to copy for a new building (no key, `--scene=blank`; `docs/BUILDING_GUIDE.md`) |
 - **Shared framework** (be careful, both people depend on it): `scripts/*.gd`,
   `scripts/actors/*` (player, person_rig, people, mocap gait clips), `shaders/`.
 - **Docs:**
@@ -23,6 +26,11 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   - `docs/STYLE_BIBLE.md`: the look, with measured palette and rules.
   - `docs/WORLD_PLAN.md`: camera math.
   - `docs/DESIGN.md`: the game design.
+  - `docs/BUILDING_GUIDE.md`: how to build a new single building from `blank/` (steps, kit, checks, macOS).
+- **Style skill:** `.agents/skills/darkdeco-style/SKILL.md` holds the confirmed style rules,
+  palette, painted-light model and frame checklist (Codex loads it from `.agents/skills/`, Claude
+  Code through `.claude/skills/darkdeco-style/`). Read it before building, lighting or reviewing
+  anything visual, even if your tool does not load skills.
 
 ## The look (non-negotiable)
 Flat, **layered** art deco, not 3D. The world is built as camera-facing flat silhouettes at

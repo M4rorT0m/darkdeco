@@ -34,7 +34,12 @@ const D_TOP := (ROWS * LOT + (ROWS - 2) * SIDE + MAIN) * 0.5  # 465 (north edge)
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 ## Live tuning values. Command line: --ow-gap=200, --ow-seed=3, --ow-labels=0, ...
-static var tune := {"gap": 280.0, "bank_density": 0.04, "bank_half": 45.0, "bank_soft": 30.0, "base_density": 0.0007, "seed": 1, "labels": true}
+## Clouds (gen/clouds.gd), one translucent deck per haze bank, placed by bank(i): --ow-clouds=0
+## turns the cloud pass off, cloud_cover 0..1 (share of the deck that is cloud, the rest are gaps),
+## cloud_height = how far the billows rise above the bank centre (m), cloud_scale = big lobe size
+## (m), cloud_density = extinction per m inside the cloud (opacity), --ow-perf prints the GPU time.
+static var tune := {"gap": 280.0, "bank_density": 0.009, "bank_half": 55.0, "bank_soft": 40.0, "base_density": 0.0007, "seed": 1, "labels": true,
+		"clouds": true, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false}
 static var _inited := false
 
 

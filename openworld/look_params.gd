@@ -38,3 +38,17 @@ const BACKGROUND := "#3c5764"
 ## haze the sky is seen through (optical depth base_density * this / sin(elevation)), so the
 ## horizon melts into the fog colour the far geometry fades to.
 const SKY_BASE_HEIGHT := 60.0
+
+## Cloud decks (openworld/shaders/clouds.gdshader via gen/haze.gd), sRGB. top: lit upper lobes,
+## fold: creases and shadowed sides, under: the underside seen from below. light: the soft
+## painterly light direction (toward the light, normalised in haze.gd). Opacity, cover and size
+## are live tuning values (Plan.tune cloud_*).
+const CLOUDS := {
+	"top": "#7d7b7a",
+	"fold": "#3d4c56",
+	"under": "#46535e",
+	"light": Vector3(0.6, 0.32, -0.3),
+}
+
+## Sky streaks (openworld/shaders/sky.gdshader), sRGB: high (near the zenith), mid, low.
+const STREAKS := ["#5c393d", "#603d41", "#634449"]

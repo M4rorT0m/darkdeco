@@ -40,6 +40,10 @@ const TUNE := [
 	["bank_soft", "bank soft ramp"],
 	["base_density", "base density"],
 	["seed", "seed"],
+	["cloud_cover", "cloud cover"],
+	["cloud_height", "cloud height"],
+	["cloud_scale", "cloud scale"],
+	["cloud_density", "cloud opacity"],
 ]
 
 ## tune values at process start (static: survives the scene reload, so R is a true reset)
@@ -307,7 +311,7 @@ func tune_step(dir: int) -> void:
 	match key:
 		"gap":
 			_set_gap(clampf(float(t["gap"]) + 10.0 * dir, 100.0, 500.0))
-		"bank_density", "base_density":
+		"bank_density", "base_density", "cloud_density":
 			t[key] = float(t[key]) * pow(1.15, dir)
 		"bank_half":
 			t["bank_half"] = clampf(float(t["bank_half"]) + 5.0 * dir, 10.0, 120.0)
@@ -317,6 +321,12 @@ func tune_step(dir: int) -> void:
 		"seed":
 			t["seed"] = maxi(0, int(t["seed"]) + dir)
 			_schedule_rebuild()
+		"cloud_cover":
+			t[key] = clampf(float(t[key]) + 0.05 * dir, 0.05, 1.0)
+		"cloud_height":
+			t[key] = clampf(float(t[key]) + 5.0 * dir, 10.0, 200.0)
+		"cloud_scale":
+			t[key] = clampf(float(t[key]) * pow(1.1, dir), 60.0, 1500.0)
 	_apply_haze()
 
 
@@ -407,6 +417,9 @@ static func _fmt(key: String) -> String:
 		"base_density": return "%.5f /m" % float(v)
 		"bank_half", "bank_soft": return "%d m" % int(v)
 		"seed": return str(int(v))
+		"cloud_cover": return "%.2f" % float(v)
+		"cloud_density": return "%.4f /m" % float(v)
+		"cloud_height", "cloud_scale": return "%d m" % int(round(float(v)))
 	return str(v)
 
 

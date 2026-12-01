@@ -33,6 +33,10 @@ def views(gap):
         ("canyon", (-700, mid, 0, -90, 0, 55), [], "mid level, along the main canyon"),
         ("bottom_up", (0, ground, 0, 0, 50, 70), [], "ground, looking up"),
         ("bottom_level", (0, ground, 0, -90, 0, 70), [], "ground, along the main canyon"),
+        ("cloud_sea", (560, top + 18, -100, -90, -9, 60), ["--no-figures", "--ow-labels=0"], "cloud sea from above the top level, east edge"),
+        ("cloud_skim", (0, gap * 0.5 + 65, 0, -90, -3, 70), [], "skimming the upper cloud tops"),
+        ("cloud_inside", (0, gap * 0.5 + 10, 0, -90, 0, 70), [], "inside the upper cloud deck"),
+        ("sky", (0, top + 120, 0, 0, 25, 70), ["--ow-clouds=0"], "sky streaks"),
         ("inside", (0, 900, 1400, 0, -30, 55), ["--inside-check"], "inside check (magenta = open shell)"),
         ("gap", (0, 1200, 0, 0, -89, 60), ["--gap-color=#00ff00"], "hole check (green = hole)"),
     ]

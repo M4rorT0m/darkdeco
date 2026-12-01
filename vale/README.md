@@ -1,6 +1,6 @@
 # Vale House
 
-A Jazz Age collector's private skyscraper. Open `vale_house.tscn` in Godot and press F6, or launch the main project with `-- --scene=vale`. The opening view frames the whole house from its street marquee to the vaulted roof.
+A Jazz Age collector's private skyscraper. Press **1** during play or in the **M** scene menu to visit. For a direct start, run `vale_house.tscn` with F6 or launch the main project with `-- --scene=vale`. The opening view frames the whole house from its street marquee to the vaulted roof.
 
 | Key | View |
 | --- | --- |

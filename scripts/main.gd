@@ -1,7 +1,8 @@
 extends Node3D
 ## Entry point. Loads the active scene's config, then builds its look, static world and actors.
-## Scenes (SCENES below; config format: docs/SCENES.md) switch with keys 1 / 2 or through
-## portals (walk into a doorway); a switch reloads this node with Sim.scene changed.
+## Scenes (SCENES below; config format: docs/SCENES.md) switch with the scene menu (M, every
+## scene: scripts/scene_menu.gd), the digit keys 1-7 (SCENE_KEYS) or through portals (walk into a
+## doorway); a switch reloads this node with Sim.scene changed.
 ##
 ## Command line (after `--`):
 ##   --scene=NAME         scene to start in (city, rooftops, undercity; default city)
@@ -17,10 +18,12 @@ extends Node3D
 ##   --cam=x,y,z,yaw,pitch[,vfov]  debug: free perspective camera
 ##   --gap-color[=#hex]   debug: magenta (or the given) background, so holes in the world stand out
 ##   --auto-switch=NAME   debug: switch to that scene 1 s after start
+##   --menu               start with the scene menu open (for a shot)
+##   --menu-selftest      drive the scene menu with synthetic input and print PASS / FAIL lines
 ##
 ## Keys in game: WASD / arrows move the walker, Shift runs, the mouse position leans the camera
 ## (parallax), mouse wheel (or +/-) zooms in on the walker, middle mouse resets the zoom,
-## 1 / 2 switch scene, F1 split-screen compare with the concept art (move the mouse), F2
+## M scene menu (every scene; Esc closes it), 1-7 switch scene (SCENE_KEYS), F1 split-screen compare with the concept art (move the mouse), F2
 ## crossfade compare, F12 screenshot, Esc quit. The camera trails the walker (camera_rig.gd).
 
 const Look = preload("res://scripts/look.gd")
@@ -37,13 +40,40 @@ const SCENES := {
 	"interior": "res://interior/scene.gd",
 	"casino": "res://casino/scene.gd",
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
-	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
+	"cornertest": "res://cornertest/scene.gd",   ## the city vignette with a travelling camera (key 6)
 	"openworld": "res://openworld/scene.gd",   ## the open city at true scale, free fly (key 7)
-	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (key 8)
-	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (key 9)
-	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (no key: --scene=blank)
+	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (menu, no key)
+	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (menu, no key)
+	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (menu, no key)
+	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
+	"station": "res://station/scene.gd",   ## WIP: a broad department store (MERIDIAN) with a train station at its foot, free fly (menu, no key)
+	"powerplant": "res://powerplant/scene.gd",   ## WIP: the power plant, a megastructure on the outskirts, free fly (menu, no key)
+	"station_hall": "res://station_hall/scene.gd",   ## WIP: inside STATION WEST, walkable, a rail camera (menu, no key)
 }
-const SCENE_KEYS := ["city", "rooftops", "undercity", "interior", "casino", "cornertest", "openworld", "tower", "press"]   ## keys 1, 2, ...
+const SCENE_KEYS := ["vale", "rooftops", "undercity", "interior", "casino", "cornertest", "openworld"]   ## keys 1-7; every scene is in the menu (M)
+## The scene menu (scripts/scene_menu.gd): its headings, and per scene [group, one-line description].
+## A scene of SCENES missing here still appears, under "Other", with its config TITLE only.
+const SCENE_GROUPS := [["game", "The game"], ["world", "The open world and its buildings"], ["dev", "Tests and dev"]]
+const SCENE_INFO := {
+	"city": ["game", "The concept vignette: walkways, the viaduct, the shop"],
+	"rooftops": ["game", "The snowy high levels, a skywalk under the red sky"],
+	"undercity": ["game", "The snowy street at the canyon bottom, a kiosk"],
+	"interior": ["game", "A Hopper-style room through a doorway: the murder"],
+	"casino": ["game", "The grand hall and the poker table, a rail camera"],
+	"station_hall": ["game", "Inside STATION WEST: platforms, trains, a rail camera"],
+	"openworld": ["world", "The whole city at true scale, free fly"],
+	"vale": ["world", "Private Art Deco residence with party terraces and a vaulted penthouse"],
+	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
+	"press": ["world", "THE COURIER, the newspaper house, free fly"],
+	"blank": ["world", "An empty building: the template to copy"],
+	"backdrop": ["world", "Five plain background buildings in a row, free fly"],
+	"station": ["world", "MERIDIAN: a department store, a train station at its foot"],
+	"powerplant": ["world", "The power plant: a megastructure on the outskirts"],
+	"cornertest": ["dev", "The city vignette as closed solids, a travelling camera"],
+	"cornertest_b": ["dev", "Spike: the junction as solids, a hand-over camera"],
+	"charsheet": ["dev", "The detective's character sheet"],
+}
+const SceneMenu = preload("res://scripts/scene_menu.gd")
 const FADE_TIME := 0.45
 
 var opts: Dictionary = {}
@@ -55,6 +85,8 @@ var rig: Node   ## scripts/camera_rig.gd (follow drift, mouse parallax, zoom)
 var _fade: ColorRect
 var _switching := false
 var _portals_armed := false
+var menu: CanvasLayer   ## scripts/scene_menu.gd
+var switch_log = null   ## menu selftest: an Array here records switch requests instead of switching
 
 
 func _ready() -> void:
@@ -120,6 +152,9 @@ func _ready() -> void:
 		rig.setup(look, cfg, opts)
 
 	_make_fade(arrived and not Sim.shot_mode)
+	menu = SceneMenu.new()
+	add_child(menu)
+	menu.setup(self, opts)
 	if opts.has("shot"):
 		_take_shot.call_deferred()
 	else:
@@ -130,6 +165,9 @@ func _ready() -> void:
 
 ## Load another scene (fade out, reload this node). The walker arrives at its SPAWNS[spawn].
 func switch_scene(to: String, spawn: String = "") -> void:
+	if switch_log != null:
+		switch_log.append(to)
+		return
 	if _switching or not SCENES.has(to):
 		return
 	_switching = true
@@ -218,6 +256,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _take_shot() -> void:
 	var frames := int(opts.get("shot-frames", "8"))
 	for i in frames:
+		if not is_inside_tree():
+			return   # the scene was switched meanwhile (--menu-selftest, --auto-switch): the new one shoots
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()

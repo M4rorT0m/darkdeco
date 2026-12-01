@@ -13,7 +13,7 @@ const Plan = preload("res://openworld/plan.gd")
 
 const TEXT := Color("#b9c7c9")
 const KEYS := "WASD move  E/Q up/down  Shift x3  wheel speed  T/B top/lowest layer  PgUp/PgDn layer  G ground  H home
-V lens  L names  K decor  arrows tune  R reset  U rebuild buildings  Tab/RMB mouse  F3 hud"
+V lens  L names  K decor  arrows tune  R reset  U rebuild buildings  Tab/RMB mouse  F3 hud  M scenes"
 const DECOR := ["shown", "hidden", "highlighted"]
 
 var _label: Label

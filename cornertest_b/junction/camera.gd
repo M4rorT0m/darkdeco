@@ -226,7 +226,7 @@ func _physics_process(delta: float) -> void:
 			player.global_position if player else Vector3.ZERO, player.is_on_floor() if player else false])
 	if _status:
 		_status.text = ("ÜBERSICHT" if overview else "GEHANSICHT") + "  ·  " + \
-			"WASD/Pfeile: gehen   Umschalt: laufen   Rechts ziehen / Q E: drehen   Rad: Abstand   Tab: Ansicht   R: Autoansicht"
+			"WASD/Pfeile: gehen   Umschalt: laufen   Rechts ziehen / Q E: drehen   Rad: Abstand   Tab: Ansicht   R: Autoansicht   M: Szenen"
 
 
 func _apply_projection() -> void:

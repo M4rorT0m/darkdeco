@@ -1,0 +1,120 @@
+extends Node3D
+## The people on THE PLAZA and THE BRIDGE of scene "station" (station/regions/plaza.gd), from the
+## game's own rig (scripts/actors/person_rig.gd), placed as press/actors/entry_people.gd places the
+## Courier's: a small group at the store's centre arch, two at the stand, two crossing the bridge,
+## one at the front rail looking down into the canyon, one crossing the plaza toward the arcade,
+## one waiting by the lanterns at the bridge's head. Feet, facing and pose: S.PLAZA_FIGURES.
+## LIGHT: dark silhouettes; each figure gets its own copy of the people material with a warm RIM
+## keyed to its nearest light (the arch, the stand's window, a lantern head): strong near the
+## arch and the stand, faint under a lantern.
+## Actor module contract (scripts/actors/actors.gd): a Node with `setup(world, opts)`.
+## --no-figures skips them.
+## Axes: x east, o = -d out of the store's front (local +z), y up; the rig faces +z at yaw 0.
+
+const S = preload("res://station/plan.gd")
+const PersonRig = preload("res://scripts/actors/person_rig.gd")
+
+const MAN := {"coat": "#1b2125", "hat": "#121416", "skin": "#4a382c", "hand": "#4a382c", "hair": "#0e0c0b",
+	"trousers": "#15191c", "shoes": "#0c0b0a", "hat_on": true, "detail": 1}
+const MAN_LIGHT := {"coat": "#2a2a26", "hat": "#1a1a18", "skin": "#4a382c", "hand": "#4a382c", "hair": "#0e0c0b",
+	"trousers": "#1c1e1e", "shoes": "#0c0b0a", "hat_on": true, "detail": 1}
+const MAN_BARE := {"coat": "#191e21", "hat": "#121416", "skin": "#4a382c", "hand": "#4a382c", "hair": "#0e0c0b",
+	"trousers": "#14181b", "shoes": "#0c0b0a", "hat_on": false, "detail": 1}
+## rim strengths: [lit_mul, lit_add]
+const RIM_WARM := [Vector3(2.3, 1.7, 1.15), Vector3(0.26, 0.14, 0.04)]
+const RIM_FAINT := [Vector3(1.5, 1.25, 1.0), Vector3(0.1, 0.05, 0.01)]
+const SHADOW_MUL := Vector3(0.8, 0.82, 0.86)
+const RIM_EDGE := 0.25
+
+var _rigs: Array = []        ## [rig, key (this node's local frame)]
+
+
+func setup(world, opts: Dictionary) -> void:
+	if opts.has("no-figures"):
+		return
+	var y := S.store_y()
+	var cfgs := [MAN, MAN_LIGHT, MAN_BARE, MAN]
+	var i := 0
+	for f in S.PLAZA_FIGURES:
+		var x: float = f[0]
+		var o: float = f[1]
+		var feet := Vector3(x, y, o)
+		var src := _light_for(feet)
+		var sp: Vector3 = src[0]
+		var key: Vector3 = (sp - (feet + Vector3(0, 1.3, 0))).normalized()
+		var rig: Node3D = PersonRig.new()
+		rig.name = "plaza_figure_%d" % i
+		rig.setup(world, (cfgs[i % cfgs.size()] as Dictionary).duplicate())
+		rig.position = feet
+		rig.rotation.y = float(f[2])
+		var walk: float = f[3]
+		if walk >= 0.0:
+			rig.pose_walk(walk, 1.0, 0.45)
+		add_child(rig)
+		_own_material(rig, key, RIM_WARM if bool(src[1]) else RIM_FAINT)
+		_rigs.append([rig, key])
+		i += 1
+	# the key directions are in the building's frame; the open world turns the building (front
+	# north), so they are turned into world space once this node is in the tree
+	_world_keys.call_deferred()
+	print("[plaza_people] %d figures on the plaza and the bridge (y %.1f)" % [i, y])
+
+
+## The nearest light to feet: [its point, strong?]: the centre arch, the stand, else a lantern.
+func _light_for(feet: Vector3) -> Array:
+	var y := S.store_y()
+	var arch := Vector3(0.0, y + 4.0, S.PAV_FRONT - 1.0)
+	var stand := Vector3(float(S.KIOSK[0]), y + 1.8, float(S.KIOSK[1]) + float(S.KIOSK_SIZE[1]) * 0.5)
+	if feet.distance_to(arch) < 12.0:
+		return [arch, true]
+	if feet.distance_to(stand) < 6.0:
+		return [stand, true]
+	var best := Vector3(feet.x, y + S.LANTERN_H - 0.9, feet.z + 3.0)
+	var bd := INF
+	for l in S.LANTERNS:
+		var p := Vector3(float(l[0]), y + S.LANTERN_H - 0.9, float(l[1]))
+		var d := feet.distance_to(p)
+		if d < bd:
+			bd = d
+			best = p
+	return [best, false]
+
+
+func _world_keys() -> void:
+	if not is_inside_tree():
+		return
+	var basis := global_transform.basis.orthonormalized()
+	for e in _rigs:
+		var rig: Node = e[0]
+		var key: Vector3 = e[1]
+		var mat := _mat_of(rig)
+		if mat != null:
+			mat.set_shader_parameter("key_dir", (basis * key).normalized())
+
+
+func _mat_of(rig: Node) -> ShaderMaterial:
+	var stack: Array = [rig]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and (n as MeshInstance3D).material_override is ShaderMaterial:
+			return (n as MeshInstance3D).material_override as ShaderMaterial
+		for c in n.get_children():
+			stack.append(c)
+	return null
+
+
+func _own_material(rig: Node, key: Vector3, rim: Array) -> void:
+	var shared = PersonRig.person_material(rig.world)
+	var mine: ShaderMaterial = shared.duplicate()
+	mine.set_shader_parameter("key_dir", key)
+	mine.set_shader_parameter("key_edge", RIM_EDGE)
+	mine.set_shader_parameter("lit_mul", rim[0])
+	mine.set_shader_parameter("lit_add", rim[1])
+	mine.set_shader_parameter("shadow_mul", SHADOW_MUL)
+	var stack: Array = [rig]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and (n as MeshInstance3D).material_override == shared:
+			(n as MeshInstance3D).material_override = mine
+		for c in n.get_children():
+			stack.append(c)

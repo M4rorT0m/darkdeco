@@ -377,16 +377,24 @@ func _rail() -> void:
 	var hw := Plan.DOORSTEP_W * 0.5 - RAIL_IN
 	var ro := Plan.DOORSTEP_OUT - RAIL_IN
 	var pts := [W(-hw, -0.05, Y), W(-hw, ro, Y), W(hw, ro, Y), W(hw, -0.05, Y)]
-	for h in [RAIL_H, RAIL_MID]:
-		for i in pts.size() - 1:
-			_bar(pts[i], pts[i + 1], Y + h - RAIL_T, Y + h)
+	# in the open world the store's bridge (station/plan.gd BRIDGE_HW 7.5, its rails 0.15 in) lands
+	# here: the front run opens over the bridge's walkable width, with a post at each side
+	var runs: Array = [pts]
 	var feet: Array = [pts[1], pts[2]]
-	for i in pts.size() - 1:
-		var p: Vector3 = pts[i]
-		var q: Vector3 = pts[i + 1]
-		var m := int(floor(p.distance_to(q) / POST_GAP))
-		for k in range(1, m + 1):
-			feet.append(p.lerp(q, float(k) / float(m + 1)))
+	if preload("res://scripts/sim.gd").scene == "openworld":
+		var gap := 7.35
+		runs = [[pts[0], pts[1], W(-gap, ro, Y)], [W(gap, ro, Y), pts[2], pts[3]]]
+		feet.append_array([W(-gap, ro, Y), W(gap, ro, Y)])
+	for run: Array in runs:
+		for h in [RAIL_H, RAIL_MID]:
+			for i in run.size() - 1:
+				_bar(run[i], run[i + 1], Y + h - RAIL_T, Y + h)
+		for i in run.size() - 1:
+			var p: Vector3 = run[i]
+			var q: Vector3 = run[i + 1]
+			var m := int(floor(p.distance_to(q) / POST_GAP))
+			for k in range(1, m + 1):
+				feet.append(p.lerp(q, float(k) / float(m + 1)))
 	for c: Vector3 in feet:
 		var rc := _rail_col(c)
 		_box(c.x - POST_W * 0.5, c.x + POST_W * 0.5, Y, Y + RAIL_H - RAIL_T, c.z - POST_W * 0.5, c.z + POST_W * 0.5, {"all": rc, "top": rc, "bot": rc})

@@ -41,8 +41,10 @@ model, light or review anything.
 4. `scene.gd`: set `TITLE`. `plan.gd`: change the first header line to your building.
    `fly_cam.gd`: optionally the home distance.
 5. Register it: add one line to `scripts/main.gd` `SCENES`:
-   `"<name>": "res://<name>/scene.gd",   ## WIP: one building, <purpose> (no key: --scene=<name>)`.
-   The digit keys 1-9 are all taken (`SCENE_KEYS`); do not add a tenth, start it with `--scene=`.
+   `"<name>": "res://<name>/scene.gd",   ## WIP: one building, <purpose> (menu, no key)`,
+   and one line to `SCENE_INFO` below it: `"<name>": ["world", "<one short line>"],`.
+   It then appears in the scene menu (key M in game). Do not give it a digit key (`SCENE_KEYS`);
+   from the command line start it with `--scene=<name>`.
 6. The tools find the scene from their folder name; keep the size constants at the top of
    `tools/views.py` in step with your `plan.gd` (they only aim the cameras).
 7. Render once and post it (section 6). It must show the empty block before you change anything.

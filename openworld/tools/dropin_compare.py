@@ -14,7 +14,8 @@ Renders (hidden desktop, tools/shot.py only):
                                    ow      decoration shown (--ow-decor=0), fog compensation = open world
                                    decor1  decoration hidden (--ow-decor=1)
                                    s1      decoration shown, regions unfogged against scene 1's fog
-Writes dropin_NN_sheet.png (painting | scene 1 | drop-in [| more variants], with a |diff| x3 row),
+Writes dropin_NN_sheet.png (painting | scene 1 | first drop-in variant, with a |diff| x3 row) and
+dropin_NN_variants.png (scene 1 | every variant),
 prints the mean absolute difference (0..255) per region against scene 1 and the painting, runs
 tools/compare.py (drop-in vs painting, into screenshots/openworld/dropin_NN_compare/) and
 openworld/tools/style_gate.py on the first variant.
@@ -171,7 +172,9 @@ def main():
         print(row)
     print("%-26s   scene 1 vs painting: %.1f" % ("(baseline)", mad(ref, concept)))
 
-    sheet(os.path.join(OUT, "dropin_%s_sheet.png" % a.nn), cols, ref)
+    sheet(os.path.join(OUT, "dropin_%s_sheet.png" % a.nn), cols[:3], ref)
+    if len(cols) > 3:
+        sheet(os.path.join(OUT, "dropin_%s_variants.png" % a.nn), cols[1:], ref)
     if frames:
         first = list(frames.values())[0]
         cdir = os.path.join(OUT, "dropin_%s_compare" % a.nn)

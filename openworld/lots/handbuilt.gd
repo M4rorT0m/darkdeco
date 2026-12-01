@@ -100,6 +100,33 @@ func _build_region(r: String, inst) -> void:
 	inst.build(b)
 	b.commit()
 	timings[r] = Time.get_ticks_msec() - t
+	if OS.get_cmdline_user_args().has("--dropin-extent"):
+		_print_extent(r, node)
+
+
+## Debug (--dropin-extent): the region's extent in world plan (x, d) and height (y relative to the layer),
+## clipped at the frame-relevant depth (local y > -60, i.e. what stands near the walkway level).
+func _print_extent(r: String, node: Node3D) -> void:
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	var lo_all := lo
+	var hi_all := hi
+	for c in node.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var arr: Array = mi.mesh.surface_get_arrays(s)
+			for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+				lo_all = lo_all.min(v)
+				hi_all = hi_all.max(v)
+				if v.y > -60.0:
+					lo = lo.min(v)
+					hi = hi.max(v)
+	var o := Vector3(DROP_X, 0.0, -DROP_D)
+	print("[dropin] extent %-13s above y-60: x %7.1f..%7.1f  d %7.1f..%7.1f  y %6.1f..%6.1f | all: x %7.1f..%7.1f d %7.1f..%7.1f y %6.1f..%6.1f" % [
+		r, lo.x + o.x, hi.x + o.x, -(hi.z + o.z), -(lo.z + o.z), lo.y, hi.y,
+		lo_all.x + o.x, hi_all.x + o.x, -(hi_all.z + o.z), -(lo_all.z + o.z), lo_all.y, hi_all.y])
 
 
 ## Called after every city rebuild (layer heights may have changed): only move, never rebuild.

@@ -183,6 +183,11 @@ static func fog_amount(p: Vector3, weight: float = 1.0) -> float:
 	var fp: Dictionary = fog_params
 	var dist: float = (p - CAM).length()
 	var d: float = maxf(dist - float(fp["start"]), 0.0)
+	if float(fp.get("dquant", 0.0)) > 0.0:
+		var q := float(fp["dquant"])
+		var dh: float = maxf(Vector2(p.x - CAM.x, p.z - CAM.z).length() - float(fp["start"]), 0.0)
+		if dh > 1.0:
+			d *= exp((floor(log(dh) / q) + 0.5) * q) / dh
 	var od: float = float(fp["density"]) * d
 	var k: float = 1.0 / maxf(float(fp["hfalloff"]), 0.001)
 	var a0: float = clampf(-(CAM.y - float(fp["href"])) * k, -60.0, 60.0)
@@ -190,7 +195,34 @@ static func fog_amount(p: Vector3, weight: float = 1.0) -> float:
 	var da: float = a1 - a0
 	var integ: float = exp(a0) if absf(da) < 1e-3 else (exp(a1) - exp(a0)) / da
 	od += float(fp["hdensity"]) * d * integ
+	if fp.has("below"):
+		od += _below_od(fp["below"], CAM.y, p.y, d)
 	return minf((1.0 - exp(-od)) * weight, float(fp["max"]))
+
+
+## The open world's haze below the viewer (fog.gdshaderinc deco_below_od); only scenes whose FOG
+## has a "below" Vector4 use it.
+static func _below_od(bl: Vector4, y0: float, y1: float, d: float) -> float:
+	if bl.x <= 0.0:
+		return 0.0
+	var r := maxf(bl.z, 0.001)
+	var u0 := -bl.y
+	var u1 := y0 - bl.y - y1
+	var du := u1 - u0
+	var mean: float
+	if absf(du) > 0.05:
+		mean = (_ramp_int(u1, r) - _ramp_int(u0, r)) / du
+	else:
+		mean = clampf(0.5 * (u0 + u1) / r, 0.0, 1.0)
+	return bl.x * maxf(mean, 0.0) * d
+
+
+static func _ramp_int(u: float, r: float) -> float:
+	if u <= 0.0:
+		return 0.0
+	if u <= r:
+		return u * u / (2.0 * r)
+	return u - 0.5 * r
 
 
 ## Fog color (LINEAR) at world point p.

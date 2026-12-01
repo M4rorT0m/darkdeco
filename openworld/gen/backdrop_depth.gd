@@ -1,0 +1,600 @@
+extends RefCounted
+## DEPTH DRESSING inside the 8 x 6 grid (decoration only, all into ctx.decor): what makes the
+## canyons read as going down forever.
+##  * stepped bases: below layer 0 some towers widen in one or two steps toward the ground,
+##    so the canyons narrow with depth (side canyons keep >= 18 m clear, the main canyon >= 60 m);
+##  * facade dressing on the lots' own towers: groups of shallow ribs (pilasters) and long,
+##    broken columns of small lit panes, denser near the layers, thinning (never stopping)
+##    down into the cloud deck;
+##  * free-standing slim towers standing in the main canyon, crowns well below layer 0;
+##  * crossings where there is no walkable layer: heavy arched viaducts across the main canyon,
+##    service bridges (some on haunches), covered sky bridges with a lit band, pipe bundles.
+##    Nothing within 6 m of a layer height, every canyon keeps clear openings.
+## Axes: x east, d depth north (world z = -d), y up.
+
+const Plan = preload("res://openworld/plan.gd")
+const Massing = preload("res://openworld/gen/massing.gd")
+const DK = preload("res://openworld/gen/deco_kit.gd")
+const EmitDecks = preload("res://openworld/gen/emit_decks.gd")
+const PK = preload("res://openworld/gen/place_kit.gd")
+
+const SIDE_CLEAR := 18.0      # side canyons keep this much clear between bases
+const MAIN_CLEAR := 60.0      # the main canyon keeps this much clear between bases
+const LAYER_MARGIN := 6.0     # no crossing within this of a walkable layer
+
+static var stats := {}
+
+
+static func emit(ctx: Dictionary) -> void:
+	var b = ctx["decor"]
+	var specs: Array = ctx["specs"]
+	stats = {"bases": 0, "ribs": 0, "panes": 0, "free": 0, "viaducts": 0, "crossings": 0}
+	var by := {}
+	for sp in specs:
+		by[Vector2i(int(sp["c"]), int(sp["r"]))] = sp
+	var t0 := Time.get_ticks_usec()
+	var base_top := _bases(b, specs)
+	var t1 := Time.get_ticks_usec()
+	_dress(b, specs, base_top)
+	var t2 := Time.get_ticks_usec()
+	var vias := _viaducts(b, by)
+	var free := _free_towers(b, vias, by)
+	var t3 := Time.get_ticks_usec()
+	_crossings(b, by, vias, free)
+	var t4 := Time.get_ticks_usec()
+	stats["ms"] = [(t1 - t0) / 1000, (t2 - t1) / 1000, (t3 - t2) / 1000, (t4 - t3) / 1000]
+
+
+# ---------------------------------------------------------------------------------------------
+# helpers
+
+static func _depth() -> float:
+	return maxf(float(Plan.tune["depth"]), 50.0)
+
+
+static func _rng(c: int, r: int, salt: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Plan.lot_seed(c, r) ^ salt
+	return rng
+
+
+## The face rect of a spec nearest to a canyon side at height y: side 0 = its north face
+## (max d1), 1 south (min d0), 2 east (max x1), 3 west (min x0). [] if nothing stands there.
+static func _face_rect(spec: Dictionary, y: float, side: int) -> Array:
+	var best: Array = []
+	for rr in Massing.footprint_at(spec, y):
+		var r: Rect2 = rr
+		var f := [r.position.x, r.end.x, r.position.y, r.end.y]
+		if best.is_empty():
+			best = f
+			continue
+		match side:
+			0:
+				if f[3] > best[3]:
+					best = f
+			1:
+				if f[2] < best[2]:
+					best = f
+			2:
+				if f[1] > best[1]:
+					best = f
+			_:
+				if f[0] < best[0]:
+					best = f
+	return best
+
+
+## Max distance (m) a base may stand out past the lot line on side `side` of lot (c, r).
+static func _protrusion(r: int, side: int) -> float:
+	var main_s := (side == 1 and r == Plan.MAIN_AFTER_ROW - 1) or (side == 0 and r == Plan.MAIN_AFTER_ROW)
+	return (Plan.MAIN - MAIN_CLEAR) * 0.5 if main_s else (Plan.SIDE - SIDE_CLEAR) * 0.5
+
+
+static func _wall_pal() -> Array:
+	return DK.wall_pal()
+
+
+static func _style(rng: RandomNumberGenerator, ribbed: bool) -> Dictionary:
+	return {"ribbed": ribbed, "storey": rng.randf_range(3.5, 4.0), "pane_h": rng.randf_range(1.7, 2.6),
+		"colors": DK.pane_colors(rng, 0.85, 0.04), "cols": [1, 2], "slot_p": 0.5, "pair_p": 0.3,
+		"pn": DK.pier_pal_n(), "pe": DK.pier_pal_e(), "gap": 1.0}
+
+
+# ---------------------------------------------------------------------------------------------
+# Stepped bases
+
+## Returns {spec index: top y of its base} for the towers that got one.
+static func _bases(b, specs: Array) -> Dictionary:
+	var out := {}
+	var gy := Plan.ground_y()
+	var dep := _depth()
+	var p := _wall_pal()
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		if (spec["solids"] as Array).is_empty():
+			continue
+		var c := int(spec["c"])
+		var r := int(spec["r"])
+		var rng := _rng(c, r, 0x3A1C55E7)
+		if rng.randf() > 0.6:
+			continue
+		var y1 := -dep * rng.randf_range(0.14, 0.42)
+		if not DK.clear_of_layers(gy, y1, 8.0):
+			continue
+		# bounding box of everything standing between the ground and y1
+		var bb: Array = []
+		for s in spec["solids"]:
+			if float(s["y0"]) < y1 and float(s["y1"]) > gy:
+				var f := [float(s["x0"]), float(s["x1"]), float(s["d0"]), float(s["d1"])]
+				if bb.is_empty():
+					bb = f
+				else:
+					bb = [minf(bb[0], f[0]), maxf(bb[1], f[1]), minf(bb[2], f[2]), maxf(bb[3], f[3])]
+		if bb.is_empty():
+			continue
+		var lot := Plan.lot_rect(c, r)
+		# room per side (n, s, e, w) up to the allowed line past the lot edge
+		var room := [lot.end.y + _protrusion(r, 0) - bb[3], bb[2] - (lot.position.y - _protrusion(r, 1)),
+			lot.end.x + _protrusion(r, 2) - bb[1], bb[0] - (lot.position.x - _protrusion(r, 3))]
+		var e1 := []
+		for k in 4:
+			e1.append(minf(rng.randf_range(2.0, 6.0) if rng.randf() < 0.75 else 2.0, maxf(float(room[k]), 0.0)))
+		if (e1[0] as float) < 1.5 or (e1[1] as float) < 1.5 or (e1[2] as float) < 1.5 or (e1[3] as float) < 1.5:
+			continue
+		var f1 := [bb[0] - e1[3], bb[1] + e1[2], bb[2] - e1[1], bb[3] + e1[0]]
+		var top := y1
+		# a second, wider step lower down
+		if rng.randf() < 0.55:
+			var y2 := y1 - dep * rng.randf_range(0.12, 0.3)
+			if y2 > gy + 30.0:
+				var e2 := []
+				var ok := true
+				for k in 4:
+					var e := minf(float(e1[k]) + rng.randf_range(3.0, 9.0), float(room[k]))
+					if e < float(e1[k]) + 1.5:
+						ok = false
+					e2.append(e)
+				if ok:
+					var f2 := [bb[0] - e2[3], bb[1] + e2[2], bb[2] - e2[1], bb[3] + e2[0]]
+					DK.box_f(b, f2, gy, y2, p)
+					DK.box_f(b, f1, y2, y1, p)
+					_dress_block(b, rng, f2, gy, y2)
+					_dress_block(b, rng, f1, y2, y1)
+					out[i] = top
+					stats["bases"] += 1
+					continue
+		DK.box_f(b, f1, gy, y1, p)
+		_dress_block(b, rng, f1, gy, y1)
+		out[i] = top
+		stats["bases"] += 1
+	return out
+
+
+## Sparse window columns on a base block.
+static func _dress_block(b, rng: RandomNumberGenerator, f: Array, y0: float, y1: float) -> void:
+	var st := _style(rng, false)
+	st["cols"] = [0, 2]
+	st["gap"] = 1.3
+	for face in 4:
+		var res := DK.dress_face(b, rng, face, f, y0, y1, st)
+		stats["panes"] += int(res[1])
+
+
+# ---------------------------------------------------------------------------------------------
+# Facade dressing of the lots' own towers
+
+## Pier sizes of the lot towers' facades (m): pier width, slot width, how far proud, share of
+## the face the pier group covers.
+const PIERS := {"w": [2.6, 6.5], "slot": [2.2, 5.0], "proud": [0.9, 1.6], "cover": [0.55, 0.95]}
+
+
+## Stair units and lift shafts of a spec as [face, plane, t0, t1, y0, y1] (dress_face keeps piers off them).
+static func _obstacles(spec: Dictionary) -> Array:
+	var out: Array = []
+	for st in spec.get("stairs", []):
+		var ylo := Plan.layer_y(int(st["lo"]))
+		out.append([int(st["face"]), float(st["e"]), float(st["a0"]), float(st["a1"]), ylo - 1.0,
+			ylo + Massing.STAIR_RISE + Massing.DOOR_H + 2.0])
+		var yhi := Plan.layer_y(int(st["hi"]))
+		out.append([int(st["face"]), float(st["e"]), float(st["door"]) - Massing.DOOR_W - 1.0, float(st["door"]) + Massing.DOOR_W + 1.0,
+			yhi - 1.0, yhi + Massing.DOOR_H + 2.0])
+	for lf in spec.get("lifts", []):
+		out.append([int(lf["face"]), float(lf["e"]), float(lf["t0"]) - 1.0, float(lf["t1"]) + 1.0, float(lf["y0"]) - 1.0, float(lf["y1"]) + 1.0])
+	return out
+
+
+## What stands on the lot towers' faces, per lot key: [face, plane, t0, t1, y0, y1] bands from the
+## deck layout (walkway runs from just inside the deck slab to 4 m over the deck, shops, cantilevers)
+## plus the stair units and lift shafts of _obstacles(). Piers and window columns break
+## only there.
+static func _bands(specs: Array) -> Dictionary:
+	var lay: Dictionary = EmitDecks.plan_layout(specs)
+	EmitDecks.pre_layout = lay
+	EmitDecks.pre_specs = specs
+	var out := {}
+	for rn in lay["runs"]:
+		var key: Vector2i = rn["key"]
+		if not out.has(key):
+			out[key] = []
+		var f := int(rn["f"])
+		var e := float(rn["e"])
+		var y := float(rn["y"])
+		out[key].append([f, e, float(rn["a"]) - 0.5, float(rn["b"]) + 0.5, y - PK.FASCIA_H + 0.1, y + 4.0])
+		if not is_nan(float(rn["shop"])):
+			var sp := float(rn["shop"])
+			out[key].append([f, e, sp - 7.0, sp + 3.0, y - 1.0, y + 6.5])
+		var ca: Array = rn["canti"]
+		if not ca.is_empty():
+			out[key].append([f, e, float(ca[0]) - 0.5, float(ca[1]) + 0.5, y + 10.0, y + 17.5])
+	# (doorways are the upper ends of stair doors: _obstacles() has them)
+	return out
+
+
+static func _dress(b, specs: Array, base_top: Dictionary) -> void:
+	var bands := _bands(specs)
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		var solids: Array = spec["solids"]
+		if solids.is_empty():
+			continue
+		var rng := _rng(int(spec["c"]), int(spec["r"]), 0x6B43A9B5)
+		var st := _style(rng, rng.randf() < 0.55)
+		# FACADE RULE: every lot tower is ribbed with broad piers and dark slots over most of each
+		# face, broken only at the layers it carries (deck bands) and round its stair doors / lifts
+		st["ribbed"] = true
+		st["rib_face_p"] = 0.9
+		st["piers"] = PIERS
+		st["key"] = Vector2i(int(spec["c"]), int(spec["r"]))
+		st["bands"] = _obstacles(spec) + (bands.get(st["key"], []) as Array)
+		var bt: float = base_top.get(i, -1.0e9)
+		var si := -1
+		for s in solids:
+			si += 1
+			var f := [float(s["x0"]), float(s["x1"]), float(s["d0"]), float(s["d1"])]
+			var ya := maxf(float(s["y0"]), bt)
+			var yb := float(s["y1"])
+			if yb - ya < 10.0:
+				continue
+			var role := String(s.get("role", "shaft"))
+			var sst := st
+			if role == "crown" or role == "roof" or yb - ya < 30.0:
+				sst = st.duplicate()
+				sst["ribbed"] = false
+				sst["cols"] = [0, 1]
+			for face in 4:
+				# one rng per face, so what one face gets never shifts the others
+				var frng := _rng(int(spec["c"]), int(spec["r"]), 0x6B43A9B5 ^ (si * 8 + face + 1) * 0x9E3779B1)
+				var res := DK.dress_face(b, frng, face, f, ya, yb, sst)
+				stats["ribs"] += int(res[0])
+				stats["panes"] += int(res[1])
+
+
+# ---------------------------------------------------------------------------------------------
+# Viaducts across the main canyon (below layer 0): flat-crowned arches with rounded upper
+# corners, piers running down to the ground.
+
+## Returns [[x0, x1, y_top], ...].
+static func _viaducts(b, by: Dictionary) -> Array:
+	var out: Array = []
+	var rng := _rng(-77, -77, 0x51ED270B)
+	var dep := _depth()
+	var gy := Plan.ground_y()
+	var cols: Array = range(Plan.COLS)
+	var want := 4
+	var tries := 0
+	while out.size() < want and not cols.is_empty() and tries < 12:
+		tries += 1
+		var c: int = cols.pop_at(rng.randi_range(0, cols.size() - 1))
+		var n: Dictionary = by.get(Vector2i(c, Plan.MAIN_AFTER_ROW - 1), {})
+		var s: Dictionary = by.get(Vector2i(c, Plan.MAIN_AFTER_ROW), {})
+		if n.is_empty() or s.is_empty():
+			continue
+		var yt := -dep * rng.randf_range(0.1, 0.48)
+		if not out.is_empty():
+			# keep different viaducts at clearly different heights
+			for v in out:
+				if absf(float(v[2]) - yt) < dep * 0.08:
+					yt -= dep * 0.12
+		var fh := rng.randf_range(3.0, 4.2)
+		var sp := rng.randf_range(2.5, 6.0)
+		var yc := yt - fh - sp
+		if yc < gy + 40.0 or not DK.clear_of_layers(yc, yt + 1.2, 10.0):
+			continue
+		var fn_hi := _face_rect(n, yt - 0.5, 1)
+		var fs_hi := _face_rect(s, yt - 0.5, 0)
+		if fn_hi.is_empty() or fs_hi.is_empty():
+			continue
+		var T := rng.randf_range(9.0, 13.0)
+		var xa := maxf(fn_hi[0], fs_hi[0]) + T * 0.5 + 3.0
+		var xb := minf(fn_hi[1], fs_hi[1]) - T * 0.5 - 3.0
+		if xb <= xa:
+			continue
+		var xc := rng.randf_range(xa, xb)
+		var ds: float = fs_hi[3]
+		var dn: float = fn_hi[2]
+		_viaduct(b, rng, xc - T * 0.5, xc + T * 0.5, ds, dn, yt, fh, yc)
+		out.append([xc - T * 0.5, xc + T * 0.5, yt])
+		stats["viaducts"] += 1
+	return out
+
+
+static func _viaduct(b, rng: RandomNumberGenerator, x0: float, x1: float, ds: float, dn: float, yt: float, fh: float, yc: float) -> void:
+	var gy := Plan.ground_y()
+	var S := dn - ds
+	var k := 2
+	var roll := rng.randf()
+	if roll < 0.25:
+		k = 1
+	elif roll > 0.85:
+		k = 3
+	var P := rng.randf_range(6.0, 10.0)
+	var Pe := P * 0.6
+	var Wo := (S - 2.0 * Pe - (k - 1) * P) / k
+	if Wo < 3.0 * P:
+		k = 1
+		Wo = S - 2.0 * Pe
+	var r := clampf(Wo * rng.randf_range(0.18, 0.3), 4.0, (yc - gy) * 0.5)
+	var arch := DK.pal(Color("#18262d"), Color("#1d2c34"), DK.UNDER)
+	var deck := DK.pal(DK.FASCIA, DK.FASCIA, DK.ROOF)
+	# fascia band over the whole span, a little proud of the spandrel faces
+	DK.box(b, x0 - 1.0, x1 + 1.0, yt - fh, yt, ds - DK.EMBED, dn + DK.EMBED, deck, DK.F_E | DK.F_W | DK.F_TOP | DK.F_BOT)
+	# piers and openings, south to north
+	var d := ds
+	var piers: Array = [[ds - DK.EMBED, ds + Pe]]
+	var opens: Array = []
+	d = ds + Pe
+	for i in k:
+		opens.append([d, d + Wo])
+		d += Wo
+		if i < k - 1:
+			piers.append([d, d + P])
+			d += P
+	piers.append([dn - Pe, dn + DK.EMBED])
+	for pr in piers:
+		var m := DK.F_E | DK.F_W
+		if float(pr[0]) > ds:
+			m |= DK.F_S
+		if float(pr[1]) < dn:
+			m |= DK.F_N
+		DK.box(b, x0, x1, gy, yc, pr[0], pr[1], arch, m)
+		DK.box(b, x0, x1, yc, yt - fh, pr[0], pr[1], arch, DK.F_E | DK.F_W)
+	for o in opens:
+		DK.box(b, x0, x1, yc, yt - fh, o[0], o[1], arch, DK.F_E | DK.F_W | DK.F_BOT)
+		DK.fillet_x(b, x0, x1, o[0], yc, r, 1.0, arch)
+		DK.fillet_x(b, x0, x1, o[1], yc, r, -1.0, arch)
+
+
+# ---------------------------------------------------------------------------------------------
+# Free-standing slim towers in the main canyon, crowns and spires deep below layer 0
+
+## DEPTH TOWERS: slim towers standing in the main canyon in two staggered rows north and south
+## of its centre line (never on a canyon's centre line: at least DEPTH_OFF_AXIS from every side
+## canyon's axis and from the main canyon's), each a plain silhouette with setbacks, a crown and
+## often a spire, and a sparse column or two of pale slits. Their crowns rise out of the haze to
+## just under the lowest layer anything can cross above them (column cap: the lowest layer both
+## lots of that column carry, i.e. where a bridge may span the main canyon, minus DEPTH_UNDER; the
+## hand-built lots and the spawn bridge count as carrying their layer), so looking down or along
+## the canyon from any layer you count several layers of towers at different depths and heights.
+## Returns [[x0, x1, top], ...].
+const DEPTH_UNDER := 26.0
+const DEPTH_OFF_AXIS := 22.0
+
+
+static func _column_cap(by: Dictionary, c: int) -> float:
+	var n: Dictionary = by.get(Vector2i(c, Plan.MAIN_AFTER_ROW - 1), {})
+	var s: Dictionary = by.get(Vector2i(c, Plan.MAIN_AFTER_ROW), {})
+	var ln: Array = (n.get("layers", []) as Array).duplicate()
+	var ls: Array = (s.get("layers", []) as Array).duplicate()
+	if String(n.get("type", "")) == "handbuilt":
+		ln.append(Plan.SPAWN_LAYER)
+	if String(s.get("type", "")) == "handbuilt":
+		ls.append(Plan.SPAWN_LAYER)
+	var cap := 1.0e9
+	for li in ln:
+		if ls.has(li):
+			cap = minf(cap, Plan.layer_y(int(li)))
+	if cap > 1.0e8:
+		# no layer in common (no bridge possible): under the lowest deck of either side
+		for li in ln + ls:
+			cap = minf(cap, Plan.layer_y(int(li)))
+	if cap > 1.0e8:
+		cap = 0.0
+	return cap - DEPTH_UNDER
+
+
+## True when the column holds a hand-built lot (its own viaduct and piers stand in the canyon's south half).
+static func _handbuilt_col(by: Dictionary, c: int) -> bool:
+	for r in [Plan.MAIN_AFTER_ROW - 1, Plan.MAIN_AFTER_ROW]:
+		if String((by.get(Vector2i(c, r), {}) as Dictionary).get("type", "")) == "handbuilt":
+			return true
+	return false
+
+
+static func _free_towers(b, vias: Array, by := {}) -> Array:
+	var out: Array = []
+	var rng := _rng(-91, -91, 0x2F6B1D37)
+	var dep := _depth()
+	var gy := Plan.ground_y()
+	var p := _wall_pal()
+	var main_mid := Plan.D_TOP - Plan.MAIN_AFTER_ROW * Plan.PITCH + Plan.SIDE - Plan.MAIN * 0.5
+	var want := rng.randi_range(26, 32)
+	var tries := 0
+	var x_lo := Plan.X0 + 10.0
+	var x_hi := -Plan.X0 - 10.0
+	while out.size() < want and tries < 160:
+		tries += 1
+		var wx := rng.randf_range(10.0, 22.0)
+		var wd := rng.randf_range(10.0, 16.0)
+		var xc := rng.randf_range(x_lo, x_hi)
+		var row := -1.0 if rng.randf() < 0.5 else 1.0
+		var ok := true
+		# off every side canyon's axis, off the spawn bridge
+		for c in range(1, Plan.COLS):
+			var ax := Plan.X0 + c * Plan.PITCH - Plan.SIDE * 0.5
+			if absf(xc - ax) < DEPTH_OFF_AXIS + wx * 0.5:
+				ok = false
+		if absf(xc - Plan.SPAWN_X) < Plan.SPAWN_BRIDGE_W + wx * 0.5 + 6.0:
+			ok = false
+		for t in out:
+			if absf((float(t[0]) + float(t[1])) * 0.5 - xc) < 30.0 and float(t[3]) == row:
+				ok = false
+		for v in vias:
+			if xc + wx * 0.5 > float(v[0]) - 12.0 and xc - wx * 0.5 < float(v[1]) + 12.0:
+				ok = false
+		if not ok:
+			continue
+		var col := int(floor((xc - Plan.X0) / Plan.PITCH))
+		var cap := _column_cap(by, clampi(col, 0, Plan.COLS - 1)) if not by.is_empty() else -10.0
+		# a tower straddling a side canyon crossing must stay under both columns' caps
+		var col2 := int(floor((xc + wx * 0.5 - Plan.X0) / Plan.PITCH))
+		var col1 := int(floor((xc - wx * 0.5 - Plan.X0) / Plan.PITCH))
+		for cc in [col1, col2]:
+			if not by.is_empty():
+				cap = minf(cap, _column_cap(by, clampi(cc, 0, Plan.COLS - 1)))
+				if row < 0.0 and _handbuilt_col(by, clampi(cc, 0, Plan.COLS - 1)):
+					ok = false
+		if not ok:
+			continue
+		var dc := main_mid + row * rng.randf_range(DEPTH_OFF_AXIS, Plan.MAIN * 0.5 - 14.0 - wd * 0.5)
+		var lo_top := gy + dep * 0.35
+		if cap < lo_top + 20.0:
+			cap = -10.0
+		var top := lerpf(lo_top, cap, pow(rng.randf(), 0.6))
+		var f := [xc - wx * 0.5, xc + wx * 0.5, dc - wd * 0.5, dc + wd * 0.5]
+		var parts := DK.tower(b, rng, f, gy, top, {"pal": p, "spire_p": 0.65, "max_y": cap, "setback_p": 0.7})
+		# the dressing draws from its own rng, so the placement never depends on it
+		var drng := _rng(-91, out.size(), 0x2F6B1D37)
+		var st := _style(drng, false)
+		st["cols"] = [1, 2]
+		for pt in parts:
+			for face in 4:
+				var res := DK.dress_face(b, drng, face, pt[0], pt[1], pt[2], st)
+				stats["panes"] += int(res[1])
+		out.append([f[0], f[1], minf(top + wx * 1.3, cap), row])
+		stats["free"] += 1
+	return out
+
+
+# ---------------------------------------------------------------------------------------------
+# Crossings in every canyon segment between two neighbouring lots
+
+static func _crossings(b, by: Dictionary, vias: Array, free: Array) -> void:
+	var dep := _depth()
+	var gy := Plan.ground_y()
+	var top := Plan.top_y()
+	for r in Plan.ROWS:
+		for c in Plan.COLS:
+			var a: Dictionary = by.get(Vector2i(c, r), {})
+			if a.is_empty():
+				continue
+			# north-south span across the canyon south of (c, r)
+			if r + 1 < Plan.ROWS:
+				var s: Dictionary = by.get(Vector2i(c, r + 1), {})
+				if not s.is_empty():
+					var main := r + 1 == Plan.MAIN_AFTER_ROW
+					var rng := _rng(c, r, 0x7F4A7C15)
+					var n := rng.randi_range(1, 2) if main else int(rng.randf() < 0.45)
+					_segment(b, rng, a, s, true, n, main, vias, free, gy, top, dep)
+			# east-west span across the side canyon east of (c, r)
+			if c + 1 < Plan.COLS:
+				var e: Dictionary = by.get(Vector2i(c + 1, r), {})
+				if not e.is_empty():
+					var rng := _rng(c, r, 0x1B873593)
+					_segment(b, rng, a, e, false, int(rng.randf() < 0.45), false, vias, free, gy, top, dep)
+
+
+## Up to n crossings between spec a and spec b2 (ns: a is north of b2, else a is west of b2).
+static func _segment(b, rng: RandomNumberGenerator, a: Dictionary, b2: Dictionary, ns: bool, n: int, main: bool, vias: Array, free: Array, gy: float, top: float, dep: float) -> void:
+	var used: Array = []
+	var tries := 0
+	while used.size() < n and tries < n * 4:
+		tries += 1
+		# 70 % below layer 0, the rest between the layers
+		var y: float
+		if rng.randf() < (0.85 if main else 0.7):
+			y = lerpf(gy + 30.0, -LAYER_MARGIN - 4.0, pow(rng.randf(), 0.8))
+		else:
+			y = rng.randf_range(LAYER_MARGIN, top - 10.0)
+		var kind := _kind(rng, main)
+		var h: float = kind[1]
+		var y0 := y - h
+		if not DK.clear_of_layers(y0, y + 1.2, LAYER_MARGIN):
+			continue
+		var clash := false
+		for u in used:
+			if absf(float(u) - y) < 14.0:
+				clash = true
+		if clash:
+			continue
+		# the two faces, unchanged over the crossing's height
+		var fa := _face_rect(a, y, 1 if ns else 2)
+		var fb := _face_rect(b2, y, 0 if ns else 3)
+		if fa.is_empty() or fb.is_empty():
+			continue
+		if _face_rect(a, y0 - 0.5, 1 if ns else 2) != fa or _face_rect(b2, y0 - 0.5, 0 if ns else 3) != fb:
+			continue
+		var lo: float
+		var hi: float
+		var s0: float
+		var s1: float
+		if ns:
+			lo = maxf(fa[0], fb[0])
+			hi = minf(fa[1], fb[1])
+			s0 = fb[3]
+			s1 = fa[2]
+		else:
+			lo = maxf(fa[2], fb[2])
+			hi = minf(fa[3], fb[3])
+			s0 = fa[1]
+			s1 = fb[0]
+		var w: float = kind[2]
+		if hi - lo < w + 8.0 or s1 - s0 < 8.0:
+			continue
+		var t := rng.randf_range(lo + 3.0, hi - 3.0 - w)
+		if main:
+			var bad := false
+			for v in vias:
+				if t + w > float(v[0]) - 6.0 and t < float(v[1]) + 6.0:
+					bad = true
+			for ft in free:
+				if t + w > float(ft[0]) - 4.0 and t < float(ft[1]) + 4.0 and y0 < float(ft[2]) + 12.0:
+					bad = true
+			if bad:
+				continue
+		_crossing(b, rng, kind[0], ns, t, t + w, s0, s1, y0, y)
+		used.append(y)
+		stats["crossings"] += 1
+
+
+## [kind, height, width]: one solid band (deck and a deep dark fascia), plain or on an arch
+## with rounded upper corners (the painting's bridge).
+static func _kind(rng: RandomNumberGenerator, main: bool) -> Array:
+	var h := rng.randf_range(2.8, 4.5) if main else rng.randf_range(2.2, 3.6)
+	var w := rng.randf_range(6.0, 10.0) if main else rng.randf_range(4.5, 7.5)
+	return ["arched" if rng.randf() < 0.55 else "band", h, w]
+
+
+## One crossing: along-canyon extent t0..t1 (x for ns spans, d otherwise), span s0..s1 between
+## the two faces (d for ns spans, x otherwise), from y0 to y1. Ends reach EMBED into the walls.
+static func _crossing(b, rng: RandomNumberGenerator, kind: String, ns: bool, t0: float, t1: float, s0: float, s1: float, y0: float, y1: float) -> void:
+	var e := DK.EMBED
+	var band := DK.pal(DK.FASCIA, Color("#17242b"), DK.UNDER)
+	var long_m := (DK.F_E | DK.F_W) if ns else (DK.F_N | DK.F_S)
+	_span(b, ns, t0, t1, s0 - e, s1 + e, y0, y1, band, long_m | DK.F_TOP | DK.F_BOT)
+	if kind == "arched":
+		var r := clampf((s1 - s0) * rng.randf_range(0.18, 0.3), 5.0, 22.0)
+		var hp := DK.pal(Color("#16232a"), Color("#1b2a31"), DK.UNDER)
+		if ns:
+			DK.fillet_x(b, t0, t1, s0, y0, r, 1.0, hp)
+			DK.fillet_x(b, t0, t1, s1, y0, r, -1.0, hp)
+		else:
+			DK.fillet_d(b, t0, t1, s0, y0, r, 1.0, hp)
+			DK.fillet_d(b, t0, t1, s1, y0, r, -1.0, hp)
+
+
+## Box spanning a canyon: along t0..t1, across s0..s1.
+static func _span(b, ns: bool, t0: float, t1: float, s0: float, s1: float, y0: float, y1: float, p: Array, mask: int) -> void:
+	if ns:
+		DK.box(b, t0, t1, y0, y1, s0, s1, p, mask)
+	else:
+		DK.box(b, s0, s1, y0, y1, t0, t1, p, mask)

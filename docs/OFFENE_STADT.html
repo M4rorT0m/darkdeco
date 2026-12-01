@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dark Deco: Die offene Stadt</title>
+<style>
+  :root {
+    --slab: #0e151b;
+    --page: #131c23;
+    --panel: #18252d;
+    --line: #26363f;
+    --haze: #3c5764;
+    --haze-light: #445e6c;
+    --snow: #c6cfcf;
+    --snow-mid: #aab8bb;
+    --snow-dim: #8c9ea3;
+    --display: "Futura", "Futura PT", "Century Gothic", "Avenir Next", "Bahnschrift", "Trebuchet MS", sans-serif;
+    --body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--snow);
+    font-family: var(--body);
+    font-size: 1.125rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); }
+  .prose { max-width: 66ch; }
+
+  header.top { padding: clamp(3rem, 9vw, 7rem) 0 2.5rem; }
+  h1 {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: clamp(2.7rem, 8vw, 5.6rem);
+    line-height: 1.02;
+    letter-spacing: -0.015em;
+    margin: 0 0 1.2rem;
+  }
+  .sub { font-size: clamp(1.2rem, 2.4vw, 1.55rem); line-height: 1.45; color: var(--snow-mid); max-width: 34em; margin: 0 0 1.4rem; }
+  .meta { font-family: var(--display); font-size: 0.92rem; color: var(--snow-dim); margin: 0; }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+    line-height: 1.15;
+    margin: 0 0 1.1rem;
+    display: flex;
+    gap: 0.9rem;
+    align-items: baseline;
+  }
+  h2 .no { color: var(--snow-dim); font-size: 0.62em; min-width: 1.6em; }
+  h3 { font-family: var(--display); font-weight: 500; font-size: 1.18rem; margin: 2rem 0 0.5rem; color: var(--snow); }
+  section { padding: 3.4rem 0 0.6rem; border-top: 1px solid var(--line); margin-top: 3rem; }
+  p { margin: 0 0 1.05rem; }
+  a { color: var(--snow); text-decoration-color: var(--haze-light); text-underline-offset: 0.18em; }
+  a:hover { text-decoration-color: var(--snow); }
+  a:focus-visible { outline: 2px solid var(--snow); outline-offset: 3px; }
+  strong { font-weight: 600; color: #e3e9e9; }
+  code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 0.82em; background: var(--panel); padding: 0.1em 0.35em; border-radius: 3px; color: var(--snow-mid); }
+  ul, ol { margin: 0 0 1.1rem; padding-left: 1.3rem; }
+  li { margin-bottom: 0.45rem; }
+  ol.steps { counter-reset: s; list-style: none; padding-left: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding-left: 3rem; margin-bottom: 1.1rem; }
+  ol.steps > li::before {
+    content: counter(s);
+    position: absolute; left: 0; top: 0.05em;
+    font-family: var(--display); font-size: 1.5rem; line-height: 1.2; color: var(--snow-dim);
+    width: 2rem; border-bottom: 1px solid var(--haze);
+  }
+
+  .tag {
+    font-family: var(--display); font-size: 0.72rem; letter-spacing: 0.02em;
+    border: 1px solid var(--haze-light); color: var(--snow-mid);
+    padding: 0.08em 0.5em 0.12em; border-radius: 2px; white-space: nowrap; vertical-align: 0.12em; margin-right: 0.25em;
+  }
+  .tag.fix { background: var(--haze); border-color: var(--haze); color: #eaf0f0; }
+
+  .toc { font-family: var(--display); font-size: 0.98rem; columns: 2; column-gap: 2.5rem; max-width: 46rem; padding: 0; margin: 1.6rem 0 0; list-style: none; counter-reset: t; }
+  .toc li { counter-increment: t; break-inside: avoid; margin-bottom: 0.3rem; }
+  .toc li::before { content: counter(t); display: inline-block; width: 1.9em; color: var(--snow-dim); }
+  .toc a { text-decoration: none; border-bottom: 1px solid transparent; }
+  .toc a:hover { border-bottom-color: var(--haze-light); }
+
+  figure { margin: 2.2rem 0 2.4rem; }
+  .scroll { overflow-x: auto; background: var(--slab); }
+  .scroll svg { display: block; width: 100%; min-width: 760px; height: auto; }
+  figcaption { font-size: 0.95rem; line-height: 1.5; color: var(--snow-dim); margin-top: 0.7rem; max-width: 70ch; }
+  figcaption b { font-family: var(--display); font-weight: 500; color: var(--snow-mid); }
+  svg text { font-family: var(--display); }
+  svg .sv-s { font-family: var(--body); }
+  .key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; font-family: var(--display); font-size: 0.86rem; color: var(--snow-mid); margin-top: 0.8rem; }
+  .key span { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .key svg { width: 40px; height: 14px; min-width: 0; flex: none; }
+
+  .tablewrap { overflow-x: auto; margin: 1.6rem 0 2rem; }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 1rem; line-height: 1.5; }
+  th { font-family: var(--display); font-weight: 500; font-size: 0.86rem; text-align: left; color: var(--snow-dim); border-bottom: 1px solid var(--haze); padding: 0 1rem 0.5rem 0; vertical-align: bottom; }
+  td { border-bottom: 1px solid var(--line); padding: 0.7rem 1rem 0.75rem 0; vertical-align: top; }
+  td:first-child { font-family: var(--display); color: #e3e9e9; white-space: nowrap; }
+  td.wrapok:first-child { white-space: normal; }
+
+  .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.6rem 2rem; margin: 1.6rem 0 1.2rem; }
+  .palette h4 { font-family: var(--display); font-weight: 500; font-size: 0.92rem; margin: 0 0 0.5rem; color: var(--snow-mid); }
+  .chips { display: flex; gap: 0; }
+  .chip { flex: 1; min-width: 0; }
+  .chip i { display: block; height: 54px; }
+  .chip b { display: block; font-family: var(--display); font-weight: 400; font-size: 0.7rem; color: var(--snow-dim); margin-top: 0.3rem; }
+  .palette p { font-size: 0.9rem; line-height: 1.45; color: var(--snow-dim); margin: 0.5rem 0 0; }
+
+  .note { border-left: 2px solid var(--haze); padding: 0.1rem 0 0.1rem 1.1rem; color: var(--snow-mid); margin: 1.4rem 0 1.6rem; max-width: 64ch; }
+  footer { margin-top: 4rem; padding: 2rem 0 4rem; border-top: 1px solid var(--line); color: var(--snow-dim); font-size: 0.95rem; }
+
+  @media (max-width: 640px) {
+    body { font-size: 1.04rem; }
+    .toc { columns: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print {
+    body { background: #fff; color: #14181b; font-size: 10.5pt; }
+    h3, strong, td:first-child { color: #14181b; }
+    .sub, .meta, figcaption, th, .note, footer, h2 .no, .key, .palette h4, .palette p, .chip b { color: #45525a; }
+    a { color: #14181b; }
+    code { background: #eef1f2; color: #2a3338; }
+    .tag { color: #2a3338; border-color: #7f8f97; }
+    .tag.fix { background: #dfe6e8; color: #14181b; border-color: #dfe6e8; }
+    section { border-top-color: #c9d1d4; break-inside: auto; }
+    td { border-bottom-color: #d6dcde; }
+    figure, table, .palette > div { break-inside: avoid; }
+    .scroll svg { min-width: 0; }
+  }
+</style>
+<style>
+  header.top { padding: clamp(2.5rem, 7vw, 5rem) 0 2rem; }
+  section { padding-top: 2.6rem; margin-top: 2.2rem; }
+  figure { margin: 1.6rem 0 1.8rem; }
+  ul.kinds { list-style: none; padding-left: 0; }
+  ul.kinds li { padding-left: 1.1rem; border-left: 2px solid var(--haze); margin-bottom: 0.7rem; }
+  .palette { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <h1>Die offene Stadt</h1>
+    <p class="sub">Wie wir die Karte von Dark Deco bauen. Die Kurzfassung für uns beide.</p>
+    <p class="meta">Stand 1. Dezember 2026. Alle Zahlen und Namen sind Vorschläge.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <figure style="margin-top:0">
+    <div class="scroll">
+<svg viewBox="0 0 1200 760" role="img" aria-labelledby="f1t f1d">
+        <title id="f1t">Schnitt durch die Stadt</title>
+        <desc id="f1d">Drei Ebenen übereinander, getrennt durch zwei Dunstbänke. Türme laufen durch alle Ebenen. Auf jeder Ebene verbinden Stege die Türme, ein Aufzug im mittleren Turm verbindet die Ebenen, Flugautos landen an Docks.</desc>
+        <defs>
+          <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7b4441"/><stop offset=".45" stop-color="#7c4f52"/><stop offset=".7" stop-color="#685d63"/><stop offset=".86" stop-color="#515868"/><stop offset="1" stop-color="#3e4e5a"/>
+          </linearGradient>
+          <linearGradient id="g-haze" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3c5461"/><stop offset=".4" stop-color="#445e6c"/><stop offset=".75" stop-color="#38525f"/><stop offset="1" stop-color="#3e5865"/>
+          </linearGradient>
+          <linearGradient id="g-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c424f"/><stop offset="1" stop-color="#3b5260"/></linearGradient>
+          <linearGradient id="g-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21333f"/><stop offset="1" stop-color="#2d4350"/></linearGradient>
+          <linearGradient id="g-near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16232b"/><stop offset="1" stop-color="#1c2d36"/></linearGradient>
+          <linearGradient id="g-bank" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#405a68" stop-opacity="0"/><stop offset=".5" stop-color="#405a68" stop-opacity=".9"/><stop offset="1" stop-color="#405a68" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="g-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#445e6c" stop-opacity="0"/><stop offset="1" stop-color="#445e6c"/></linearGradient>
+          <linearGradient id="g-win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5834"/><stop offset="1" stop-color="#d08e4d"/></linearGradient>
+          <linearGradient id="g-strip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4d55"/><stop offset=".6" stop-color="#5b5d5c"/><stop offset="1" stop-color="#a08066"/></linearGradient>
+          <pattern id="p-post" width="17" height="10" patternUnits="userSpaceOnUse"><rect width="1.6" height="10" fill="#132129"/></pattern>
+          <g id="deck">
+            <rect y="-10" width="130" height="10" fill="url(#p-post)"/>
+            <rect y="-10.8" width="130" height="1.6" fill="#132129"/>
+            <rect width="130" height="5" fill="#5a6465"/>
+            <rect y="5" width="130" height="9" fill="#0e171b"/>
+          </g>
+          <g id="dock">
+            <rect width="55" height="5" fill="#5a6465"/>
+            <rect y="5" width="55" height="13" fill="#0e171b"/>
+            <path d="M0 18 H38 L0 44 Z" fill="#0e171b"/>
+          </g>
+          <g id="car">
+            <path d="M-15 1 Q-12 -6 0 -6 L9 -5 Q15 -3 15 2 L-13 3 Z" fill="#0a0f13"/>
+            <circle cx="-14.5" cy="0.5" r="1.9" fill="#ffd7a0"/>
+          </g>
+          <path id="truss" d="M0 0 H130 M0 14 H130 M0 14 L13 0 L26 14 L39 0 L52 14 L65 0 L78 14 L91 0 L104 14 L117 0 L130 14" stroke="#132129" stroke-width="1.6" fill="none"/>
+        </defs>
+
+        <!-- Himmel und Dunst -->
+        <rect width="1200" height="172" fill="url(#g-sky)"/>
+        <rect y="170" width="1200" height="590" fill="url(#g-haze)"/>
+        <path d="M300 40 L560 22 L700 28 L540 44 L380 52 Z" fill="#5c393d"/>
+        <path d="M620 80 L900 54 L1010 60 L860 78 L700 90 Z" fill="#603d41"/>
+        <path d="M420 114 L640 98 L700 102 L600 112 Z" fill="#634449"/>
+
+        <!-- ferne Türme -->
+        <g fill="url(#g-far)">
+          <rect x="290" y="150" width="46" height="610"/><rect x="299" y="136" width="28" height="14"/>
+          <rect x="520" y="186" width="54" height="574"/><rect x="531" y="172" width="32" height="14"/>
+          <rect x="716" y="132" width="38" height="628"/><rect x="724" y="118" width="22" height="14"/>
+          <rect x="950" y="126" width="40" height="634"/><rect x="958" y="112" width="24" height="14"/>
+          <rect x="1010" y="196" width="60" height="564"/>
+        </g>
+        <g fill="#4a2e34">
+          <rect x="299" y="136" width="28" height="5"/><rect x="724" y="118" width="22" height="5"/><rect x="958" y="112" width="24" height="5"/>
+        </g>
+        <g stroke="#4d3035" stroke-width="1.4">
+          <path d="M313 136 V112"/><path d="M735 118 V92"/><path d="M970 112 V84"/>
+        </g>
+
+        <!-- mittlere Türme T1 und T3 -->
+        <g fill="url(#g-mid)">
+          <rect x="380" y="205" width="90" height="555"/><rect x="392" y="188" width="66" height="17"/><rect x="406" y="174" width="38" height="14"/>
+          <rect x="830" y="198" width="90" height="562"/><rect x="842" y="182" width="66" height="16"/><rect x="858" y="168" width="34" height="14"/>
+        </g>
+        <path d="M425 174 V146 M875 168 V138" stroke="#21333f" stroke-width="2"/>
+
+        <!-- Hauptturm T2 -->
+        <g fill="url(#g-near)">
+          <rect x="600" y="96" width="100" height="664"/><rect x="612" y="78" width="76" height="18"/><rect x="627" y="62" width="46" height="16"/>
+        </g>
+        <path d="M650 62 V26" stroke="#16232b" stroke-width="3"/>
+        <g fill="url(#g-strip)">
+          <rect x="612" y="112" width="7" height="86"/><rect x="624" y="112" width="7" height="86"/>
+          <rect x="669" y="112" width="7" height="86"/><rect x="681" y="112" width="7" height="86"/>
+        </g>
+
+        <!-- Ebene oben -->
+        <use href="#deck" x="470" y="250"/><use href="#deck" x="700" y="250"/>
+        <use href="#dock" x="920" y="250"/>
+        <rect x="636" y="222" width="12" height="28" fill="url(#g-win)"/>
+        <!-- Ebene Mitte -->
+        <use href="#deck" x="470" y="440"/><use href="#deck" x="700" y="440"/><use href="#deck" x="470" y="408"/>
+        <use href="#dock" transform="translate(380 440) scale(-1 1)"/>
+        <rect x="846" y="414" width="16" height="26" fill="url(#g-win)"/>
+        <rect x="402" y="330" width="4" height="26" fill="url(#g-win)"/><rect x="410" y="330" width="4" height="26" fill="url(#g-win)"/>
+        <!-- Ebene unten -->
+        <use href="#truss" x="470" y="604"/><use href="#truss" x="700" y="604"/>
+        <use href="#deck" x="470" y="650"/><use href="#deck" x="700" y="650"/>
+        <use href="#dock" x="920" y="650"/>
+        <circle cx="880" cy="634" r="2.4" fill="#f8e7c9"/>
+
+        <!-- Dunstbänke und Nebelboden -->
+        <rect x="258" y="286" width="830" height="104" fill="url(#g-bank)"/>
+        <rect x="258" y="486" width="830" height="104" fill="url(#g-bank)"/>
+        <rect x="258" y="676" width="830" height="84" fill="url(#g-floor)"/>
+
+        <!-- Aufzug -->
+        <path d="M650 250 V650" stroke="#d08e4d" stroke-width="2" stroke-dasharray="3 5"/>
+        <rect x="644" y="455" width="12" height="15" fill="#f0b070"/>
+        <g fill="#f0b070"><circle cx="650" cy="250" r="3"/><circle cx="650" cy="440" r="3"/><circle cx="650" cy="650" r="3"/></g>
+
+        <!-- Flugrouten und Autos -->
+        <g fill="none" stroke="#f0b070" stroke-width="1.6" stroke-dasharray="7 6" opacity=".9">
+          <path d="M985 238 C1050 330 760 350 560 372 S322 396 330 428"/>
+          <path d="M330 458 C300 560 700 560 960 636"/>
+        </g>
+        <use href="#car" x="952" y="244"/>
+        <use href="#car" transform="translate(872 331) rotate(-12)"/>
+        <use href="#car" x="352" y="434"/>
+
+        <!-- dunkler Rahmen -->
+        <rect width="260" height="760" fill="#0e151b"/><rect x="232" width="28" height="760" fill="#18252d"/>
+        <rect x="1085" width="115" height="760" fill="#0f161c"/><rect x="1085" width="22" height="760" fill="#212e34"/>
+        <g fill="url(#g-win)"><rect x="1136" y="300" width="10" height="74"/><rect x="1153" y="300" width="10" height="74"/></g>
+        <rect x="1134" y="332" width="31" height="4" fill="#0f161c"/>
+
+        <!-- Beschriftung -->
+        <g fill="#c6cfcf" font-size="24">
+          <text x="28" y="248">Oben</text><text x="28" y="438">Mitte</text><text x="28" y="648">Unten</text>
+        </g>
+        <g class="sv-s" fill="#8c9ea3" font-size="14.5">
+          <text class="sv-s" x="28" y="271">Kronen, Terrassen, Kasino</text>
+          <text class="sv-s" x="28" y="290">Blick hinab in den Dunst</text>
+          <text class="sv-s" x="28" y="461">Schlucht, Stege, Hochbahn</text>
+          <text class="sv-s" x="28" y="480">Dunst über und unter dir</text>
+          <text class="sv-s" x="28" y="671">Unterstadt, tote Maschinen</text>
+          <text class="sv-s" x="28" y="690">kein Himmel, nur Träger</text>
+          <text class="sv-s" x="28" y="344" font-style="italic">Dunstbank</text>
+          <text class="sv-s" x="28" y="544" font-style="italic">Dunstbank</text>
+          <text class="sv-s" x="28" y="738" font-style="italic">Nebelboden</text>
+        </g>
+        <g fill="#c6cfcf" font-size="13">
+          <text x="712" y="152">Kasino</text>
+          <text x="662" y="467">Aufzug</text>
+          <text x="930" y="282">Dock</text>
+          <text x="346" y="504">Dock</text>
+          <text x="930" y="682">Dock</text>
+        </g>
+        <text x="716" y="328" fill="#f0b070" font-size="13">Flugroute</text>
+      </svg>
+    </div>
+    <figcaption><b>Bild 1, die Stadt im Schnitt.</b> Dieselben Türme stehen in allen drei Ebenen, dazwischen liegt Dunst.</figcaption>
+  </figure>
+</div>
+
+<main class="wrap">
+
+  <div class="prose">
+    <p>Wir bauen eine zusammenhängende Stadt statt einzelner Szenen: echte 3D-Körper, aus jeder Richtung ansehbar, ohne Szenenwechsel. Zu Fuß bewegt man sich in kleinen, dicht gebauten Vierteln. Mit dem Flugauto fliegt man durch die ganze Stadt.</p>
+  </div>
+
+  <section id="schnitt">
+    <h2><span class="no">1</span>Drei Ebenen</h2>
+    <div class="prose">
+      <ul class="kinds">
+        <li><strong>Oben.</strong> Turmkronen, Terrassen, Kasino. Roter Himmel, nach unten versinken die Türme im Dunst.</li>
+        <li><strong>Mitte.</strong> Die Schlucht aus Szene 1 mit Stegen, Hochbahn und Läden. Dunst über und unter einem.</li>
+        <li><strong>Unten.</strong> Unterstadt und tote Maschinen. Kein Himmel, Träger bilden die Decke.</li>
+      </ul>
+      <p>Jeder Turm läuft durch alle drei Ebenen und steht überall an derselben Stelle. Nichts muss endlos sein: Zwischen den Ebenen liegt eine dichte Dunstbank, in der alles verschwindet. Wer mit dem Auto hindurchtaucht, sieht kurz nur Dunst, und in dieser Zeit lädt das Spiel die nächste Ebene. Die Ebenen liegen etwa 250 bis 300 m auseinander.</p>
+    </div>
+  </section>
+
+  <section id="plan">
+    <h2><span class="no">2</span>Der Plan</h2>
+    <div class="prose">
+      <p>Ein Raster wie ein Schachbrett: 8 × 6 Parzellen von 120 m, dazwischen Schluchten von 30 m und eine Hauptschlucht von 90 m. Das ergibt rund 1,2 × 0,9 km. Zu Fuß sind das 15 Minuten quer durch, im Flugauto 40 Sekunden. Jede Parzelle hat einen Namen wie D3.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+<svg viewBox="0 0 1000 690" role="img" aria-labelledby="f2t f2d">
+          <title id="f2t">Stadtplan von oben</title>
+          <desc id="f2d">Raster aus acht mal sechs Blöcken mit einer breiten Hauptschlucht in der Mitte. Fünf Hauptviertel sind hervorgehoben, der Rest sind Füllblöcke, außen liegt ein Ring ferner Skyline.</desc>
+          <defs>
+            <pattern id="blk-a" x="188" y="110" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#1c2d36"/></pattern>
+            <pattern id="blk-b" x="188" y="382" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#1c2d36"/></pattern>
+          </defs>
+          <rect width="1000" height="690" fill="#131c23"/>
+          <rect x="100" y="50" width="800" height="600" fill="none" stroke="#3b5260" stroke-width="1.5" stroke-dasharray="2 7"/>
+          <text class="sv-s" x="114" y="76" fill="#8c9ea3" font-size="14" font-style="italic">ferne Skyline: reine Kulisse</text>
+          <rect x="188" y="110" width="624" height="224" fill="url(#blk-a)"/>
+          <rect x="188" y="382" width="624" height="224" fill="url(#blk-b)"/>
+
+          <!-- Hochbahn in der Hauptschlucht -->
+          <g stroke="#8c9ea3">
+            <path d="M150 365 H850 M150 371 H850" stroke-width="1"/>
+            <path d="M150 368 H850" stroke-width="7" stroke-dasharray="1 7" opacity=".7"/>
+          </g>
+          <text x="590" y="352" fill="#aab8bb" font-size="13">Hauptschlucht mit Hochbahn</text>
+
+          <!-- Hauptviertel: hellere Blöcke -->
+          <g fill="#2f4654">
+            <rect x="428" y="270" width="64" height="64"/><rect x="508" y="270" width="64" height="64"/>
+            <rect x="428" y="382" width="64" height="64"/><rect x="508" y="382" width="64" height="64"/>
+            <rect x="668" y="110" width="64" height="64"/>
+            <rect x="268" y="190" width="64" height="64"/>
+            <rect x="268" y="462" width="64" height="64"/><rect x="348" y="462" width="64" height="64"/>
+            <rect x="668" y="382" width="64" height="64"/>
+          </g>
+          <g fill="none" stroke="#c6cfcf" stroke-width="1.6">
+            <rect x="422" y="264" width="156" height="188"/>
+            <rect x="662" y="104" width="76" height="76"/>
+            <rect x="262" y="184" width="76" height="76"/>
+            <rect x="262" y="456" width="156" height="76"/>
+            <rect x="664" y="378" width="72" height="72"/>
+          </g>
+          <g fill="#f0b070">
+            <circle cx="578" cy="264" r="4.5"/><circle cx="738" cy="104" r="4.5"/><circle cx="418" cy="532" r="4.5"/><circle cx="736" cy="450" r="4.5"/>
+          </g>
+          <g text-anchor="middle" paint-order="stroke" stroke="#131c23" stroke-width="5" stroke-linejoin="round">
+            <g fill="#c6cfcf" font-size="15">
+              <text x="500" y="474">Kreuzung</text><text x="700" y="202">Kasino</text><text x="300" y="282">Mordhaus</text>
+              <text x="340" y="554">Maschinenhalle</text><text x="700" y="472">Hangar</text>
+            </g>
+            <g fill="#8c9ea3" font-size="12.5">
+              <text x="500" y="491">Mitte und unten</text><text x="700" y="219">oben und Mitte</text><text x="300" y="299">Mitte</text>
+              <text x="340" y="571">unten</text><text x="700" y="489">alle drei Ebenen</text>
+            </g>
+          </g>
+          <g fill="#8c9ea3" font-size="13" text-anchor="middle"><text x="220" y="100">A</text><text x="300" y="100">B</text><text x="380" y="100">C</text><text x="460" y="100">D</text><text x="540" y="100">E</text><text x="620" y="100">F</text><text x="700" y="100">G</text><text x="780" y="100">H</text><text x="170" y="147">1</text><text x="170" y="227">2</text><text x="170" y="307">3</text><text x="170" y="419">4</text><text x="170" y="499">5</text><text x="170" y="579">6</text></g>
+          <!-- Maßstab -->
+          <path d="M732 636 H812 M732 631 V641 M812 631 V641" stroke="#aab8bb" stroke-width="1.4" fill="none"/>
+          <text x="772" y="628" text-anchor="middle" fill="#aab8bb" font-size="12.5">150 m</text>
+        </svg>
+      </div>
+      <div class="key">
+        <span><svg viewBox="0 0 40 14"><rect x="1" y="1" width="38" height="12" fill="#2f4654" stroke="#c6cfcf" stroke-width="1.4"/></svg>erste Viertel</span>
+        <span><svg viewBox="0 0 40 14"><rect x="1" y="1" width="38" height="12" fill="#1c2d36"/></svg>Parzelle, noch grau</span>
+        <span><svg viewBox="0 0 40 14"><circle cx="20" cy="7" r="4.5" fill="#f0b070"/></svg>Dock</span>
+        <span><svg viewBox="0 0 40 14"><path d="M2 7 H38" stroke="#3b5260" stroke-width="1.5" stroke-dasharray="2 5"/></svg>Stadtrand</span>
+      </div>
+      <figcaption><b>Bild 2, der Plan von oben.</b> Ein Beispiel. Unter jedem Viertel steht, auf welchen Ebenen man dort laufen kann.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Nicht jede Parzelle bekommt dieselbe Arbeit:</p>
+      <ul class="kinds">
+        <li><strong>Viertel.</strong> Von Hand gebaut, begehbar, mit Türen und Hinweisen. Am Anfang fünf.</li>
+        <li><strong>Füllblock.</strong> Aus Bauteilen erzeugt, von allen Seiten fertig, aber nur zum Vorbeifliegen.</li>
+        <li><strong>Ferne Skyline.</strong> Flache Silhouetten als Ring hinter dem Stadtrand.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="wege">
+    <h2><span class="no">3</span>Wege</h2>
+    <div class="prose">
+      <ul class="kinds">
+        <li><strong>Zu Fuß.</strong> Ein Viertel ist höchstens 250 m lang, das sind drei Minuten im Gehen. Es hat drei bis vier Decks auf verschiedenen Höhen, verbunden mit Treppen. Stege führen ins Nachbarviertel.</li>
+        <li><strong>Aufzug.</strong> Verbindet die Ebenen im selben Turm. Die Fahrt durch den Dunst ist sichtbar, ohne Schnitt.</li>
+        <li><strong>Flugauto.</strong> Fliegt frei und landet nur an Docks. Jedes Viertel hat eines.</li>
+        <li><strong>Tür.</strong> Innenräume wie das Kasino liegen wirklich im Turm. Man geht hinein, ohne Ladebild.</li>
+      </ul>
+    </div>
+    <figure>
+      <div class="scroll">
+<svg viewBox="0 0 1000 440" role="img" aria-labelledby="f4t f4d">
+          <title id="f4t">Ein Viertel in der Ansicht</title>
+          <desc id="f4d">Vier Decks auf verschiedenen Höhen: Unterdeck bei minus sechs Metern, Steg bei null, Podest bei 5,85 Metern, Galerie bei 11,7 Metern. Treppen und ein Aufzug verbinden sie, am Podest hängt ein Dock.</desc>
+          <defs>
+            <linearGradient id="h-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34495a"/><stop offset="1" stop-color="#40596a"/></linearGradient>
+            <linearGradient id="h-fac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#293d4a"/><stop offset="1" stop-color="#324957"/></linearGradient>
+            <g id="rail">
+              <rect y="-10" width="100" height="10" fill="url(#p-post)"/><rect y="-10.8" width="100" height="1.6" fill="#132129"/>
+            </g>
+          </defs>
+          <rect width="1000" height="440" fill="url(#h-bg)"/>
+          <g fill="#3b5260" opacity=".7"><rect x="330" y="30" width="70" height="410"/><rect x="470" y="70" width="110" height="370"/><rect x="345" y="16" width="40" height="14"/></g>
+          <rect x="60" y="80" width="250" height="360" fill="url(#h-fac)"/>
+          <rect x="640" y="50" width="300" height="390" fill="url(#h-fac)"/>
+          <g fill="#1a2a33">
+            <rect x="100" y="80" width="14" height="360"/><rect x="160" y="80" width="14" height="360"/><rect x="220" y="80" width="14" height="360"/>
+            <rect x="720" y="50" width="16" height="170"/><rect x="820" y="50" width="16" height="170"/><rect x="880" y="50" width="16" height="170"/>
+          </g>
+
+          <!-- Brückenunterseite mit Bogen -->
+          <path d="M260 316 H620 V440 H560 V374 Q560 334 520 334 H360 Q320 334 320 374 V440 H260 Z" fill="#1b262c"/>
+
+          <!-- Deck D: Unterdeck -6 m -->
+          <rect x="60" y="338" width="140" height="10" fill="url(#p-post)"/><rect x="60" y="337.2" width="140" height="1.6" fill="#132129"/>
+          <rect x="60" y="348" width="140" height="6" fill="#5a6465"/><rect x="60" y="354" width="140" height="10" fill="#0e171b"/>
+          <!-- Treppe D-A -->
+          <path d="M200 348 L260 300 V310 L200 358 Z" fill="#0e171b"/><path d="M200 348 L260 300" stroke="#5a6465" stroke-width="2.5"/><path d="M200 338 L260 290" stroke="#132129" stroke-width="1.6"/>
+          <!-- Deck A: Steg 0 m -->
+          <rect x="260" y="290" width="40" height="10" fill="url(#p-post)"/><rect x="260" y="289.2" width="40" height="1.6" fill="#132129"/>
+          <rect x="330" y="290" width="290" height="10" fill="url(#p-post)"/><rect x="330" y="289.2" width="290" height="1.6" fill="#132129"/>
+          <rect x="260" y="300" width="360" height="6" fill="#5a6465"/><rect x="260" y="306" width="360" height="10" fill="#0e171b"/>
+          <!-- Treppe A-B -->
+          <path d="M620 300 L693 253 V263 L620 310 Z" fill="#0e171b"/><path d="M620 300 L693 253" stroke="#5a6465" stroke-width="2.5"/><path d="M620 290 L693 243" stroke="#132129" stroke-width="1.6"/>
+          <!-- Deck B: Podest +5,85 m, mit Dock -->
+          <rect x="693" y="243" width="207" height="10" fill="url(#p-post)"/><rect x="693" y="242.2" width="207" height="1.6" fill="#132129"/>
+          <rect x="693" y="253" width="282" height="6" fill="#5a6465"/><rect x="693" y="259" width="207" height="10" fill="#0e171b"/>
+          <rect x="900" y="259" width="75" height="16" fill="#0e171b"/><path d="M900 275 H956 L900 306 Z" fill="#0e171b"/>
+          <use href="#car" x="940" y="247"/>
+          <!-- Tür: der warme Punkt -->
+          <rect x="781" y="221" width="15" height="32" fill="url(#g-win)"/>
+          <path d="M770 253 H808 L818 259 H760 Z" fill="#a87246" opacity=".55"/>
+          <!-- Deck C: Galerie +11,7 m -->
+          <rect x="330" y="196" width="310" height="10" fill="url(#p-post)"/><rect x="330" y="195.2" width="310" height="1.6" fill="#132129"/>
+          <rect x="330" y="206" width="310" height="6" fill="#5a6465"/><rect x="330" y="212" width="310" height="10" fill="#0e171b"/>
+          <!-- Aufzug A-C -->
+          <rect x="300" y="186" width="30" height="114" fill="#131c21"/>
+          <path d="M315 196 V298" stroke="#d08e4d" stroke-width="2" stroke-dasharray="3 5"/><rect x="309" y="262" width="12" height="16" fill="#f0b070"/>
+
+          <!-- Figuren -->
+          <g fill="#0a0f13">
+            <rect x="427" y="285" width="6" height="15" rx="2"/><circle cx="430" cy="282" r="3"/><rect x="425.5" y="279.6" width="9" height="1.6"/>
+            <rect x="517" y="191" width="6" height="15" rx="2"/><circle cx="520" cy="188" r="3"/><rect x="515.5" y="185.6" width="9" height="1.6"/>
+          </g>
+
+          <rect width="50" height="440" fill="#0e151b"/><rect x="955" width="45" height="440" fill="#0f161c"/>
+
+          <g fill="#dfe6e6" font-size="14" paint-order="stroke" stroke="#16232b" stroke-width="4.5" stroke-linejoin="round">
+            <text x="345" y="184">Galerie, +11,7 m</text>
+            <text x="705" y="290">Podest, +5,85 m</text>
+            <text x="388" y="366">Steg, 0 m</text>
+            <text x="66" y="386">Unterdeck, −6 m</text>
+            <text x="294" y="246" text-anchor="end">Aufzug</text>
+            <text x="636" y="332">Treppe</text>
+            <text x="908" y="330" text-anchor="middle">Dock</text>
+            <text x="788" y="212" text-anchor="middle">Tür nach innen</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption><b>Bild 3, ein Viertel von der Seite.</b> Vier Decks, zwei Treppen, ein Aufzug, ein Dock, eine Tür. Jede offene Kante hat ein Geländer.</figcaption>
+    </figure>
+    <figure>
+      <div class="scroll">
+<svg viewBox="0 0 1000 500" role="img" aria-labelledby="f5t f5d">
+          <title id="f5t">Verbindungskarte</title>
+          <desc id="f5d">Fünf Viertel als Spalten, drei Ebenen als Zeilen. Durchgezogene Linien sind Wege zu Fuß, doppelte Linien Aufzüge, gestrichelte Bögen Beispiele für Flugrouten zwischen Docks.</desc>
+          <rect width="1000" height="500" fill="#131c23"/>
+          <rect x="110" y="172" width="850" height="36" fill="#3c5764" opacity=".28"/>
+          <rect x="110" y="312" width="850" height="36" fill="#3c5764" opacity=".28"/>
+          <g class="sv-s" fill="#8c9ea3" font-size="13" font-style="italic"><text class="sv-s" x="122" y="195">Dunstbank</text><text class="sv-s" x="122" y="335">Dunstbank</text></g>
+          <g stroke="#1c2d36" stroke-width="1"><path d="M200 78 V440 M360 78 V440 M520 78 V440 M680 78 V440 M840 78 V440"/></g>
+          <g fill="#c6cfcf" font-size="20"><text x="34" y="127">Oben</text><text x="34" y="267">Mitte</text><text x="34" y="407">Unten</text></g>
+          <g fill="#aab8bb" font-size="14" text-anchor="middle">
+            <text x="200" y="58">Maschinenhalle</text><text x="360" y="58">Mordhaus</text><text x="520" y="58">Kreuzung</text><text x="680" y="58">Hangar</text><text x="840" y="58">Kasino</text>
+          </g>
+          <!-- Flug -->
+          <g fill="none" stroke="#f0b070" stroke-width="1.6" stroke-dasharray="7 6">
+            <path d="M680 120 Q760 66 840 120"/>
+            <path d="M200 400 Q440 474 680 400"/>
+            <path d="M520 260 Q560 160 680 120"/>
+            <path d="M520 260 Q300 296 200 400"/>
+          </g>
+          <!-- zu Fuß -->
+          <g stroke="#aab8bb" stroke-width="3.2" fill="none">
+            <path d="M360 260 H840"/><path d="M680 120 H840"/><path d="M200 400 H680"/>
+          </g>
+          <!-- Aufzüge -->
+          <g fill="none">
+            <path d="M680 120 V400 M840 120 V260 M520 260 V400" stroke="#aab8bb" stroke-width="8"/>
+            <path d="M680 120 V400 M840 120 V260 M520 260 V400" stroke="#131c23" stroke-width="3.4"/>
+          </g>
+          <!-- Docks -->
+          <g fill="none" stroke="#f0b070" stroke-width="1.6">
+            <circle cx="200" cy="400" r="15"/><circle cx="520" cy="260" r="15"/><circle cx="680" cy="120" r="15"/><circle cx="680" cy="260" r="15"/><circle cx="680" cy="400" r="15"/><circle cx="840" cy="120" r="15"/>
+          </g>
+          <!-- Orte -->
+          <g fill="#131c23" stroke="#c6cfcf" stroke-width="2.6">
+            <circle cx="200" cy="400" r="9"/><circle cx="360" cy="260" r="9"/><circle cx="520" cy="260" r="9"/><circle cx="520" cy="400" r="9"/>
+            <circle cx="680" cy="120" r="9"/><circle cx="680" cy="260" r="9"/><circle cx="680" cy="400" r="9"/><circle cx="840" cy="120" r="9"/><circle cx="840" cy="260" r="9"/>
+          </g>
+          <g fill="#8c9ea3" font-size="12.5">
+            <text x="534" y="336">Lastenaufzug</text><text x="694" y="196">Aufzug</text><text x="854" y="196">Privataufzug</text><text x="730" y="108">Hochsteg</text>
+          </g>
+        </svg>
+      </div>
+      <div class="key">
+        <span><svg viewBox="0 0 40 14"><circle cx="20" cy="7" r="5" fill="#131c23" stroke="#c6cfcf" stroke-width="2"/></svg>Viertel auf einer Ebene</span>
+        <span><svg viewBox="0 0 40 14"><path d="M2 7 H38" stroke="#aab8bb" stroke-width="3"/></svg>zu Fuß</span>
+        <span><svg viewBox="0 0 40 14"><path d="M2 7 H38" stroke="#aab8bb" stroke-width="8"/><path d="M2 7 H38" stroke="#131c23" stroke-width="3.4"/></svg>Aufzug</span>
+        <span><svg viewBox="0 0 40 14"><circle cx="20" cy="7" r="6" fill="none" stroke="#f0b070" stroke-width="1.5"/></svg>Dock</span>
+        <span><svg viewBox="0 0 40 14"><path d="M2 7 H38" stroke="#f0b070" stroke-width="1.6" stroke-dasharray="6 5"/></svg>Flug (Beispiele)</span>
+      </div>
+      <figcaption><b>Bild 4, die Verbindungskarte.</b> Wie man von einem Ort zum anderen kommt. Gesperrte Verbindungen (ein defekter Aufzug, ein fehlender Schlüssel) können später die Geschichte tragen.</figcaption>
+    </figure>
+  </section>
+
+  <section id="bauen">
+    <h2><span class="no">4</span>So bauen wir</h2>
+    <div class="prose">
+      <ol class="steps">
+        <li><strong>Erst das Skelett.</strong> Einer baut die ganze Stadt als graue Klötze nach dem Plan: alle Parzellen, alle drei Ebenen, Dunst, Deckhöhen und Dock-Plätze. Dazu eine freie Kamera und das Flugauto.</li>
+        <li><strong>Parzellen sieht man im Spiel.</strong> Jeder graue Klotz trägt seinen Namen. Wir fliegen herum, sehen, was fehlt, und entscheiden am Bild, was als Nächstes gestaltet wird.</li>
+        <li><strong>Eine Parzelle nehmen und bauen.</strong> Namen in die Liste eintragen, Branch, im eigenen Ordner bauen, Pull Request. Das fertige Viertel ersetzt den grauen Klotz.</li>
+      </ol>
+      <p>Zwei Regeln reichen. Bleib in deiner Parzelle. Und triff an ihrem Rand die Deckhöhen des Skeletts, damit Stege zum Nachbarn passen.</p>
+    </div>
+  </section>
+
+  <section id="stil">
+    <h2><span class="no">5</span>Stil</h2>
+    <div class="prose">
+      <p>Wir bauen beide mit KI-Agenten, und die halten sich nur an das, was aufgeschrieben ist. Deshalb hängt der Stil an vier Dingen:</p>
+      <ul class="kinds">
+        <li><strong>Eine Palette.</strong> Farben kommen nur aus der Liste unten. Man wählt die Nahfarbe einer Fläche, heller und blauer macht sie der Dunst.</li>
+        <li><strong>Ein Baukasten.</strong> Schaft, Krone, Spitze, Fensterpaar, Steg, Geländer, Treppe, Lampe, Dock. Fehlt ein Teil, kommt es in den Baukasten und nicht nur ins eigene Viertel.</li>
+        <li><strong>Ein Musterviertel.</strong> Das erste Viertel bauen wir komplett neu, mit der alten Kreuzung nur als Stilvorlage. Jedes weitere Viertel wird im Bild danebengelegt.</li>
+        <li><strong>Ein Mensch am Bild.</strong> Die automatische Prüfung misst Farben, nicht die Form. Ob etwas nach Dark Deco aussieht, entscheiden wir am Screenshot.</li>
+      </ul>
+    </div>
+    <div class="palette">
+      <div>
+        <h4>Nahe Massen, fast schwarz</h4>
+        <div class="chips">
+          <div class="chip"><i style="background:#0e151b; outline:1px solid #26363f; outline-offset:-1px"></i><b>#0e151b</b></div>
+          <div class="chip"><i style="background:#18252d"></i><b>#18252d</b></div>
+          <div class="chip"><i style="background:#212e34"></i><b>#212e34</b></div>
+          <div class="chip"><i style="background:#334247"></i><b>#334247</b></div>
+        </div>
+      </div>
+      <div>
+        <h4>Dieselbe Bauart im Dunst</h4>
+        <div class="chips">
+          <div class="chip"><i style="background:#1c2d36"></i><b>80 m</b></div>
+          <div class="chip"><i style="background:#273b46"></i><b>96 m</b></div>
+          <div class="chip"><i style="background:#304654"></i><b>120 m</b></div>
+          <div class="chip"><i style="background:#3b5260"></i><b>160 m</b></div>
+          <div class="chip"><i style="background:#3c5764"></i><b>Dunst</b></div>
+        </div>
+      </div>
+      <div>
+        <h4>Warmes Licht, etwa 3 %</h4>
+        <div class="chips">
+          <div class="chip"><i style="background:#8a5834"></i><b>#8a5834</b></div>
+          <div class="chip"><i style="background:#d08e4d"></i><b>#d08e4d</b></div>
+          <div class="chip"><i style="background:#f0b070"></i><b>#f0b070</b></div>
+          <div class="chip"><i style="background:#f8e7c9"></i><b>#f8e7c9</b></div>
+        </div>
+      </div>
+      <div>
+        <h4>Himmel, nur dort ist Rot</h4>
+        <div class="chips">
+          <div class="chip"><i style="background:#7b4441"></i><b>#7b4441</b></div>
+          <div class="chip"><i style="background:#78555c"></i><b>#78555c</b></div>
+          <div class="chip"><i style="background:#5c393d"></i><b>Wolke</b></div>
+          <div class="chip"><i style="background:#4a2e34"></i><b>Spitze</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="prose">
+      <p>Gegenüber den flachen Szenen:</p>
+      <ul class="kinds">
+        <li><strong>Bleibt.</strong> Senkrechte bleiben senkrecht, die Kamera kippt zu Fuß nie. Licht ist gemalt. Rot nur im Himmel. Keine Textur. Dieselbe Figur.</li>
+        <li><strong>Neu.</strong> Geschlossene Körper statt Kulissen. Ein warmer Blickpunkt pro Ort statt pro Bild.</li>
+        <li><strong>Offen.</strong> Wie ein Dach von oben aussieht, und was aus dem dunklen Bildrahmen wird, wenn die Kamera frei ist.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="fahrplan">
+    <h2><span class="no">6</span>Reihenfolge</h2>
+    <div class="prose">
+      <ol class="steps">
+        <li><strong>Plan zusammen zeichnen.</strong> Raster, Namen der ersten Viertel, Verbindungen.</li>
+        <li><strong>Skelett bauen und herumfliegen.</strong> Dabei zeigt sich, ob das Fliegen Spaß macht, ob die Dunstbank trägt und ob die Stadt auch von oben nach Dark Deco aussieht.</li>
+        <li><strong>Ein erstes Viertel neu bauen.</strong> Aus ihm ziehen wir den Baukasten.</li>
+        <li><strong>Parzelle für Parzelle.</strong> Jeder nimmt sich die nächste.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="offen">
+    <h2><span class="no">7</span>Noch offen</h2>
+    <div class="prose">
+      <ul>
+        <li>Wer baut das Skelett?</li>
+        <li>Frei fliegen, wie hier vorgeschlagen, oder feste Flugbahnen zwischen den Docks?</li>
+        <li>Wie sieht ein Dach von oben aus?</li>
+        <li>Welche fünf Viertel zuerst? Platzhalter: Kreuzung, Kasino, Mordhaus, Maschinenhalle, Hangar.</li>
+        <li>Die Geschichte: ein Detektiv und ein Fall, der durch alle drei Ebenen nach unten führt?</li>
+      </ul>
+    </div>
+  </section>
+
+  <div style="height:4rem"></div>
+</main>
+
+</body>
+</html>

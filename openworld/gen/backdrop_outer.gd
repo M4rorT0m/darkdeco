@@ -1,0 +1,189 @@
+extends RefCounted
+## THE OUTER CITY (decoration only, into ctx.decor): RINGS rings of lots on the grid's pitch
+## around the 8 x 6 grid, each with cheap deco massing (shaft, setbacks, crown, sometimes a
+## spire): single towers, twin slabs, clusters of slim towers, a low block with a slim tower.
+## Heights run from well below layer 0 to giants that out-top the grid. The main canyon line
+## continues east and west (lot_rect keeps its 90 m gap for every column); out in rings 4-6 a
+## few slim towers stand in it, so the long canyon view ends in layered towers, not a wall.
+
+const Plan = preload("res://openworld/plan.gd")
+const DK = preload("res://openworld/gen/deco_kit.gd")
+
+const RINGS := 6
+
+static var stats := {}
+
+
+## Half extents (x, d) of everything this file builds, for the far skyline to stay outside.
+static func half_extent() -> Vector2:
+	return Vector2(-Plan.X0 + RINGS * Plan.PITCH, Plan.D_TOP + RINGS * Plan.PITCH)
+
+
+static func emit(ctx: Dictionary) -> void:
+	var b = ctx["decor"]
+	stats = {"lots": 0, "towers": 0, "panes": 0, "ribs": 0, "strips": 0}
+	var H := Plan.top_y()
+	var dep := maxf(float(Plan.tune["depth"]), 50.0)
+	var gy := Plan.ground_y()
+	for r in range(-RINGS, Plan.ROWS + RINGS):
+		for c in range(-RINGS, Plan.COLS + RINGS):
+			if c >= 0 and c < Plan.COLS and r >= 0 and r < Plan.ROWS:
+				continue
+			var ring := maxi(maxi(-c, c - Plan.COLS + 1), maxi(-r, r - Plan.ROWS + 1))
+			var rng := RandomNumberGenerator.new()
+			rng.seed = Plan.lot_seed(c, r) ^ 0x68E31DA4
+			if rng.randf() < 0.05:
+				continue
+			stats["lots"] += 1
+			_lot(b, rng, Plan.lot_rect(c, r), ring, H, dep, gy)
+	_canyon_ends(b, H, dep, gy)
+
+
+## Roof height of one outer tower: low ones well below layer 0, most in the grid's range,
+## some giants above it.
+static func _height(rng: RandomNumberGenerator, ring: int, H: float, dep: float) -> float:
+	var k := rng.randf()
+	var low_p := 0.14 + 0.025 * ring
+	var giant_p := 0.1 + 0.015 * ring
+	if k < low_p:
+		return -dep * rng.randf_range(0.05, 0.6)
+	if k < low_p + giant_p:
+		return H * rng.randf_range(1.12, 1.6)
+	var lo := 0.35 if ring <= 2 else 0.05
+	return H * rng.randf_range(lo, 1.08)
+
+
+static func _style(rng: RandomNumberGenerator, ring: int) -> Dictionary:
+	# silhouettes: broad ribs only on the first ring (within ~400 m of the grid)
+	var ribbed := ring <= 1 and rng.randf() < 0.3
+	return {"ribbed": ribbed, "storey": rng.randf_range(3.5, 4.0), "pane_h": rng.randf_range(1.7, 2.6),
+		"colors": DK.pane_colors(rng, 0.85, 0.03), "cols": [0, 2] if ring <= 1 else ([0, 1] if ring <= 3 else [0, 0]),
+		"slot_p": 0.35, "pair_p": 0.3, "gap": 1.0 + ring * 0.25, "layers": false,
+		"pn": sky_pal(DK.pier_pal_n(), Plan.top_y()), "pe": sky_pal(DK.pier_pal_e(), Plan.top_y())}
+
+
+static func _lot(b, rng: RandomNumberGenerator, rc: Rect2, ring: int, H: float, dep: float, gy: float) -> void:
+	var p := DK.wall_pal()
+	var gpal := sky_pal(DK.wall_pal(), H)
+	var f := [rc.position.x + rng.randf_range(4.0, 14.0), rc.end.x - rng.randf_range(4.0, 14.0),
+		rc.position.y + rng.randf_range(4.0, 14.0), rc.end.y - rng.randf_range(4.0, 14.0)]
+	var st := _style(rng, ring)
+	var feet: Array = []   # [footprint, y0, top]
+	var kind := rng.randf()
+	if kind < 0.5:
+		# single tower, sometimes slimmer than the lot
+		if rng.randf() < 0.35:
+			f = _shrink(rng, f, rng.randf_range(0.45, 0.75))
+		feet.append([f, gy, _height(rng, ring, H, dep)])
+	elif kind < 0.7:
+		# twin slabs
+		var gp := rng.randf_range(14.0, 26.0) * 0.5
+		var h := _height(rng, ring, H, dep)
+		var h2 := h * rng.randf_range(0.8, 1.0) if h > 0.0 else h
+		if rng.randf() < 0.5:
+			var m: float = (f[0] + f[1]) * 0.5
+			feet.append([[f[0], m - gp, f[2], f[3]], gy, h])
+			feet.append([[m + gp, f[1], f[2], f[3]], gy, h2])
+		else:
+			var m: float = (f[2] + f[3]) * 0.5
+			feet.append([[f[0], f[1], f[2], m - gp], gy, h])
+			feet.append([[f[0], f[1], m + gp, f[3]], gy, h2])
+	elif kind < 0.88:
+		# a cluster of 2-4 slim towers on a 2 x 2 grid
+		var gx := rng.randf_range(10.0, 22.0) * 0.5
+		var gd := rng.randf_range(10.0, 22.0) * 0.5
+		var mx: float = (f[0] + f[1]) * 0.5 + rng.randf_range(-10.0, 10.0)
+		var md: float = (f[2] + f[3]) * 0.5 + rng.randf_range(-10.0, 10.0)
+		var quads := [[f[0], mx - gx, f[2], md - gd], [mx + gx, f[1], f[2], md - gd],
+			[f[0], mx - gx, md + gd, f[3]], [mx + gx, f[1], md + gd, f[3]]]
+		for q in quads:
+			if rng.randf() < 0.2:
+				continue
+			var qf: Array = q
+			if qf[1] - qf[0] < 12.0 or qf[3] - qf[2] < 12.0:
+				continue
+			feet.append([_shrink(rng, qf, rng.randf_range(0.6, 1.0)), gy, _height(rng, ring, H, dep)])
+	else:
+		# a low block with a slim tower on it
+		var bt := -dep * rng.randf_range(0.05, 0.45)
+		DK.box_f(b, f, gy, bt, p)
+		_dress(b, rng, f, gy, bt, st)
+		var sf := _shrink(rng, f, rng.randf_range(0.35, 0.55))
+		feet.append([sf, bt, maxf(_height(rng, ring, H, dep), bt + 80.0)])
+	for ft in feet:
+		var top: float = ft[2]
+		var y0: float = ft[1]
+		if top - y0 < 20.0:
+			continue
+		# GIANTS (out-topping the grid): where they stand against the red sky they are dark
+		# silhouettes (little fog weight above the top layer, the painting's #1e2831..#283641),
+		# with the maroon tip on their highest piece and sometimes tall lit strips
+		var giant := top > H * 1.1
+		var parts := DK.tower(b, rng, ft[0], y0, top, {"pal": gpal, "tip": giant,
+			"spire_p": 0.6 if giant else (0.45 if top > 0.0 else 0.6), "setback_p": 0.75 if giant else 0.55, "tiers_min": 2 if giant else 1})
+		stats["towers"] += 1
+		var gst := st
+		if giant:
+			gst = st.duplicate()
+			gst["ribbed"] = false
+			if rng.randf() < 0.4:
+				stats["strips"] += DK.lit_strips(b, rng, parts, 0.3, 40.0, 100.0)
+		for pp in parts:
+			_dress(b, rng, pp[0], pp[1], pp[2], gst)
+
+
+## SKY RAMP of the outer city: a flat palette p (walls, piers) as it is up to 0.75 of the top
+## layer height, ramping to SKY_TOP (before fog; with SKY_FW about #222e37) at 1.15 of it, so
+## whatever stands against the red sky from the upper layers reads as a dark silhouette (the
+## painting's #1e2831..#283641), not as pale haze.
+const SKY_TOP := Color("#1b2129")
+const SKY_TOP_X := Color("#1e242c")
+const SKY_FW := 0.15
+
+
+static func sky_pal(p: Array, H: float) -> Array:
+	return [p[0], DK.c_fw(SKY_TOP, SKY_FW), p[2], DK.c_fw(SKY_TOP_X, SKY_FW), p[4], H * 0.75, H * 1.15, true]
+
+
+static func _dress(b, rng: RandomNumberGenerator, f: Array, y0: float, y1: float, st: Dictionary) -> void:
+	for face in 4:
+		var res := DK.dress_face(b, rng, face, f, y0, y1, st)
+		stats["ribs"] += int(res[0])
+		stats["panes"] += int(res[1])
+
+
+## f shrunk about a random point so its width becomes k of the original (both axes).
+static func _shrink(rng: RandomNumberGenerator, f: Array, k: float) -> Array:
+	var w: float = f[1] - f[0]
+	var dd: float = f[3] - f[2]
+	var nw := maxf(w * k, 10.0)
+	var nd := maxf(dd * rng.randf_range(k, 1.0), 10.0)
+	var x0: float = f[0] + (w - nw) * rng.randf()
+	var d0: float = f[2] + (dd - nd) * rng.randf()
+	return [x0, x0 + nw, d0, d0 + nd]
+
+
+## Slim towers standing in the main canyon line out in rings 4-6, east and west: the long
+## canyon view ends in layered towers. Rings 1-3 stay open.
+static func _canyon_ends(b, H: float, dep: float, gy: float) -> void:
+	var p := sky_pal(DK.wall_pal(), H)
+	var main_mid := Plan.D_TOP - Plan.MAIN_AFTER_ROW * Plan.PITCH + Plan.SIDE - Plan.MAIN * 0.5
+	for side in [-1, 1]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = Plan.lot_seed(side * 100, 3) ^ 0x0C0FFEE5
+		for ring in [4, 5, 6]:
+			if rng.randf() < 0.25:
+				continue
+			var c: int = -ring if side < 0 else Plan.COLS - 1 + ring
+			var rc := Plan.lot_rect(c, 0)
+			var xc := rc.position.x + rc.size.x * rng.randf_range(0.2, 0.8)
+			var w := rng.randf_range(18.0, 34.0)
+			var wd := rng.randf_range(16.0, 30.0)
+			var dc := main_mid + rng.randf_range(-12.0, 12.0)
+			var f := [xc - w * 0.5, xc + w * 0.5, dc - wd * 0.5, dc + wd * 0.5]
+			var top := H * rng.randf_range(0.2, 1.3)
+			var parts := DK.tower(b, rng, f, gy, top, {"pal": p, "spire_p": 0.6})
+			var st := _style(rng, ring)
+			for pp in parts:
+				_dress(b, rng, pp[0], pp[1], pp[2], st)
+			stats["towers"] += 1

@@ -461,6 +461,38 @@ static func _free_towers(b, vias: Array, by := {}) -> Array:
 			cap = -10.0
 		var top := lerpf(lo_top, cap, pow(rng.randf(), 0.6))
 		var f := [xc - wx * 0.5, xc + wx * 0.5, dc - wd * 0.5, dc + wd * 0.5]
+		if Plan.tower_keep_clear(f):
+			# a named keep-clear (Plan.TOWER_KEEP_CLEAR): the tower is built into throwaway buffers,
+			# so it draws exactly the same random numbers and keeps its place in `out` (spacing,
+			# count, the next towers' dressing seeds, the crossings): every other tower is unchanged.
+			# DK batches boxes in its own pending arrays: those are cut back to their old length.
+			var keep := [b.surf, b.win, b.glowbuf, b.over, b.target]
+			var nv := DK._v.size()
+			var nw := DK._wv.size()
+			var gb = b.surf.get_script()
+			b.surf = gb.new()
+			b.win = gb.new()
+			b.glowbuf = gb.new()
+			b.over = gb.new()
+			b.target = b.surf
+			DK.tower(b, rng, f, gy, top, {"pal": p, "spire_p": 0.65, "max_y": cap, "setback_p": 0.7})
+			b.surf = keep[0]
+			b.win = keep[1]
+			b.glowbuf = keep[2]
+			b.over = keep[3]
+			b.target = keep[4]
+			DK._v = DK._v.slice(0, nv)
+			DK._n = DK._n.slice(0, nv)
+			DK._c = DK._c.slice(0, nv)
+			DK._wv = DK._wv.slice(0, nw)
+			DK._wn = DK._wn.slice(0, nw)
+			DK._wc = DK._wc.slice(0, nw)
+			DK._wu = DK._wu.slice(0, nw)
+			DK._w0 = DK._w0.slice(0, nw * 4)
+			DK._w1 = DK._w1.slice(0, nw * 4)
+			out.append([f[0], f[1], minf(top + wx * 1.3, cap), row])
+			stats["kept_clear"] = int(stats.get("kept_clear", 0)) + 1
+			continue
 		var parts := DK.tower(b, rng, f, gy, top, {"pal": p, "spire_p": 0.65, "max_y": cap, "setback_p": 0.7})
 		# the dressing draws from its own rng, so the placement never depends on it
 		var drng := _rng(-91, out.size(), 0x2F6B1D37)

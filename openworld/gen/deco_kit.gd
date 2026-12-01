@@ -106,6 +106,9 @@ static func _ramp_t(p: Array, y: float) -> float:
 static var _ly := PackedFloat32Array()   # walkable layer heights, cached by begin()
 static var _depth := 450.0
 static var _floor := -1.0e9     # dressing stops here (the deep cloud deck's centre)
+## The piers dressed on the lot towers this build, per lot key (style "key"):
+## [[face, plane, t0, t1, y0, y1, proud], ...]. The lot-name labels (emit_labels.gd) stand in front.
+static var piers := {}
 static var _v := PackedVector3Array()
 static var _n := PackedVector3Array()
 static var _c := PackedColorArray()
@@ -130,6 +133,7 @@ static func begin() -> void:
 		_ly.append(Plan.layer_y(i))
 	_depth = maxf(float(Plan.tune["depth"]), 1.0)
 	_floor = Plan.bank(0).x
+	piers = {}
 
 
 ## Move the batched geometry into bld.surf (UV zero, UV2 = (bld.light, 0), CUSTOM zero).
@@ -210,6 +214,31 @@ static func tri(_buf, a: Vector3, b: Vector3, c: Vector3, n: Vector3, ca: Color,
 static func box(bld, x0: float, x1: float, y0: float, y1: float, d0: float, d1: float, p: Array, mask := F_STD) -> void:
 	if x1 - x0 < 0.01 or y1 - y0 < 0.01 or d1 - d0 < 0.01:
 		return
+	# a SPLIT ramp (8th palette entry true) that starts or ends inside the box: split the sides
+	# there, so the ramp is exact (vertex colours alone spread it over the whole box height)
+	var ylo: float = p[5]
+	var yhi: float = p[6]
+	if p.size() > 7 and bool(p[7]) and mask & F_SIDES:
+		var ys := [y0]
+		if ylo > y0 + 0.5 and ylo < y1 - 0.5:
+			ys.append(ylo)
+		if yhi > y0 + 0.5 and yhi < y1 - 0.5:
+			ys.append(yhi)
+		if ys.size() > 1:
+			ys.append(y1)
+			var last := ys.size() - 2
+			for i in last + 1:
+				var m := mask & F_SIDES
+				if i == 0:
+					m |= mask & F_BOT
+				if i == last:
+					m |= mask & F_TOP
+				_box1(bld, x0, x1, ys[i], ys[i + 1], d0, d1, p, m)
+			return
+	_box1(bld, x0, x1, y0, y1, d0, d1, p, mask)
+
+
+static func _box1(bld, x0: float, x1: float, y0: float, y1: float, d0: float, d1: float, p: Array, mask: int) -> void:
 	var buf = bld.surf
 	var lw: float = bld.light
 	var t0 := _ramp_t(p, y0)
@@ -441,9 +470,11 @@ static func window_column(bld, rng: RandomNumberGenerator, face: int, plane: flo
 
 ## Dress one face of footprint f between ya and yb (ya rests on something: ground, a base or a
 ## lower tier): maybe a group of ribs, then lit window columns (in the slots between the ribs,
-## or loose on a plain face). Ribs keep clear of the walkable layers (3 m under, 4 m over),
-## panes 2.5 m under and 3.5 m over. s = {"ribbed": bool, "storey", "pane_h", "colors",
-## "cols": [lo, hi] loose columns, "slot_p", "pn", "pe", "gap", "pair_p"}.
+## or loose on a plain face). Ribs and window columns are interrupted only by s["bands"]
+## ([face, plane, t0, t1, y0, y1]: what actually stands on the face, e.g. a walkway run or a stair
+## door; panes keep 0.5 m more), and run on unbroken elsewhere; every rib piece is capped.
+## s = {"ribbed": bool, "storey", "pane_h", "colors", "cols": [lo, hi] loose columns, "slot_p",
+## "pn", "pe", "gap", "pair_p", "bands"}.
 ## Returns [ribs, pane quads].
 static func dress_face(bld, rng: RandomNumberGenerator, face: int, f: Array, ya: float, yb: float, s: Dictionary) -> Array:
 	var fo := face_of(f, face)
@@ -477,32 +508,20 @@ static func dress_face(bld, rng: RandomNumberGenerator, face: int, f: Array, ya:
 		var G := n * wp + (n - 1) * sl
 		if G <= L - 6.0:
 			var t := lo + 3.0 + (L - 6.0 - G) * (0.5 if rng.randf() < 0.5 else rng.randf_range(0.0, 1.0))
-			var segs: Array
-			if s.has("avoid"):
-				segs = free_of(s["avoid"], rib_lo, yb - 1.5, 3.0, 4.0)
-			elif bool(s.get("layers", true)):
-				segs = layer_free(rib_lo, yb - 1.5, 3.0, 4.0)
-			else:
-				segs = [[rib_lo, yb - 1.5]]
-			var last := segs.size() - 1
-			# obstacles on this face (stair units, lift shafts): [face, plane, t0, t1, y0, y1]
-			var obst: Array = s.get("obst", [])
+			# BANDS: what actually stands on this face ([face, plane, t0, t1, y0, y1]: walkway runs,
+			# stair doors, doorways, lift shafts, docks, shops): a pier is interrupted only there and
+			# runs on unbroken everywhere else; every piece is a closed box (capped top and bottom)
+			var bands: Array = s.get("bands", [])
 			for i in n:
-				for si in segs.size():
-					var sg: Array = segs[si]
+				var segs := _cut(rib_lo, yb - 1.5, _blocked(bands, face, plane, t - 0.5, t + wp + 0.5, 0.0))
+				for sg in segs:
 					if sg[1] - sg[0] < 4.0:
 						continue
-					var hit := false
-					for o in obst:
-						if int(o[0]) == face and absf(float(o[1]) - plane) < 0.05 and t + wp > float(o[2]) - 0.5 and t < float(o[3]) + 0.5 \
-								and float(sg[1]) > float(o[4]) and float(sg[0]) < float(o[5]):
-							hit = true
-							break
-					if hit:
-						continue
-					# a top only on the last run (the others end under a deck band), a
-					# bottom only where a run starts in the air
-					pilaster(bld, face, plane, t, t + wp, sg[0], sg[1], proud, s["pn"], s["pe"], float(sg[0]) > ya + 0.01, si == last)
+					pilaster(bld, face, plane, t, t + wp, sg[0], sg[1], proud, s["pn"], s["pe"], true, true)
+					if s.has("key"):
+						if not piers.has(s["key"]):
+							piers[s["key"]] = []
+						piers[s["key"]].append([face, plane, t, t + wp, sg[0], sg[1], proud])
 					ribs += 1
 				if i < n - 1:
 					slots.append([t + wp, t + wp + sl])
@@ -526,10 +545,15 @@ static func dress_face(bld, rng: RandomNumberGenerator, face: int, f: Array, ya:
 	if cols.is_empty():
 		return [ribs, 0]
 	var wlo := maxf(ya + 1.0, _floor)
-	var segs2 := layer_free(wlo, yb - 3.0, 2.5, 3.5) if bool(s.get("layers", true)) else [[wlo, yb - 3.0]]
+	var wbands: Array = s.get("bands", [])
 	for c in cols:
 		var st := {"t0": c[0], "w": c[1], "cols": c[2], "storey": s["storey"], "pane_h": s["pane_h"] * rng.randf_range(0.85, 1.1),
 			"colors": s["colors"], "gap": float(s.get("gap", 1.0)) * rng.randf_range(0.7, 1.4)}
+		var segs2 := _cut(wlo, yb - 3.0, _blocked(wbands, face, plane, float(c[0]) - 0.5, float(c[0]) + float(c[1]) + 0.5, 0.5))
+		if bool(s.get("layers", true)):
+			# a fresh start at every layer height (no gap there): the lit runs cluster round the
+			# layers as before, the column itself is not interrupted
+			segs2 = _split_at(segs2, _ly)
 		for sg in segs2:
 			if sg[1] - sg[0] < float(s["storey"]) * 1.5:
 				continue
@@ -561,6 +585,52 @@ static func _gap_mean(y: float) -> float:
 	if y < 0.0:
 		m += minf(-y / _depth, 1.0) * 5.0
 	return m
+
+
+## The y intervals [y0 - m, y1 + m] of the bands on face `face`, plane `plane` that overlap t0..t1.
+static func _blocked(bands: Array, face: int, plane: float, t0: float, t1: float, m: float) -> Array:
+	var out: Array = []
+	for o in bands:
+		if int(o[0]) == face and absf(float(o[1]) - plane) < 0.05 and t1 > float(o[2]) and t0 < float(o[3]):
+			out.append([float(o[4]) - m, float(o[5]) + m])
+	return out
+
+
+## The segments split at every height in ys that falls inside one.
+static func _split_at(segs: Array, ys) -> Array:
+	var out: Array = segs
+	for yv in ys:
+		var y := float(yv)
+		var nx: Array = []
+		for sg in out:
+			if y > float(sg[0]) and y < float(sg[1]):
+				nx.append([sg[0], y])
+				nx.append([y, sg[1]])
+			else:
+				nx.append(sg)
+		out = nx
+	return out
+
+
+## ya..yb minus the intervals ivs, as [y0, y1] segments.
+static func _cut(ya: float, yb: float, ivs: Array) -> Array:
+	var segs: Array = [[ya, yb]]
+	for iv in ivs:
+		var lo: float = iv[0]
+		var hi: float = iv[1]
+		var out: Array = []
+		for s in segs:
+			var a: float = s[0]
+			var b: float = s[1]
+			if hi <= a or lo >= b:
+				out.append(s)
+				continue
+			if lo > a:
+				out.append([a, lo])
+			if hi < b:
+				out.append([hi, b])
+		segs = out
+	return segs
 
 
 ## [y0, y1] segments of ya..yb that keep `below` m under and `above` m over every walkable layer.
@@ -605,7 +675,8 @@ static func clear_of_layers(y0: float, y1: float, margin: float) -> bool:
 
 ## Builds a tower on footprint f = [x0, x1, d0, d1] from y0 to roof `top` (spire above that):
 ## 0-2 mid-shaft setbacks, 1-3 crown tiers, maybe a spire. o = {"spire_p", "max_y" (nothing
-## above), "tip": bool (maroon ramp on the crown and spire), "pal", "pal_tip", "setback_p"}.
+## above), "tip": bool (maroon tip on the top 5-20 m of the highest piece), "pal", "setback_p",
+## "tiers_min" (crown tiers at least)}.
 ## Returns the stacked parts [[f, y0, y1], ...] (bottom up) for facade dressing.
 static func tower(bld, rng: RandomNumberGenerator, f: Array, y0: float, top: float, o: Dictionary) -> Array:
 	var p: Array = o["pal"]
@@ -619,6 +690,7 @@ static func tower(bld, rng: RandomNumberGenerator, f: Array, y0: float, top: flo
 	h = top - y0
 	# crown tiers
 	var n := 1 + int(rng.randf() < 0.6) + int(rng.randf() < 0.35)
+	n = maxi(n, int(o.get("tiers_min", 1)))
 	var crown_h := 0.0
 	for i in n:
 		crown_h += 0.45 * w * pow(0.8, i)
@@ -641,31 +713,41 @@ static func tower(bld, rng: RandomNumberGenerator, f: Array, y0: float, top: flo
 	box_f(bld, cur, y, shaft_top, p)
 	parts.append([cur, y, shaft_top])
 	y = shaft_top
+	# TIP (o.tip): the maroon-violet tip (TIP, almost unfogged) on the top TIP_LEN of the highest
+	# piece only: the spire if there is one, else the last crown tier (split so the ramp covers
+	# only its top). The crown tiers are collected first and emitted once that is known.
 	var tip: bool = o.get("tip", false)
-	var pt: Array = o.get("pal_tip", p)
 	var cw: float = minf(cur[1] - cur[0], cur[3] - cur[2])
 	var th_total := crown_h
+	var tiers: Array = []   # [footprint, y0, y1]
 	for i in n:
 		var nf := _inset(rng, cur, 0.08, 0.2)
 		if nf[1] - nf[0] < 3.0 or nf[3] - nf[2] < 3.0:
 			break
 		var th := th_total * (0.45 * pow(0.8, i)) / maxf(_crown_sum(n), 0.01)
-		if i == n - 1 and tip:
-			box_f(bld, nf, y, y + th, pt)
-		else:
-			box_f(bld, nf, y, y + th, p)
+		tiers.append([nf, y, y + th])
 		cur = nf
 		y += th
+	var spire := rng.randf() < float(o.get("spire_p", 0.5)) and y < max_y - 6.0
+	for i in tiers.size():
+		var tr: Array = tiers[i]
+		if tip and not spire and i == tiers.size() - 1:
+			var L := clampf((float(tr[2]) - float(tr[1])) * 0.6, TIP_LEN.x, TIP_LEN.y)
+			var ys := maxf(float(tr[1]), float(tr[2]) - L)
+			box_f(bld, tr[0], tr[1], ys, p, F_SIDES)
+			box_f(bld, tr[0], ys, tr[2], _tip_pal(p, ys, tr[2]))
+		else:
+			box_f(bld, tr[0], tr[1], tr[2], p)
 	# spire
-	if rng.randf() < float(o.get("spire_p", 0.5)) and y < max_y - 6.0:
+	if spire:
 		var tw: float = minf(cur[1] - cur[0], cur[3] - cur[2])
 		var sh := minf(cw * rng.randf_range(0.35, 1.3), max_y - y)
 		var cx: float = (cur[0] + cur[1]) * 0.5
 		var cd: float = (cur[2] + cur[3]) * 0.5
-		var sp: Array = pt if tip else p
+		var apex := y + sh
 		var k := rng.randf()
 		if k < 0.5:
-			pyramid(bld, cx, cd, y, tw * rng.randf_range(0.08, 0.15), y + sh, sp)
+			pyramid(bld, cx, cd, y, tw * rng.randf_range(0.08, 0.15), apex, _tip_pal(p, maxf(y, apex - TIP_LEN.y), apex) if tip else p)
 		elif k < 0.8:
 			var hw := tw * rng.randf_range(0.11, 0.17)
 			var yy := y
@@ -674,14 +756,59 @@ static func tower(bld, rng: RandomNumberGenerator, f: Array, y0: float, top: flo
 				box(bld, cx - hw, cx + hw, yy, yy + t, cd - hw, cd + hw, p)
 				yy += t
 				hw *= 0.72
-			pyramid(bld, cx, cd, yy, hw, y + sh, sp)
+			pyramid(bld, cx, cd, yy, hw, apex, _tip_pal(p, maxf(yy, apex - TIP_LEN.y), apex) if tip else p)
 		else:
 			var mw := clampf(tw * 0.04, 1.0, 2.5)
 			var ym := y + sh * 0.85
 			box(bld, cx - mw * 2.5, cx + mw * 2.5, y, y + minf(6.0, sh * 0.1), cd - mw * 2.5, cd + mw * 2.5, p)
 			box(bld, cx - mw, cx + mw, y, ym, cd - mw, cd + mw, p)
-			pyramid(bld, cx, cd, ym, mw, y + sh, sp)
+			pyramid(bld, cx, cd, ym, mw, apex, _tip_pal(p, maxf(ym, apex - TIP_LEN.y), apex) if tip else p)
 	return parts
+
+
+## Lengths (m) of the maroon tip: min, max.
+const TIP_LEN := Vector2(5.0, 20.0)
+## Fog weight of the tip: almost none, so it keeps the style bible's #4a2e34..#56353a at any distance.
+const TIP_FW := 0.08
+
+
+## A ramp from palette p's colours at y0 to the maroon TIP at y1.
+static func _tip_pal(p: Array, y0: float, y1: float) -> Array:
+	var t := _ramp_t(p, y0)
+	var tc := c_fw(TIP, TIP_FW)
+	return [(p[0] as Color).lerp(p[1], t), tc, (p[2] as Color).lerp(p[3], t), tc, p[4], y0, maxf(y1, y0 + 0.5)]
+
+
+## A group of 3-4 tall lit strips high on the top shaft of a big tower: cool above, warm at the
+## feet (each strip a cool pane over a shorter warm one). parts = DK.tower()'s result.
+## Returns the number of strips.
+static func lit_strips(bld, rng: RandomNumberGenerator, parts: Array, fw: float, h_lo: float, h_hi: float) -> int:
+	if parts.is_empty():
+		return 0
+	var sh: Array = parts[parts.size() - 1]
+	var sf: Array = sh[0]
+	var y1: float = float(sh[2]) - 6.0
+	var hh := minf(rng.randf_range(h_lo, h_hi), (float(sh[2]) - float(sh[1])) * 0.6)
+	if hh < 20.0:
+		return 0
+	var face := rng.randi_range(0, 3)
+	var fo := face_of(sf, face)
+	var L: float = float(fo[2]) - float(fo[1])
+	var n := rng.randi_range(3, 4)
+	var sw := clampf(L * 0.05, 2.5, 6.0)
+	var sp := sw * rng.randf_range(0.6, 1.2)
+	var total := n * sw + (n - 1) * sp
+	if total > L - 8.0:
+		return 0
+	var t0: float = float(fo[1]) + (L - total) * 0.5
+	var cool := c_fw(Color("#8a9aa3"), fw)
+	var warm := c_fw(Color("#c0905e"), fw)
+	var yw := y1 - hh * rng.randf_range(0.25, 0.35)
+	for i in n:
+		var a := t0 + i * (sw + sp)
+		pane(bld, face, fo[0], a, a + sw, yw + 0.6, y1, cool, 1, 1, 0.0, 1.0)
+		pane(bld, face, fo[0], a, a + sw, y1 - hh, yw, warm, 1, 1, 0.0, 1.0)
+	return n
 
 
 static func _crown_sum(n: int) -> float:

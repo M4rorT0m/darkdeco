@@ -15,6 +15,8 @@ extends RefCounted
 const Plan = preload("res://openworld/plan.gd")
 const Massing = preload("res://openworld/gen/massing.gd")
 const DK = preload("res://openworld/gen/deco_kit.gd")
+const EmitDecks = preload("res://openworld/gen/emit_decks.gd")
+const PK = preload("res://openworld/gen/place_kit.gd")
 
 const SIDE_CLEAR := 18.0      # side canyons keep this much clear between bases
 const MAIN_CLEAR := 60.0      # the main canyon keeps this much clear between bases
@@ -201,7 +203,35 @@ static func _obstacles(spec: Dictionary) -> Array:
 	return out
 
 
+## What stands on the lot towers' faces, per lot key: [face, plane, t0, t1, y0, y1] bands from the
+## deck layout (walkway runs from just inside the deck slab to 4 m over the deck, shops, cantilevers)
+## plus the stair units and lift shafts of _obstacles(). Piers and window columns break
+## only there.
+static func _bands(specs: Array) -> Dictionary:
+	var lay: Dictionary = EmitDecks.plan_layout(specs)
+	EmitDecks.pre_layout = lay
+	EmitDecks.pre_specs = specs
+	var out := {}
+	for rn in lay["runs"]:
+		var key: Vector2i = rn["key"]
+		if not out.has(key):
+			out[key] = []
+		var f := int(rn["f"])
+		var e := float(rn["e"])
+		var y := float(rn["y"])
+		out[key].append([f, e, float(rn["a"]) - 0.5, float(rn["b"]) + 0.5, y - PK.FASCIA_H + 0.1, y + 4.0])
+		if not is_nan(float(rn["shop"])):
+			var sp := float(rn["shop"])
+			out[key].append([f, e, sp - 7.0, sp + 3.0, y - 1.0, y + 6.5])
+		var ca: Array = rn["canti"]
+		if not ca.is_empty():
+			out[key].append([f, e, float(ca[0]) - 0.5, float(ca[1]) + 0.5, y + 10.0, y + 17.5])
+	# (doorways are the upper ends of stair doors: _obstacles() has them)
+	return out
+
+
 static func _dress(b, specs: Array, base_top: Dictionary) -> void:
+	var bands := _bands(specs)
 	for i in specs.size():
 		var spec: Dictionary = specs[i]
 		var solids: Array = spec["solids"]
@@ -214,13 +244,12 @@ static func _dress(b, specs: Array, base_top: Dictionary) -> void:
 		st["ribbed"] = true
 		st["rib_face_p"] = 0.9
 		st["piers"] = PIERS
-		var avoid: Array = []
-		for li in spec["layers"]:
-			avoid.append(Plan.layer_y(int(li)))
-		st["avoid"] = avoid
-		st["obst"] = _obstacles(spec)
+		st["key"] = Vector2i(int(spec["c"]), int(spec["r"]))
+		st["bands"] = _obstacles(spec) + (bands.get(st["key"], []) as Array)
 		var bt: float = base_top.get(i, -1.0e9)
+		var si := -1
 		for s in solids:
+			si += 1
 			var f := [float(s["x0"]), float(s["x1"]), float(s["d0"]), float(s["d1"])]
 			var ya := maxf(float(s["y0"]), bt)
 			var yb := float(s["y1"])
@@ -233,7 +262,9 @@ static func _dress(b, specs: Array, base_top: Dictionary) -> void:
 				sst["ribbed"] = false
 				sst["cols"] = [0, 1]
 			for face in 4:
-				var res := DK.dress_face(b, rng, face, f, ya, yb, sst)
+				# one rng per face, so what one face gets never shifts the others
+				var frng := _rng(int(spec["c"]), int(spec["r"]), 0x6B43A9B5 ^ (si * 8 + face + 1) * 0x9E3779B1)
+				var res := DK.dress_face(b, frng, face, f, ya, yb, sst)
 				stats["ribs"] += int(res[0])
 				stats["panes"] += int(res[1])
 
@@ -431,11 +462,13 @@ static func _free_towers(b, vias: Array, by := {}) -> Array:
 		var top := lerpf(lo_top, cap, pow(rng.randf(), 0.6))
 		var f := [xc - wx * 0.5, xc + wx * 0.5, dc - wd * 0.5, dc + wd * 0.5]
 		var parts := DK.tower(b, rng, f, gy, top, {"pal": p, "spire_p": 0.65, "max_y": cap, "setback_p": 0.7})
-		var st := _style(rng, false)
+		# the dressing draws from its own rng, so the placement never depends on it
+		var drng := _rng(-91, out.size(), 0x2F6B1D37)
+		var st := _style(drng, false)
 		st["cols"] = [1, 2]
 		for pt in parts:
 			for face in 4:
-				var res := DK.dress_face(b, rng, face, pt[0], pt[1], pt[2], st)
+				var res := DK.dress_face(b, drng, face, pt[0], pt[1], pt[2], st)
 				stats["panes"] += int(res[1])
 		out.append([f[0], f[1], minf(top + wx * 1.3, cap), row])
 		stats["free"] += 1

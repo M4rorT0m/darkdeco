@@ -78,6 +78,12 @@ const K_STAIR := 6
 
 static var stats := {}
 static var layout := {}      ## the last plan_layout() (labels and figures read it)
+static var pre_layout := {}  ## planned earlier in the same build (by backdrop_depth.gd) for pre_specs
+static var pre_specs: Array = []
+## Walkway pier columns and bridge end corbels of this build by col_key(face, plane, the deck they
+## stand on): [Vector2(s centre, half width), ...]
+## (the lot-name labels keep clear of the ones standing on their run).
+static var cols := {}
 static var _feet := PackedVector3Array()
 static var _feet_seen := {}
 static var _lifts := 0
@@ -92,7 +98,10 @@ static func emit(ctx: Dictionary) -> void:
 	_feet = PackedVector3Array()
 	_feet_seen = {}
 	_lifts = 0
-	layout = plan_layout(specs)
+	# the facade dressing (backdrop_depth.gd) already planned this build's layout: reuse it
+	layout = pre_layout if is_same(pre_specs, specs) and not pre_layout.is_empty() else plan_layout(specs)
+	pre_layout = {}
+	pre_specs = []
 	var t1 := Time.get_ticks_usec()
 
 	# ---- ground: kerbs (never seen from the layers, but the ground is real)
@@ -711,10 +720,10 @@ static func _focal(rn: Dictionary, out: Dictionary, placed_stairs: Dictionary) -
 
 ## Centre (along the face) of the widest stretch of the run's wall-backed part free of its
 ## features, if it is at least w long; NAN otherwise.
-static func run_spot(rn: Dictionary, w: float) -> float:
+static func run_spot(rn: Dictionary, w: float, extra: Array = []) -> float:
 	var lo := maxf(float(rn["a"]), float(rn["lo"])) + 1.5
 	var hi := minf(float(rn["b"]), float(rn["hi"])) - 1.5
-	var obs: Array = []
+	var obs: Array = extra.duplicate()
 	for ft in rn["feats"]:
 		obs.append(Vector2(float(ft[0]), float(ft[1])))
 	obs.sort_custom(func(p, q): return p.x < q.x)
@@ -839,7 +848,20 @@ static func _network(out: Dictionary, specs: Array) -> void:
 # Understructure (kit parts) and everything standing on the decks
 # =====================================================================================
 
+## Key of the walkway pier columns on face f, wall plane e that stand on a deck at height y.
+static func col_key(f: int, e: float, y: float) -> Vector3i:
+	return Vector3i(f, roundi(e * 10.0), roundi(y * 10.0))
+
+
+static func _add_col(f: int, e: float, y: float, sc: float, hw: float) -> void:
+	var ck := col_key(f, e, y)
+	if not cols.has(ck):
+		cols[ck] = []
+	cols[ck].append(Vector2(sc, hw))
+
+
 static func _understructure(bld) -> void:
+	cols = {}
 	# stop surfaces: every deck, bridge, dock and stair unit top, hashed by 60 m cells
 	var hash_ := {}
 	var cell := 60.0
@@ -912,7 +934,9 @@ static func _understructure(bld) -> void:
 				continue
 			excl.append(Vector2(sc - PK.PIER_HW - 4.0, sc + PK.PIER_HW + 4.0))
 			var yb := y - PK.FASCIA_H - PK.BLOCK_H - PK.HAUNCH_H
-			PK.pier(f, e, sc, W, y, stop.call(PK.pier_rect(f, e, sc), yb - 1.0))
+			var ys: float = stop.call(PK.pier_rect(f, e, sc), yb - 1.0)
+			PK.pier(f, e, sc, W, y, ys)
+			_add_col(f, e, ys, sc, PK.PIER_HW)
 		_flush_maybe(bld)
 
 	# bridges
@@ -935,6 +959,8 @@ static func _understructure(bld) -> void:
 				var u := u0 if idx == 0 else u1 - PK.ARCH_E
 				rc = _span_rect(axis, u, u + PK.ARCH_E, t0, t1)
 			en["stop"] = minf(stop.call(rc, low), low)
+			if bool(en["walk"]):
+				_add_col(int(en["f"]), float(en["e"]), float(en["stop"]), (t0 + t1) * 0.5, (t1 - t0) * 0.5)
 			ends.append(en)
 		var piers: Array = []
 		# a viaduct on three arches, unless another bridge crosses under it (then one wide arch:

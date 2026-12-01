@@ -10,6 +10,8 @@ extends RefCounted
 const Plan = preload("res://openworld/plan.gd")
 const Massing = preload("res://openworld/gen/massing.gd")
 const EmitDecks = preload("res://openworld/gen/emit_decks.gd")
+const DK = preload("res://openworld/gen/deco_kit.gd")
+const PK = preload("res://openworld/gen/place_kit.gd")
 
 const ABOVE_DECK := 9.0        # centre of the name line above the deck
 const PROUD := 0.3
@@ -59,10 +61,30 @@ static func emit(ctx: Dictionary) -> void:
 		var w := float(title.length()) * CHAR_W * NAME_PX * PIXEL
 		for rn in runs_by.get(name, []):
 			var y := float(rn["y"]) + ABOVE_DECK
-			var t := EmitDecks.run_spot(rn, minf(w, 24.0))
+			# keep off the shop front and the cantilever over the run too
+			var extra: Array = []
+			if not is_nan(float(rn["shop"])):
+				extra.append(Vector2(float(rn["shop"]) - 7.0, float(rn["shop"]) + 3.0))
+			if not (rn["canti"] as Array).is_empty():
+				extra.append(Vector2(float(rn["canti"][0]), float(rn["canti"][1])))
+			# ... and between the pier columns of the walkway above that stand on this one
+			var cs: Array = EmitDecks.cols.get(EmitDecks.col_key(int(rn["f"]), float(rn["e"]), float(rn["y"])), [])
+			for cv: Vector2 in cs:
+				extra.append(Vector2(cv.x - cv.y - 0.3, cv.x + cv.y + 0.3))
+			var t := EmitDecks.run_spot(rn, w, extra)
+			if is_nan(t):
+				t = EmitDecks.run_spot(rn, minf(w, 24.0), extra)
 			if is_nan(t):
 				t = (maxf(float(rn["a"]), float(rn["lo"])) + minf(float(rn["b"]), float(rn["hi"]))) * 0.5
-			var e := float(rn["e"])
+			# on the OUTERMOST plane at the label's height (a stepped wall, a facade pier or, where
+			# there is no room between them, a walkway column may stand out past the run's face
+			# there), PROUD in front of it
+			var out := _out_of(spec, int(rn["f"]), float(rn["e"]), t - w * 0.5, t + w * 0.5,
+				float(rn["y"]) + ABOVE_DECK - SUB_DROP - 2.5, float(rn["y"]) + ABOVE_DECK + 3.5)
+			for cv: Vector2 in cs:
+				if absf(cv.x - t) < w * 0.5 + cv.y:
+					out = maxf(out, PK.PIER_O)
+			var e := float(rn["e"]) + out * (1.0 if int(rn["f"]) % 2 == 0 else -1.0)
 			var pos: Vector3
 			var rot := 0.0
 			match int(rn["f"]):
@@ -93,6 +115,43 @@ static func emit(ctx: Dictionary) -> void:
 	for it in flats:
 		_flat(holder, it[0], it[1], it[2])
 	print("[labels] %d Label3D (%d facade spots, %s)" % [count, walls.size(), "two lines" if two else "one node per spot"])
+
+
+## How far (m, >= 0) the spec's walls and facade piers stand out past plane e of face f within
+## along-range t0..t1 and y0..y1 (only parts that start behind the plane: the wall, not a mass in
+## front of the walkway).
+static func _out_of(spec: Dictionary, f: int, e: float, t0: float, t1: float, y0: float, y1: float) -> float:
+	var best := 0.0
+	for s in spec["solids"]:
+		if float(s["y1"]) <= y0 or float(s["y0"]) >= y1:
+			continue
+		var a0: float = float(s["x0"]) if f <= 1 else float(s["d0"])
+		var a1: float = float(s["x1"]) if f <= 1 else float(s["d1"])
+		if a1 <= t0 or a0 >= t1:
+			continue
+		var o: float
+		var back: float
+		match f:
+			0:
+				o = float(s["d1"]) - e
+				back = float(s["d0"]) - e
+			1:
+				o = e - float(s["d0"])
+				back = e - float(s["d1"])
+			2:
+				o = float(s["x1"]) - e
+				back = float(s["x0"]) - e
+			_:
+				o = e - float(s["x0"])
+				back = e - float(s["x1"])
+		if back < 0.5:
+			best = maxf(best, o)
+	for p in DK.piers.get(Vector2i(int(spec["c"]), int(spec["r"])), []):
+		if int(p[0]) != f or float(p[5]) <= y0 or float(p[4]) >= y1 or float(p[3]) <= t0 or float(p[2]) >= t1:
+			continue
+		var pl: float = float(p[1])
+		best = maxf(best, (pl + float(p[6]) - e) if f % 2 == 0 else (e - (pl - float(p[6]))))
+	return best
 
 
 ## Upright on a wall; rot_y turns the label's front (+z) to the face's outward normal.

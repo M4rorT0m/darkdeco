@@ -21,7 +21,7 @@ static func half_extent() -> Vector2:
 
 static func emit(ctx: Dictionary) -> void:
 	var b = ctx["decor"]
-	stats = {"lots": 0, "towers": 0, "panes": 0, "ribs": 0}
+	stats = {"lots": 0, "towers": 0, "panes": 0, "ribs": 0, "strips": 0}
 	var H := Plan.top_y()
 	var dep := maxf(float(Plan.tune["depth"]), 50.0)
 	var gy := Plan.ground_y()
@@ -59,12 +59,12 @@ static func _style(rng: RandomNumberGenerator, ring: int) -> Dictionary:
 	return {"ribbed": ribbed, "storey": rng.randf_range(3.5, 4.0), "pane_h": rng.randf_range(1.7, 2.6),
 		"colors": DK.pane_colors(rng, 0.85, 0.03), "cols": [0, 2] if ring <= 1 else ([0, 1] if ring <= 3 else [0, 0]),
 		"slot_p": 0.35, "pair_p": 0.3, "gap": 1.0 + ring * 0.25, "layers": false,
-		"pn": DK.pier_pal_n(), "pe": DK.pier_pal_e()}
+		"pn": sky_pal(DK.pier_pal_n(), Plan.top_y()), "pe": sky_pal(DK.pier_pal_e(), Plan.top_y())}
 
 
 static func _lot(b, rng: RandomNumberGenerator, rc: Rect2, ring: int, H: float, dep: float, gy: float) -> void:
 	var p := DK.wall_pal()
-	var pt := DK.pal_ramp(DK.c_fw(DK.WALL, 1.0), DK.c_fw(DK.TIP, 0.7), DK.c_fw(DK.WALL_X, 1.0), DK.c_fw(DK.TIP, 0.7), DK.ROOF, 0.0, 1.0)
+	var gpal := sky_pal(DK.wall_pal(), H)
 	var f := [rc.position.x + rng.randf_range(4.0, 14.0), rc.end.x - rng.randf_range(4.0, 14.0),
 		rc.position.y + rng.randf_range(4.0, 14.0), rc.end.y - rng.randf_range(4.0, 14.0)]
 	var st := _style(rng, ring)
@@ -115,14 +115,34 @@ static func _lot(b, rng: RandomNumberGenerator, rc: Rect2, ring: int, H: float, 
 		var y0: float = ft[1]
 		if top - y0 < 20.0:
 			continue
-		var tip := top > H * 1.1
-		var tp := pt
-		if tip:
-			tp = DK.pal_ramp(DK.c_fw(DK.WALL, 1.0), DK.c_fw(DK.TIP, 0.75), DK.c_fw(DK.WALL_X, 1.0), DK.c_fw(DK.TIP, 0.75), DK.ROOF, top - 30.0, top + 60.0)
-		var parts := DK.tower(b, rng, ft[0], y0, top, {"pal": p, "pal_tip": tp, "tip": tip, "spire_p": 0.45 if top > 0.0 else 0.6, "setback_p": 0.55})
+		# GIANTS (out-topping the grid): where they stand against the red sky they are dark
+		# silhouettes (little fog weight above the top layer, the painting's #1e2831..#283641),
+		# with the maroon tip on their highest piece and sometimes tall lit strips
+		var giant := top > H * 1.1
+		var parts := DK.tower(b, rng, ft[0], y0, top, {"pal": gpal, "tip": giant,
+			"spire_p": 0.6 if giant else (0.45 if top > 0.0 else 0.6), "setback_p": 0.75 if giant else 0.55, "tiers_min": 2 if giant else 1})
 		stats["towers"] += 1
+		var gst := st
+		if giant:
+			gst = st.duplicate()
+			gst["ribbed"] = false
+			if rng.randf() < 0.4:
+				stats["strips"] += DK.lit_strips(b, rng, parts, 0.3, 40.0, 100.0)
 		for pp in parts:
-			_dress(b, rng, pp[0], pp[1], pp[2], st)
+			_dress(b, rng, pp[0], pp[1], pp[2], gst)
+
+
+## SKY RAMP of the outer city: a flat palette p (walls, piers) as it is up to 0.75 of the top
+## layer height, ramping to SKY_TOP (before fog; with SKY_FW about #222e37) at 1.15 of it, so
+## whatever stands against the red sky from the upper layers reads as a dark silhouette (the
+## painting's #1e2831..#283641), not as pale haze.
+const SKY_TOP := Color("#1b2129")
+const SKY_TOP_X := Color("#1e242c")
+const SKY_FW := 0.15
+
+
+static func sky_pal(p: Array, H: float) -> Array:
+	return [p[0], DK.c_fw(SKY_TOP, SKY_FW), p[2], DK.c_fw(SKY_TOP_X, SKY_FW), p[4], H * 0.75, H * 1.15, true]
 
 
 static func _dress(b, rng: RandomNumberGenerator, f: Array, y0: float, y1: float, st: Dictionary) -> void:
@@ -146,7 +166,7 @@ static func _shrink(rng: RandomNumberGenerator, f: Array, k: float) -> Array:
 ## Slim towers standing in the main canyon line out in rings 4-6, east and west: the long
 ## canyon view ends in layered towers. Rings 1-3 stay open.
 static func _canyon_ends(b, H: float, dep: float, gy: float) -> void:
-	var p := DK.wall_pal()
+	var p := sky_pal(DK.wall_pal(), H)
 	var main_mid := Plan.D_TOP - Plan.MAIN_AFTER_ROW * Plan.PITCH + Plan.SIDE - Plan.MAIN * 0.5
 	for side in [-1, 1]:
 		var rng := RandomNumberGenerator.new()

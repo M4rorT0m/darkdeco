@@ -28,7 +28,7 @@ extends RefCounted
 const Kit = preload("res://openworld/gen/kit.gd")
 
 # ---- palette (base colours, before fog) -------------------------------------------------------
-const DECK_WALK := Color("#3b4245")     # walking surface
+const DECK_WALK := Color("#252b2e")     # walking surface: dark, to sit with the near-black walls
 const DECK_LIP := Color("#5a6465")      # thin lit strip along every open deck edge
 const DECK_TRIM := Color("#525a5b")     # the light trim at the top of the fascia
 const FASCIA_TOP := Color("#0e171b")    # fascia, darkest at the top ...
@@ -41,10 +41,10 @@ const PIER_LIT := Color("#1f2c33")      # canyon face of piers, corbels, drop bl
 const PIER_LIT_LO := Color("#1a272e")   # ... further down
 const PIER_SIDE := Color("#111a1f")     # pier faces along the walkway
 const RAIL := Color("#132129")
-const STEP_TREAD := Color("#3b4245")
+const STEP_TREAD := Color("#252b2e")
 const STEP_NOSE := Color("#4f585a")     # risers: the painting's light nosing lines
 const STRINGER := Color("#141d22")
-const LANDING := Color("#3b4245")
+const LANDING := Color("#252b2e")
 const SURROUND := Color("#192329")      # door surround, shop front
 const SURROUND_X := Color("#1d282e")
 const DOOR_DARK := Color("#17191a")
@@ -59,7 +59,7 @@ const AWNING_UNDER := Color("#3d3128")  # lit by the window below
 const WASH := Color("#c78a52")          # warm floor wash in front of a shop (painted)
 const CANTI_LIT := Color("#223038")
 const CANTI_SIDE := Color("#131c22")
-const DOCK_TOP := Color("#5e4c3b")    # a muted warm top (a landing for the lit dock lamps)
+const DOCK_TOP := Color("#2e2b27")    # a dark, faintly warm top (a landing for the lit dock lamps)
 
 # ---- dimensions (m) -----------------------------------------------------------------------------
 const FASCIA_H := 1.45       # deck = solid slab this deep (its edge face is the fascia)

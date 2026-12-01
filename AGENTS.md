@@ -14,7 +14,7 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   | rooftops | `rooftops/` | concept stage (`concepts/`) |
   | undercity | `undercity/` (notes: `undercity/DESIGN.md`) | playable WIP |
   | interior | `interior/` (notes: `interior/DESIGN.md`) | playable WIP, the murder room |
-| openworld | `openworld/` (concept: `docs/OFFENE_STADT.html`) | the new foundation: a to-scale skeleton city to fly through (key 7) |
+| openworld | `openworld/` (concept: `docs/OFFENE_STADT.html`) | the new foundation: a to-scale skeleton city (key 7), walked as the detective with scene 6's follow camera; F flies (`openworld/walk/`) |
 | tower | `tower/` | WIP: one building, the casino tower (scene menu, M) |
 | press | `press/` | WIP: one building, the newspaper house (scene menu, M) |
 | blank | `blank/` | template: an empty building to copy for a new building (no key, `--scene=blank`; `docs/BUILDING_GUIDE.md`) |

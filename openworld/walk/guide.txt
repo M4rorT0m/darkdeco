@@ -1,0 +1,62 @@
+# The walk guide of the open world (openworld/walk/follow_cam.gd, selftest.gd default): world plan
+# "x d" per line. From the start on the Kreuzung walkway (scene 1's place) over the junction stairs,
+# the landing, the east street and the link bridge to MERIDIAN's east stub head (copied from the link
+# agent's screenshots/openworld/walk/route.txt), then screenshots/openworld/walk/route_meridian.txt:
+# the tower archway, the arcade, the plaza, out along the bridge's west strip beside the opening to
+# THE COURIER's doorstep and back along the east strip to the plaza.
+19.293 -102.333
+19.300 -95.000
+19.300 -87.000
+19.300 -79.000
+19.000 -71.000
+17.500 -65.000
+15.900 -59.000
+15.900 -54.000
+17.100 -54.000
+20.700 -54.000
+24.300 -54.000
+30.000 -54.000
+36.000 -54.000
+44.000 -54.000
+52.000 -54.000
+60.000 -54.000
+66.000 -54.000
+73.200 -54.000
+76.200 -54.000
+79.200 -54.000
+86.000 -55.000
+93.000 -56.000
+100.000 -57.000
+105.200 -57.500
+112.000 -57.500
+120.000 -57.500
+129.600 -57.500
+132.300 -57.500
+135.000 -57.500
+142.000 -57.500
+150.000 -57.500
+159.000 -57.500
+167.000 -57.500
+179.000 -57.500
+195.000 -57.500
+213.000 -57.500
+225.000 -55.000
+225.000 -48.000
+225.000 -39.000
+225.000 -27.000
+225.000 -19.000
+217.600 -16.000
+217.600 -5.000
+217.600 13.000
+217.600 35.000
+217.600 41.500
+221.500 45.000
+225.000 46.000
+228.500 45.000
+232.400 41.500
+232.400 35.000
+232.400 13.000
+232.400 -5.000
+232.400 -16.000
+225.000 -21.000
+225.000 -30.000

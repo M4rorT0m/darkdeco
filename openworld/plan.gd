@@ -31,16 +31,22 @@ const SPAWN_X := -225.0
 ## Hand-built lots (openworld/lots/**, installed by gen/city_gen.gd): the generator leaves them
 ## empty (spec type "handbuilt": no solids, no layers; no decks, stairs, lifts, docks, labels,
 ## figures, and no bridge lands on them). The hand-built walkway sits on layer_y(SPAWN_LAYER).
-const HANDBUILT_LOTS := ["D4", "E4"]
+## D3 and F3 (user decisions, 2026-12-01): whole buildings from their own scenes, installed by
+## openworld/lots/buildings/ (list: openworld/lots/handbuilt.gd BUILDINGS), ground to mast, no
+## walkways, decks or bridges on them yet. D3 = the casino tower (scene "tower"); F3 = the newspaper
+## house THE COURIER (scene "press"), two lots east of it on the north side of the main canyon:
+## F3's generated tower carried only three stair-door runs on its east face (L3-L5) that no
+## bridge reached, so the spawn network loses nothing.
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3"]
 ## Per-lot overrides of the upper setback rule (gen/massing.gd _upper_setback): "k" = the gap
 ## above layer k it sits in, "y" = an exact height, "w"/"e"/"s"/"n" = setback (m) of that face,
 ## "off" = no setback. Type and footprint below the setback stay as generated.
 ## The Kreuzung avenue (scene 1's place in D4 / E4 looks north up the D|E canyon from L4): every
-## lot north of the place along the D|E canyon (D1-D3, E1-E3) steps back hard from it just above
-## L4's deck (in the L4-L5 gap), so the avenue opens upward into a wide notch of haze, far crowns
-## and red sky, like the painting's, seen from anywhere along it.
+## generated lot north of the place along the D|E canyon (D1, D2, E1-E3) steps back hard from it
+## just above L4's deck (in the L4-L5 gap), so the avenue opens upward into a wide notch of haze,
+## far crowns and red sky, like the painting's, seen from anywhere along it. (D3 is the hand-built
+## casino tower now: its own stepped tiers, no setback entry.)
 const SETBACKS := {
-	"D3": {"k": 3, "e": 52.0, "w": 0.0, "s": 10.0, "n": 0.0},
 	"E3": {"k": 3, "w": 30.0, "e": 0.0, "s": 10.0, "n": 0.0},
 	"D2": {"k": 3, "e": 58.0, "w": 0.0},
 	"E2": {"k": 3, "w": 30.0, "e": 0.0},
@@ -51,15 +57,37 @@ const SETBACKS := {
 ## off with a flat stepped roof in the gap above that layer (gen/massing.gd _cap_top).
 ## D1 / E1 stop at L6 (user decision, 2026-12-01): they stand at the far end of the Kreuzung
 ## avenue, and carrying L7-L8 made their walls rise into the sky notch seen from scene 1's place.
-const LAYER_CAPS := {"D1": 5, "E1": 5}
+## The neighbours of the two hand-built buildings (user decision, 2026-12-01: lower the neighbours
+## so the casino tower in D3 and THE COURIER in F3 stand clear; the two buildings, lot size and
+## canyon widths unchanged): between and beside them E3 / G3, north of them C2-G2, across the main
+## canyon F4. Left alone: C3 / C4 (the spawn bridge's lots always carry the spawn and the top
+## layer), G4 ("Hangar" carries L8); E3 stops at L5 because "Kreuzung" carries L5 there.
+const LAYER_CAPS := {"D1": 5, "E1": 5,
+	"E3": 4, "G3": 3, "C2": 4, "D2": 4, "E2": 4, "F2": 4, "G2": 4, "F4": 3}
 const SPAWN_D := 0.0
+## START POSE (user decision, 2026-12-01: "make the start point be roughly near the first
+## scene"): the game starts, and H returns, at scene 1's own camera inside the hand-built place
+## in D4 / E4 (openworld/lots/handbuilt.gd DROP_X / DROP_D), START_EYE above the place's walkway
+## on START_LAYER, looking north up the D|E canyon (START_YAW degrees right of north), in the
+## default style lens. At the default tuning: --pose=0,249.2,137,0. The spawn bridge C3-C4
+## (SPAWN_*) stays as generated geometry, it is just no longer the start.
+const START_X := 0.0
+const START_D := -137.0
+const START_LAYER := SPAWN_LAYER
+const START_EYE := 5.2          ## scene 1's camera height above its walkway (scripts/builder.gd CAM.y)
+const START_YAW := 0.0
 const SPAWN_BRIDGE_W := 6.0
-const DISTRICTS := {        # "layers": walkable layer indices 0..LAYER_COUNT-1
-	"Kreuzung": {"lots": ["D3", "E3", "D4", "E4"], "layers": [2, 3, 4]},
-	"Kasino": {"lots": ["G1"], "layers": [6, 7]},
+## "layers": walkable layer indices 0..LAYER_COUNT-1. A hand-built lot only takes the NAME (HUD);
+## its layers drive nothing there (no decks, docks, figures or labels on hand-built lots).
+## Kasino: D3 is the casino tower (hand-built, user decision 2026-12-01); G1 keeps its generated
+## district tower (L7 / L8 decks and docks) as it was.
+const DISTRICTS := {
+	"Kreuzung": {"lots": ["E3", "D4", "E4"], "layers": [2, 3, 4]},
+	"Kasino": {"lots": ["D3", "G1"], "layers": [6, 7]},
 	"Mordhaus": {"lots": ["B2"], "layers": [4]},
 	"Maschinenhalle": {"lots": ["B5", "C5"], "layers": [0, 1]},
 	"Hangar": {"lots": ["G4"], "layers": [1, 4, 7]},
+	"Zeitung": {"lots": ["F3"], "layers": []},   # THE COURIER (hand-built): the name only (HUD)
 }
 
 const PITCH := LOT + SIDE                                    # 150

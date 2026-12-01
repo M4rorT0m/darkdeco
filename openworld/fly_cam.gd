@@ -6,7 +6,7 @@ extends Node
 ## along the view, E / Q up / down, Shift x3, mouse wheel steps the speed presets
 ## (1.3 walk / 3.4 run / 10 / 30 car / 80 / 250 m/s). T / B jump to the top / lowest walkable
 ## layer, G to the ground, Page Up / Page Down one layer up / down (all at eye height, x and d
-## kept, pitch reset). H back to the spawn pose. V style lens (the default: the game's shift lens,
+## kept, pitch reset). H back to the start pose (Plan.START_*: scene 1's place, looking north). V style lens (the default: the game's shift lens,
 ## verticals stay vertical; mouse up / down shifts the lens up / down instead of pitching) /
 ## free lens (debugging). L lot names. K cycles the decoration buildings (show / hide / highlight).
 ## Arrow up / down pick a tuning value, left / right change it (auto-repeat). R resets the
@@ -100,7 +100,7 @@ func setup(p_look, _cfg, p_opts: Dictionary) -> void:
 	_selftest = opts.has("fly-selftest")
 
 	_start_pos = _spawn_pos()
-	_start_yaw = -PI * 0.5   # forward = +x (east), along the main canyon
+	_start_yaw = _home_yaw()   # scene 1's view, north up the D|E canyon (Plan.START_YAW)
 	_start_pitch = 0.0
 	if opts.has("pose"):
 		var c: Array = Array(String(opts["pose"]).split(",")).map(func(v): return float(v))
@@ -292,8 +292,13 @@ func step_speed(dir: int) -> void:
 	speed_idx = clampi(speed_idx + dir, 0, SPEEDS.size() - 1)
 
 
+## The start / home pose (Plan.START_*, user decision 2026-12-01: scene 1's camera in its place).
 static func _spawn_pos() -> Vector3:
-	return Vector3(Plan.SPAWN_X, Plan.layer_y(Plan.SPAWN_LAYER) + Plan.EYE, -Plan.SPAWN_D)
+	return Vector3(Plan.START_X, Plan.layer_y(Plan.START_LAYER) + Plan.START_EYE, -Plan.START_D)
+
+
+static func _home_yaw() -> float:
+	return -deg_to_rad(Plan.START_YAW)
 
 
 ## Jump to walkable layer i at eye height, keeping x and d; pitch level.
@@ -338,7 +343,7 @@ func _decor_mode() -> int:
 
 func home() -> void:
 	pos = _spawn_pos()
-	yaw = -PI * 0.5
+	yaw = _home_yaw()
 	pitch = 0.0
 	lens_shift = 0.0
 	_apply()
@@ -643,6 +648,7 @@ func _run_selftest() -> void:
 	pos = Vector3(1, 2, 3)
 	home()
 	if not pos.is_equal_approx(_spawn_pos()): fails.append("home")
+	if not is_equal_approx(yaw, _home_yaw()): fails.append("home yaw")
 
 	# back to the start pose and lens, so the shot shows the normal view
 	pos = _start_pos

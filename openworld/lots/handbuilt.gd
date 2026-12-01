@@ -10,6 +10,14 @@ extends Node3D
 ## fills D4, the walkway / shop / right building / junction / street fill E4 and the train viaduct
 ## (local d 96-120) lands in the main canyon (world d -45..45).
 ##
+## BUILDINGS: single-building scenes installed whole in their lots by openworld/lots/buildings/
+## building.gd (one child per entry, named after it; --<name>=0 builds nothing there), the same
+## region and actor files as their own scene, live-updated while the game runs (see building.gd).
+##   casino  D3  scene "tower" (the casino tower)      front south, onto the main canyon
+##   press   F3  scene "press" (THE COURIER)          front south, onto the main canyon
+## --buildings-test=<res path of a scene config>  (test) adds that building in the main canyon
+## at BUILDING_TEST_AT, for checking the live update without touching the real building files.
+##
 ## Game args (all optional):
 ##   --dropin=0             build nothing (the generated city alone, lots D4 / E4 stay empty)
 ##   --dropin-fog=ow|s1     fog the regions pre-compensate their colours for (Builder.unfog):
@@ -23,6 +31,15 @@ const Builder = preload("res://scripts/builder.gd")
 const S1Look = preload("res://scripts/look_params.gd")
 const Shim = preload("res://openworld/lots/kreuzung/world_shim.gd")
 const ChasmNear = preload("res://openworld/lots/kreuzung/chasm_near.gd")
+const Building = preload("res://openworld/lots/buildings/building.gd")
+
+## name, scene config, lot (Plan.HANDBUILT_LOTS), front direction (the building scene's south face
+## turns to face this way)
+const BUILDINGS := [
+	{"name": "casino", "scene": "res://tower/scene.gd", "lot": "D3", "front": "south"},
+	{"name": "press", "scene": "res://press/scene.gd", "lot": "F3", "front": "south"},
+]
+const BUILDING_TEST_AT := Vector3(-150.0, 0.0, 0.0)   ## main canyon at the C|D crossing (x, y, z)
 
 const REGION_DIR := "res://cornertest/regions/"
 ## cornertest's REGIONS order (cornertest/scene.gd) without the backdrop (sky, far_city) and the
@@ -35,10 +52,21 @@ const DROP_X := 0.0        ## world x of scene 1's local origin (canyon centre x
 const DROP_D := -137.0     ## world d (north) of scene 1's camera; world z = -d
 
 var place  ## world_shim.gd (Node3D)
+var buildings: Array = []  ## building.gd nodes
 var timings: Dictionary = {}
 
 
 func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
+	var list: Array = BUILDINGS.duplicate()
+	if opts.has("buildings-test"):
+		list.append({"name": "watchtest", "scene": String(opts["buildings-test"]), "at": BUILDING_TEST_AT, "front": "south"})
+	for cfg in list:
+		if String(opts.get(String(cfg["name"]), "1")) == "0":
+			continue
+		var bn = Building.new()
+		add_child(bn)
+		bn.setup(mats, opts, cfg)
+		buildings.append(bn)
 	if String(opts.get("dropin", "1")) == "0":
 		return
 	var t0 := Time.get_ticks_msec()
@@ -132,6 +160,9 @@ func _print_extent(r: String, node: Node3D) -> void:
 ## Called after every city rebuild (layer heights may have changed): only move, never rebuild.
 func on_city_rebuilt() -> void:
 	_place()
+	for bn in buildings:
+		if is_instance_valid(bn):
+			bn.on_city_rebuilt()
 
 
 func _place() -> void:

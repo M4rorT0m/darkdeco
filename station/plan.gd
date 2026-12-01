@@ -1,7 +1,7 @@
 extends RefCounted
 ## THE PLAN of scene "station": MERIDIAN, a broad old-school DEPARTMENT STORE with a small
 ## RAILWAY STATION ("STATION WEST") at its foot. A straight tunnel runs through the whole building
-## along x at L1; two of the game's own trains (scene 1's streamliner, scripts/actors/train.gd)
+## along x at L2; two of the game's own trains (scene 1's streamliner, scripts/actors/train.gd)
 ## drive through it and stop in the station hall. Statics only; every other script of the scene
 ## preloads this file. Copied from blank/ (blank/plan.gd explains the conventions).
 ##
@@ -14,8 +14,9 @@ extends RefCounted
 ##                            roof, corner towers ending in light columns, gargoyles (Chrysler).
 ##   placement .............. lot F4 of the open world, across the 90 m main canyon from THE
 ##                            COURIER (F3), the front turned to face it: from the Courier's
-##                            doorstep at L4 one looks straight across at the arcade and, down
-##                            the face, at the lit station at L1 (the face between is kept calm).
+##                            doorstep at L4 one looks straight across the bridge at the arcade
+##                            and, with the lens shifted fully down beside the bridge, at the lit
+##                            station at L2 (the lowest layer the lens test shows it clearly).
 ##   silhouette ............. a block of one lot (114 m), eaves at L6; a steep dark hipped roof
 ##                            over it; two square corner TOWERS on the front corners, full height,
 ##                            rising above the roof in two steps and ending in lit LIGHT COLUMNS;
@@ -29,9 +30,10 @@ extends RefCounted
 ##                               round arches on heavy piers, tower to tower; behind it the store's
 ##                               real front (the inner wall) with a great glowing portal and two
 ##                               glowing show windows each side, their light falling through the
-##                               arches; a ledge with a landing outside; the walk runs through
-##                               both towers (an archway each) onto stubs on the side faces; from
-##                               the landing THE LINK, a street across the main canyon;
+##                               arches; in front THE PLAZA on two giant stepped brackets and a
+##                               flat arch, with lanterns, benches, a stand and people; the walk
+##                               runs through both towers onto stubs on the side faces; from the
+##                               plaza THE BRIDGE, a broad street across the main canyon;
 ##                            3. the pier front above: a close even row of slim stone piers, dark
 ##                               recessed glass; gargoyles on the string course over each pier;
 ##                            4. the towers with their light columns, one carrying a vertical
@@ -39,9 +41,9 @@ extends RefCounted
 ##                            5. at the foot, small: the station colonnade with STATION WEST, the
 ##                               tunnel (28 x 30 m) with its portals, the trains on 150 m of track.
 ##   human-scale places ..... the arcade walk at L4 (the city's walkway layer, like THE COURIER's
-##                            entrance): the ledge and centre landing, the inner portal, the
-##                            tower archways and two stub heads for later bridges (east, west),
-##                            the link to the Courier's doorstep; the station platforms at L1.
+##                            entrance): the plaza, the inner portal, the tower archways and two
+##                            stub heads for later bridges (east, west), the bridge to the
+##                            Courier's doorstep; the station platforms at L2.
 ##   what is lit ............ the inner portal and four inner show windows (painted light through
 ##                            the arches onto piers, soffit, floor and ledge), MERIDIAN over the
 ##                            centre arch, the blade sign, the globe's meridians, five pier-front
@@ -53,8 +55,8 @@ extends RefCounted
 ## HEIGHTS from the open world's layer stack (OpenPlan.layer_y). Defaults (gap 80, depth 450):
 ## ground -450, L1 0, L2 80, L3 144, L4 244, L5 316, L6 412, L7 480, L8 568.
 ## SIZE: one lot: every solid inside x +-LOT_X / 2 = 60 and d +-LOT_D / 2 = 60, except named
-## add-ons: the arcade's ledge, landing and the two walkway stub heads at L4 (into the side
-## canyons, for later bridges), THE LINK across the main canyon, the gargoyles' heads (about 3 m
+## add-ons: THE PLAZA (to o 86) with its brackets, the two walkway stub heads at L4 (into the
+## side canyons, for later bridges), THE BRIDGE across the main canyon, the gargoyles' heads (about 3 m
 ## past the lot) and the track STUBS, which carry the deck and its two tracks out of both mouths to
 ## x = +-STUB_X on one slim pier each (STUB_PIER_X, mid canyon).
 ##
@@ -65,13 +67,14 @@ extends RefCounted
 ##                                      north, east and west faces and of the front below the store
 ##                                      (regions/body.gd)
 ##   portals  the two mouth frames, the track stubs and piers, the rails (regions/portals.gd)
-##   station  the colonnade on the front at L1, the sign, the platforms, the hall's glass back
+##   station  the colonnade on the front at L2, the sign, the platforms, the hall's glass back
 ##            wall, platform-end railings and the hall's painted light (regions/station.gd)
 ##   store    the store front between the towers from the shop band to the cornice: the arcade
 ##            (arch wall, walk floor, inner wall with portal and show windows, painted light),
-##            ledge, landing, stubs and railings, the centre pavilion, the sign, the string course
+##            the stub heads, the centre pavilion, the sign, the string course
 ##            with its gargoyles, the pier front, the blade sign (regions/store.gd)
-##   link     THE LINK: the street from the landing across the main canyon (regions/link.gd)
+##   plaza    THE PLAZA, its brackets and flat arch, THE BRIDGE, paving, kerbs, all the L4
+##            railings, lanterns, benches and the stand (regions/plaza.gd)
 ##   top      top_y0() .. the towers' caps: the hipped roof, the towers' steps and light columns,
 ##            the pavilion's gable and the globe (regions/top.gd)
 ## The arcade walk is a void in the body (walk_voids()): the body's core and tower shafts are built
@@ -95,7 +98,7 @@ const LIT_HOT := Color("#f6c27a")
 const EDGE := Color("#6f8b93")
 
 ## Layers (indices into OpenPlan.layer_y).
-const DECK_LAYER := 0          ## L1: the track deck (the station sits at the building's foot)
+const DECK_LAYER := 1          ## L2: the track deck (chosen by the lens test from the Courier's doorstep)
 const STORE_LAYER := 3         ## L4: the store's entrance (the layer of the city's walkways)
 const TOP_LAYER := 5           ## L6: the eaves (seam body | top)
 const FOOT_GAP := 16.0         ## the foot | body seam lies this far below the deck
@@ -185,13 +188,42 @@ const SHOW_SPRING_UP := 22.0
 ## The store's real front on the inner wall, behind the arches: [hw, outer layer hw, spring up, sill up].
 const INNER_PORTAL := [6.0, 7.5, 17.0, 0.0]
 const INNER_SHOW := [3.3, 4.3, 14.0, 1.5]
-## Outside: the ledge along the front, the landing at the centre, the walkway stub heads.
-const LEDGE_OUT := 62.5        ## the ledge's open edge (o), 5 m out of the arch wall
-const LANDING := [14.0, 68.0]  ## the centre landing: half width (x), open edge (o)
-## THE LINK (regions/link.gd): the street across the main canyon from the landing to THE COURIER's
-## doorstep: [half width (x), end (o)]. In this design scene it simply ends in the air.
-const LINK := [5.0, 154.0]   ## 154 = lot edge 60 + canyon 90 + the Courier's face 12 m inside its lot - its doorstep 8
+## Outside: the walkway stub heads on the side faces (the plaza and the bridge: below).
 const SIDE_STUB_X := 75.0      ## the east / west stub heads end here (|x|), mid side canyon
+## THE PLAZA (regions/plaza.gd): the public place at the entrance level in front of the arcade,
+## tower to tower and round the towers' front corners into the side stub heads (one walkable
+## surface), carried by ONE form: two giant stepped brackets off the towers' fronts with the
+## plaza's front fascia between them as a flat arch, a frame round the station below.
+const PLAZA_HX := 62.0         ## half width (x): 3.5 m past the towers' outer faces (58.5)
+const PLAZA_OUT := 86.0        ## its open front edge (o): 28.5 m out of the arch wall
+const PLAZA_T := 2.5           ## slab thickness
+const BRACKET_X := [46.5, 61.5]   ## the brackets' x range (|x|), under the towers' fronts
+const BRACKET_STEPS := [[86.0, 15.0], [79.0, 28.0], [72.0, 42.0], [65.0, 58.0]]   ## [out to o, depth below the plaza]
+const ARCH_DEPTH := [4.5, 15.0]    ## the flat arch (front fascia): depth below the plaza at the centre / at the brackets
+const ARCH_T := 4.0            ## its thickness (o), back from the front edge
+## THE BRIDGE: a broad street from the plaza's front edge across the rest of the main canyon to
+## THE COURIER's doorstep, no piers. In this design scene it simply ends in the air.
+const BRIDGE_HW := 7.5         ## half width (x): 15 m
+const BRIDGE_END := 154.0      ## its end (o) = the doorstep's edge: lot edge 60 + canyon 90 + the Courier's face 12 m in its lot - its doorstep 8
+const BRIDGE_T := 1.8          ## deck thickness
+const PAVE := 6.0              ## the paving squares (m), one pattern over plaza and bridge
+## The furniture: tall lanterns on plinths [x, o] (the same kind on the plaza and along the
+## bridge; the last pair stands at the Courier's end), benches [x, o, yaw], the stand.
+const LANTERNS := [[-10.5, 84.4], [10.5, 84.4], [-36.0, 84.4], [36.0, 84.4],
+	[-6.3, 108.0], [6.3, 108.0], [-6.3, 130.0], [6.3, 130.0], [-6.3, 151.6], [6.3, 151.6]]
+const LANTERN_H := 5.8         ## the lantern's top above the floor
+const BENCHES := [[-23.0, 82.0, 0.0], [23.0, 82.0, 0.0], [-47.0, 76.0, 0.0]]
+const KIOSK := [45.0, 73.0]    ## the stand's centre (x, o); it faces +o (toward the bridge)
+const KIOSK_SIZE := [5.0, 3.2, 3.3]   ## width (x), depth (o), height
+## The people (station/actors/plaza_people.gd): [x, o, yaw (rad, 0 = facing +o, toward the
+## Courier), walk phase (-1 = standing)].
+const PLAZA_FIGURES := [
+	[-2.4, 63.2, 1.28, -1.0], [0.4, 64.4, -2.03, -1.0], [2.4, 62.3, PI, 0.3],   # at the centre arch
+	[43.8, 76.4, 2.55, -1.0], [46.4, 76.7, -2.55, -1.0],                         # at the stand
+	[-2.6, 112.0, 0.0, 0.1], [3.1, 126.0, PI, 0.6],                              # crossing the bridge
+	[-30.0, 85.2, 0.0, -1.0],                                                    # at the rail, looking down
+	[-17.0, 71.0, 2.76, 0.8],                                                    # crossing the plaza
+	[5.2, 89.5, -1.37, -1.0]]                                                    # waiting at the bridge's head
 const TOWER_ARCH_H := 26.0     ## the archway through each tower, above the entrance level
 ## The centre pavilion and its gable (the gable and the globe: regions/top.gd).
 const PAV_X := 14.0            ## half width

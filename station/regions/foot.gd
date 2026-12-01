@@ -1,5 +1,5 @@
 extends "res://station/kit.gd"
-## Part "foot" of scene "station": ground_y() .. body_y0() (just under the station at L1), the root
+## Part "foot" of scene "station": ground_y() .. body_y0() (just under the station at L2), the root
 ## down into the clouds. Dark, plain and heavy: a chamfered plinth, a core with square corner
 ## piers and buttress piers on every face (under the body's major piers), and a string course under
 ## the body. No light. It follows the body's broad plan (HALF_X x HALF_D).

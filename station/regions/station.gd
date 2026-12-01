@@ -1,5 +1,5 @@
 extends "res://station/kit.gd"
-## Part "station" of scene "station": the station hall at L1 (the building's foot) and its front. Plan: station/plan.gd.
+## Part "station" of scene "station": the station hall at L2 (DECK_LAYER) and its front. Plan: station/plan.gd.
 ##
 ## FORM
 ##   colonnade  the front (south) face of the hall: one giant framed composition. Two broad pylons

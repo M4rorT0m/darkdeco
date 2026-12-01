@@ -2,7 +2,7 @@ extends "res://station/kit.gd"
 ## Part "store" of scene "station": MERIDIAN's front on the south face between the two towers,
 ## from the base course under the entrance level (L4) up to the cornice under the eaves, and the
 ## arcade's walkways at L4. Plan: station/plan.gd (STORE_*, WALK_*, ARCH_*, SHOW_*, INNER_*,
-## LEDGE_OUT, LANDING, LINK, SIDE_STUB_X, PAV_*, PIER_*, LIT_BAYS, BLADE_H, GARG_LEN).
+## SIDE_STUB_X, PAV_*, PIER_*, LIT_BAYS, BLADE_H, GARG_LEN).
 ## The body builds its core round the walk (S.walk_voids()); this part builds the rest.
 ##
 ## FORM (references: Wertheim Leipziger Platz's arcade, Tietz's portal, Karstadt's piers):
@@ -12,26 +12,24 @@ extends "res://station/kit.gd"
 ##               (the centre one, the tallest, in the pavilion), behind it the INNER WALL, the
 ##               store's real front: a great arched portal (three hot doors, a lintel, warm glass
 ##               and a glazed arch) and two arched show windows each side, each behind an arch.
-##   outside     a LEDGE along the front (LEDGE_OUT), a LANDING before the centre arch (THE LINK
-##               to the Courier leaves it: regions/link.gd), a STUB HEAD on each side face beyond
-##               the tower archway (for bridges along the side canyons); short stepped corbels.
-##   railings    derived from the walkable edge: along the ledge's and landing's open edges from
-##               each tower front to the link (whose railings continue them); one run round each side stub (both sides and its end) from
-##               the tower / the passage's cheek wall. None across an arch, the walk or a route.
+##   outside     a STUB HEAD on each side face beyond the tower archway (for bridges along the side
+##               canyons) on a short stepped corbel. In front of the arcade lies THE PLAZA with
+##               THE BRIDGE to the Courier (regions/plaza.gd), which also draws all the railings:
+##               one run per side round the stub head, the plaza's side and front and the bridge.
 ##   pavilion    the middle PAV_X stands forward to PAV_FRONT and rises above the eaves (the gable
 ##               and the globe on it: regions/top.gd): the centre arch in two layers, the sign
 ##               band with MERIDIAN, above it two broad pylons round a tall dark recessed window.
 ##   string      a string course over the side arches, the soffit's front; on it over each heavy
 ##               pier a plain GARGOYLE (seat block, tapering neck, blunt head) reaching over the
-##               ledge; two more from the pavilion's shoulders.
+##               plaza; two more from the pavilion's shoulders.
 ##   pier front  above, through all storeys to the cornice: slim even stone piers, tower to tower
 ##               (behind the pavilion and the sign band left out), dark recessed glass, a few transoms; five bays
 ##               lit low (LIT_BAYS).
 ##   blade       MERIDIAN once more, stacked on the east tower's front: the quiet second sign.
 ## LIGHT (painted, no engine lights): the inner portal and show windows are tower/light.gd area
 ##   sources (arcade_k): their light falls on the walk's floor (weakly: no lit deck), the soffit,
-##   the arch wall's inner face, piers and reveals; each arch mouth is a weak source for the ledge
-##   in front of it. Every opening also lights its own reveals and sills (opening_k). The signs
+##   the arch wall's inner face, piers and reveals; each arch mouth is a weak source for the plaza
+##   in front of it (repeated in regions/plaza.gd, which builds that floor). Every opening also lights its own reveals and sills (opening_k). The signs
 ##   paint a warm glow round their letters.
 ## Axes: x east, d north (world z = -d), y up. The front plane is o = -d = world z.
 
@@ -41,7 +39,6 @@ const ARCH_SEGS := 14
 const ARCH_BANDS := [0.0, 1.0, 2.5, 5.0, 9.0]   ## the spandrels' bands over each arch (m above it)
 const DOOR_H := 7.0
 const LINTEL_H := 1.2
-const RAIL_COL := Color("#141b1f")
 const SOFFIT_T := 0.4
 const SIGN_BAND := [37.0, 46.0]     ## the sign band over the centre arch, above the entrance level
 const SIGN_HX := 24.0               ## its half width (wider than the pavilion)
@@ -70,7 +67,6 @@ func build(p_b) -> void:
 	_inner_wall()
 	_inner_glass()
 	_sign()
-	_rails()
 	_pier_front()
 	_blade()
 	_gargoyles()
@@ -165,7 +161,7 @@ func opening_k(p: Vector3, n: Vector3) -> float:
 ## The arcade's light at p: the area sources (inner windows, arch mouths), floors kept weak.
 func arcade_k(p: Vector3, n: Vector3) -> float:
 	if absf(p.x) > S.SIDE_STUB_X + 1.0 or p.y < ys - 9.0 or p.y > S.walk_top() + 1.0 \
-			or p.z < S.INNER_BACK - 0.5 or p.z > float(S.LANDING[1]) + 1.0:
+			or p.z < S.INNER_BACK - 0.5 or p.z > S.PAV_FRONT + 1.0:
 		return 0.0
 	var k := Light.k_at(_asrcs, p, n)
 	if n.y > 0.5:
@@ -226,22 +222,8 @@ func _floor_and_soffit() -> void:
 func _outside() -> void:
 	var psh := Callable(self, "pier_col")
 	var fl := Callable(self, "floor_col")
-	var w := S.TOWER_X
-	var lo := S.LEDGE_OUT
-	var lw: float = S.LANDING[0]
-	var lout: float = S.LANDING[1]
-	fbox(-w, w, ys - 2.0, ys, S.ARCH_FRONT, lo, fl, 2.0)
-	fbox(-lw, lw, ys - 2.0, ys, S.PAV_FRONT - 0.1, lout, fl, 2.0)
-	# corbels: under the ledge at every heavy pier, under the landing
-	for xc in _pier_centres():
-		fbox(xc - 2.0, xc + 2.0, ys - 7.0, ys - 2.0, S.ARCH_FRONT - 0.1, S.ARCH_FRONT + 3.0, psh, 1.5)
-	for sx in [-1.0, 1.0]:
-		for xc in [5.0, 11.0]:
-			var a: float = sx * (xc - 2.0)
-			var e: float = sx * (xc + 2.0)
-			fbox(minf(a, e), maxf(a, e), ys - 9.0, ys - 2.0, S.PAV_FRONT - 0.1, S.PAV_FRONT + 4.0, psh, 1.5)
-			fbox(minf(a, e), maxf(a, e), ys - 5.0, ys - 2.0, S.PAV_FRONT + 4.0, S.PAV_FRONT + 6.5, psh, 1.5)
 	# the side stub heads: out of each tower archway to mid side canyon, with a stepped corbel
+	# (the plaza in front of the arcade and its railings: regions/plaza.gd)
 	for sx in [-1.0, 1.0]:
 		var xa: float = sx * (S.HALF_X + S.TOWER_OUT - 0.1)
 		var xb: float = sx * S.SIDE_STUB_X
@@ -488,38 +470,7 @@ func _halo(cen: Vector3, hw: float, hv: float, m: float, alpha: float) -> void:
 # -------------------------------------------------------------------------------------------
 # railings (from the walkable edges)
 
-## Two runs along the ledge and the landing, from each tower's front to the link's side, where
-## the link's own railings (regions/link.gd) continue them (no rail across an arch: the arch wall
-## is the walk's front; none across the link). One run round each side stub from the tower /
-## the cheek wall, its end closed until a bridge exists.
-func _rails() -> void:
-	var r := 0.15
-	var w := S.TOWER_X - r
-	var tf := S.HALF_D + S.TOWER_OUT + 0.05
-	var lo := S.LEDGE_OUT - r
-	var lw: float = float(S.LANDING[0]) - r
-	var lout: float = float(S.LANDING[1]) - r
-	var bw: float = float(S.LINK[0]) - r
-	# west half and east half: they stop where the link's railings (regions/link.gd) take over
-	_rail([Vector2(-w, tf), Vector2(-w, lo), Vector2(-lw, lo), Vector2(-lw, lout), Vector2(-bw, lout)])
-	_rail([Vector2(bw, lout), Vector2(lw, lout), Vector2(lw, lo), Vector2(w, lo), Vector2(w, tf)])
-	for sx in [-1.0, 1.0]:
-		var x0: float = sx * (S.HALF_X + S.TOWER_OUT + 0.05)
-		var x1: float = sx * (S.SIDE_STUB_X - r)
-		var zs := S.WALK_OUT - r
-		var zn := S.INNER_BACK + r
-		_rail([Vector2(x0, zs), Vector2(x1, zs), Vector2(x1, zn), Vector2(x0, zn)])
-
-
-func _rail(pts: Array) -> void:
-	var path := PackedVector3Array()
-	for p in pts:
-		path.append(Vector3(p.x, ys, p.y))
-	b.railing(path, RAIL_COL, {"height": 1.1, "spacing": 1.6, "post_w": 0.09, "rail_w": 0.1, "rail_h": 0.08})
-	var s := ""
-	for p in pts:
-		s += " (%.1f, %.1f)" % [p.x, -p.y]
-	print("[station store] railing at y %.1f, (x, d):%s" % [ys, s])
+## The railings of the stub heads, the plaza and the bridge are one run per side: regions/plaza.gd.
 
 
 # -------------------------------------------------------------------------------------------

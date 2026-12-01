@@ -1,5 +1,5 @@
 extends "res://station/kit.gd"
-## Part "body" of scene "station": body_y0() (just under the station at L1) .. top_y0() (the eaves
+## Part "body" of scene "station": body_y0() (just under the station at L2) .. top_y0() (the eaves
 ## at L6), the department store's broad block (the store front itself is regions/store.gd, the
 ## station regions/station.gd, the mouths regions/portals.gd, the roof and the towers' heads
 ## regions/top.gd). Plan: station/plan.gd.

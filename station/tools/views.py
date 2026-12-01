@@ -36,13 +36,13 @@ W, F, U0 = 1672.0, 1000.0, 530.0                     # = scripts/builder.gd
 # = station/plan.gd (only used to aim the cameras)
 HALF_X = 57.0
 HALF_D = 57.0
-DECK_LAYER = 0
+DECK_LAYER = 1
 STORE_LAYER = 3
 TOP_LAYER = 5           # the eaves
 TOWER_ABOVE = 65.0      # the towers' caps above the eaves
 TOWER_C = (-52.25, -52.25)    # the west tower's centre (x, d)
 WALK_D = -48.5          # the arcade walk's middle (d)
-LINK_END = -154.0       # the link's far end (d): the Courier's doorstep edge
+LINK_END = -154.0       # the bridge's far end (d): the Courier's doorstep edge
 COURIER_D = -148.0      # standing on the Courier's doorstep (d)
 TUN_D = 0.0
 TUN_H = 30.0
@@ -90,19 +90,20 @@ def views(gap, depth):
         ("east_full", pose_for((0, mid, 0), -90, far), "from the east (the east mouth)"),
         ("north_full", pose_for((0, mid, 0), 180, far), "from the north"),
         ("courier_eye", (0.0, store + EYE, -COURIER_D, 0, 0), "from the Courier's doorstep at eye height (d -148), looking at the store"),
-        ("courier_down", (0.0, store + EYE, -COURIER_D, 0, 38), "the same, lens shifted down 38 deg: the station far below"),
-        ("courier_station", (0.0, store + EYE, -COURIER_D, 0, 66), "the same in the FREE lens pitched 66 deg down (the style lens cannot shift that far): the station below",
-         DEFAULT_TRAIN + ["--free"]),
+        ("courier_down", (-13.0, store + EYE, 153.6, 0, 80), "on the Courier's doorstep beside the bridge, the style lens at its greatest downward shift: the station far below",
+         DEFAULT_TRAIN),
+        ("plaza_stand", (39.0, store + EYE, 81.0, 20, 0), "on the plaza by the stand, looking at the arcade"),
+        ("bridge_mid", (3.0, store + EYE, 120.0, 0, 0), "mid-bridge at eye height, looking at the store"),
         ("store_front", pose_for((0, store + 80, FRONT_OUT), 0, 240), "the store front, tower to tower, from ~240 m"),
         ("arcade", pose_for((0, store + 18, FRONT_OUT), 0, 150), "the arcade at L4 from ~150 m"),
         ("walk_inside", (-40.0, store + EYE + 3.0, -WALK_D, 90, 0), "inside the arcade walk, looking east along it"),
         ("tower_arch", pose_for((-HALF_X - 6, store + 10, WALK_D), 60, 80), "the west tower's archway and its walkway stub"),
         ("gable_globe", pose_for((0, eaves + 40, FRONT_OUT), 0, 170, pitch=-6), "the centre gable with the globe"),
-        ("bridge_far", pose_for((0, store - 20, -100), 90, 420), "far side view: the link as a thin band, the store behind"),
-        ("l4_far", pose_for((0, store, -60), 30, 420), "far view at L4: ledge, link and side stubs"),
-        ("station_front", pose_for((0, deck + 18, FRONT_OUT), 0, 200), "the station front at L1 from ~200 m"),
+        ("bridge_far", pose_for((0, store - 20, -100), 90, 420), "far side view: plaza and bridge as thin bands, the store behind"),
+        ("l4_far", pose_for((0, store, -60), 30, 420), "far view at L4: plaza, brackets, bridge and side stubs"),
+        ("station_front", pose_for((0, deck + 18, FRONT_OUT), 0, 200), "the station front at L2 from ~200 m"),
         ("mouth_west", (-HALF_X - 200.0, deck + 15.0, -TUN_D, 90, 0), "from the west along the tunnel axis"),
-        ("stub_se", pose_for((HALF_X + 15, deck + 4, TUN_D), -28, 160), "the east stub from the south-east at L1, a train on it",
+        ("stub_se", pose_for((HALF_X + 15, deck + 4, TUN_D), -28, 160), "the east stub from the south-east at L2, a train on it",
          ["--train-x=%g" % TRAIN_STAND, "--train2-x=74"]),
         ("hall_both", (-33.0, plat + 14.0, 49.0, 22, 14), "inside the hall: both trains standing"),
         ("train_mouth", pose_for((-HALF_X, deck + 10, TUN_D), 55, 150), "the south train leaving by the west mouth",

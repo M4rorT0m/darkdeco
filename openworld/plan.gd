@@ -37,7 +37,11 @@ const SPAWN_X := -225.0
 ## house THE COURIER (scene "press"), two lots east of it on the north side of the main canyon:
 ## F3's generated tower carried only three stair-door runs on its east face (L3-L5) that no
 ## bridge reached, so the spawn network loses nothing.
-const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3"]
+## F4 (user decision, 2026-12-01): the MERIDIAN department store with STATION WEST at its foot
+## (scene "station"), across the main canyon from THE COURIER, its front turned north to face it;
+## its bridge at L4 lands on the Courier's doorstep. F4's generated tower was capped at L4 and
+## carried one deck there.
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4"]
 ## Per-lot overrides of the upper setback rule (gen/massing.gd _upper_setback): "k" = the gap
 ## above layer k it sits in, "y" = an exact height, "w"/"e"/"s"/"n" = setback (m) of that face,
 ## "off" = no setback. Type and footprint below the setback stay as generated.
@@ -88,6 +92,7 @@ const DISTRICTS := {
 	"Maschinenhalle": {"lots": ["B5", "C5"], "layers": [0, 1]},
 	"Hangar": {"lots": ["G4"], "layers": [1, 4, 7]},
 	"Zeitung": {"lots": ["F3"], "layers": []},   # THE COURIER (hand-built): the name only (HUD)
+	"Kaufhaus": {"lots": ["F4"], "layers": []},   # MERIDIAN and STATION WEST (hand-built): the name only (HUD)
 }
 
 const PITCH := LOT + SIDE                                    # 150

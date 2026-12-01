@@ -52,6 +52,10 @@ const LAMP_Y := 9.72
 const LAMP_D := 76.62
 
 var b
+## The FAR LAYERS (towers F1 .. F6, x 136 .. 258) are this canvas's own painted distance. The open
+## world sets this to false (openworld/lots/handbuilt.gd): there the real city stands behind the
+## street, and those towers would stand in the main canyon in front of lot F4.
+var far_towers := true
 
 
 func build(builder) -> void:
@@ -71,7 +75,8 @@ func build(builder) -> void:
 	_block_d()
 	_tower_n1()
 	_tower_n2()
-	_far_towers()
+	if far_towers:
+		_far_towers()
 	b.light = prev_light
 	b.anchor("street_floor_y", Y_ST)
 	b.anchor("street_lamp", W(LAMP_X, LAMP_Y, LAMP_D))

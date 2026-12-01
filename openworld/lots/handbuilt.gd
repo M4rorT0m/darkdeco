@@ -25,6 +25,8 @@ extends Node3D
 ##   --dropin-chasm=0|b|deep|b+deep|all   cornertest's canyon towers (default 0: the map supplies them)
 ##   --dropin-actors=0      no train / people
 ##   --dropin-nav=1         also build cornertest's colliders (nav region)
+##   --dropin-far=1         also build the east street's own far towers F1 .. F6 (default 0: they
+##                          stand in the main canyon in front of lot F4; the map supplies the distance)
 
 const Plan = preload("res://openworld/plan.gd")
 const Builder = preload("res://scripts/builder.gd")
@@ -38,6 +40,7 @@ const Building = preload("res://openworld/lots/buildings/building.gd")
 const BUILDINGS := [
 	{"name": "casino", "scene": "res://tower/scene.gd", "lot": "D3", "front": "south"},
 	{"name": "press", "scene": "res://press/scene.gd", "lot": "F3", "front": "south"},
+	{"name": "store", "scene": "res://station/scene.gd", "lot": "F4", "front": "north"},
 ]
 const BUILDING_TEST_AT := Vector3(-150.0, 0.0, 0.0)   ## main canyon at the C|D crossing (x, y, z)
 
@@ -97,6 +100,9 @@ func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
 				push_error("[dropin] region '%s' failed to load - skipped" % r)
 				continue
 			inst = scr.new()
+			# the street's own far towers stand in the main canyon in front of F4: the map supplies the distance
+			if r == "east_street" and String(opts.get("dropin-far", "0")) == "0":
+				inst.set("far_towers", false)
 		_build_region(r, inst)
 	if opts.has("dropin-nav"):
 		var nav = load(REGION_DIR + "nav.gd")

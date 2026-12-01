@@ -15,9 +15,13 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   | undercity | `undercity/` (notes: `undercity/DESIGN.md`) | playable WIP |
   | interior | `interior/` (notes: `interior/DESIGN.md`) | playable WIP, the murder room |
 | openworld | `openworld/` (concept: `docs/OFFENE_STADT.html`) | the new foundation: a to-scale skeleton city to fly through (key 7) |
-| tower | `tower/` | WIP: one building, the casino tower (key 8) |
-| press | `press/` | WIP: one building, the newspaper house (key 9) |
+| tower | `tower/` | WIP: one building, the casino tower (scene menu, M) |
+| press | `press/` | WIP: one building, the newspaper house (scene menu, M) |
 | blank | `blank/` | template: an empty building to copy for a new building (no key, `--scene=blank`; `docs/BUILDING_GUIDE.md`) |
+| backdrop | `backdrop/` | five plain background buildings in a lineup (scene menu, M) |
+| station | `station/` | WIP: one building, the department store MERIDIAN with STATION WEST at its foot; installed in open-world lot F4 (scene menu, M) |
+| station_hall | `station_hall/` (notes: `station_hall/DESIGN.md`) | WIP: inside STATION WEST, walkable, a rail camera (scene menu, M) |
+| powerplant | `powerplant/` | WIP: the power plant, a megastructure on the city's outskirts (scene menu, M) |
 - **Shared framework** (be careful, both people depend on it): `scripts/*.gd`,
   `scripts/actors/*` (player, person_rig, people, mocap gait clips), `shaders/`.
 - **Docs:**

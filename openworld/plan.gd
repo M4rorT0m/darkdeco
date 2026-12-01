@@ -10,8 +10,7 @@ extends RefCounted
 ## the towers run down tune.depth metres to the ground (ground_y()); a cloud deck (bank 0) far
 ## down hides where the city ends. Above the top layer the crowns rise into a thin veil (bank 1).
 ## Thirds of the stack are the zones: 0 lower, 1 middle, 2 top.
-## The old three-level functions (level_y / level_at / level_name / district_levels, tune.gap)
-## are SHIMS kept only until every consumer uses layers; do not use them in new code.
+## Which lot carries which layers, its stair doors and lift shafts: gen/massing.gd.
 
 const LOT := 120.0
 const SIDE := 30.0          # side canyon width
@@ -24,17 +23,21 @@ const OUTER_RINGS := 3
 const LAYER_COUNT := 8
 const LAYER_STEPS := [1.0, 0.8, 1.25, 0.9, 1.2, 0.85, 1.1]   # gap above layer i, x tune.layer_gap
 const SPAWN_LAYER := 3
-## The spawn stands on a guaranteed bridge across the main canyon between D3 and D4 (it exists
-## at SPAWN_LAYER and at the top layer): the centre of column D, the middle of the main canyon.
-const SPAWN_X := -75.0
+## The spawn stands on a guaranteed bridge across the main canyon between C3 and C4 (it exists
+## at SPAWN_LAYER and at the top layer): the centre of column C, the middle of the main canyon.
+const SPAWN_X := -225.0
+## Hand-built lots (openworld/lots/**, installed by gen/city_gen.gd): the generator leaves them
+## empty (spec type "handbuilt": no solids, no layers; no decks, stairs, lifts, docks, labels,
+## figures, and no bridge lands on them). The hand-built walkway sits on layer_y(SPAWN_LAYER).
+const HANDBUILT_LOTS := ["D4", "E4"]
 const SPAWN_D := 0.0
 const SPAWN_BRIDGE_W := 6.0
-const DISTRICTS := {        # "layers": walkable layer indices 0..LAYER_COUNT-1 ("levels" = old shim)
-	"Kreuzung": {"lots": ["D3", "E3", "D4", "E4"], "layers": [2, 3, 4], "levels": [0, 1]},
-	"Kasino": {"lots": ["G1"], "layers": [6, 7], "levels": [1, 2]},
-	"Mordhaus": {"lots": ["B2"], "layers": [4], "levels": [1]},
-	"Maschinenhalle": {"lots": ["B5", "C5"], "layers": [0, 1], "levels": [0]},
-	"Hangar": {"lots": ["G4"], "layers": [1, 4, 7], "levels": [0, 1, 2]},
+const DISTRICTS := {        # "layers": walkable layer indices 0..LAYER_COUNT-1
+	"Kreuzung": {"lots": ["D3", "E3", "D4", "E4"], "layers": [2, 3, 4]},
+	"Kasino": {"lots": ["G1"], "layers": [6, 7]},
+	"Mordhaus": {"lots": ["B2"], "layers": [4]},
+	"Maschinenhalle": {"lots": ["B5", "C5"], "layers": [0, 1]},
+	"Hangar": {"lots": ["G4"], "layers": [1, 4, 7]},
 }
 
 const PITCH := LOT + SIDE                                    # 150
@@ -44,14 +47,15 @@ const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 ## layer_gap = base spacing of the walkable layers (m), depth = how far the towers run down
 ## below layer 0 to the ground, veil_up = how far above the top layer the upper veil sits,
-## decor = 0 show / 1 hide / 2 highlight the decoration-only buildings. "gap" is a dead shim.
-## Live tuning values. Command line: --ow-gap=200, --ow-seed=3, --ow-labels=0, ...
-## Clouds (gen/clouds.gd), one translucent deck per haze bank, placed by bank(i): --ow-clouds=0
-## turns the cloud pass off, cloud_cover 0..1 (share of the deck that is cloud, the rest are gaps),
+## decor = 0 show / 1 hide / 2 highlight the decoration-only buildings.
+## bank_* = the deep haze bank (bank(0)); the upper veil uses fixed fractions of it.
+## Live tuning values. Command line: --ow-layer_gap=100, --ow-depth=600, --ow-seed=3, --ow-labels=0, ...
+## Clouds (gen/clouds.gd), one translucent deck per haze bank, placed by bank(i): OFF by default
+## for now (to be refined later; the haze banks do the job alone), --ow-clouds=1 turns them on, cloud_cover 0..1 (share of the deck that is cloud, the rest are gaps),
 ## cloud_height = how far the billows rise above the bank centre (m), cloud_scale = big lobe size
 ## (m), cloud_density = extinction per m inside the cloud (opacity), --ow-perf prints the GPU time.
-static var tune := {"layer_gap": 80.0, "depth": 450.0, "veil_up": 180.0, "decor": 0, "gap": 280.0, "bank_density": 0.009, "bank_half": 55.0, "bank_soft": 40.0, "base_density": 0.0007, "seed": 1, "labels": true,
-		"clouds": true, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false}
+static var tune := {"layer_gap": 80.0, "depth": 450.0, "veil_up": 180.0, "decor": 0, "bank_density": 0.03, "bank_half": 200.0, "bank_soft": 190.0, "base_density": 0.0008, "seed": 1, "labels": true,
+		"clouds": false, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false}
 static var _inited := false
 
 
@@ -119,6 +123,11 @@ static func lot_at(x: float, d: float) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## True for the hand-built lots (HANDBUILT_LOTS).
+static func is_handbuilt(c: int, r: int) -> bool:
+	return HANDBUILT_LOTS.has(lot_name(c, r))
+
+
 ## District name of a grid lot, "" if none.
 static func district_of(c: int, r: int) -> String:
 	var n := lot_name(c, r)
@@ -128,14 +137,6 @@ static func district_of(c: int, r: int) -> String:
 		if (DISTRICTS[k]["lots"] as Array).has(n):
 			return k
 	return ""
-
-
-## Walkable level indices of the lot's district, [] if none.
-static func district_levels(c: int, r: int) -> Array:
-	var k := district_of(c, r)
-	if k == "":
-		return []
-	return (DISTRICTS[k]["levels"] as Array).duplicate()
 
 
 ## Height of walkable layer i (0..LAYER_COUNT-1). Layer 0 is at y 0.
@@ -191,42 +192,20 @@ static func district_layers(c: int, r: int) -> Array:
 
 
 ## Cloud / haze bank i: (y_centre, half thickness, density per m, soft edge).
-## 0 = the deep cloud deck two thirds of the way down to the ground (it hides the end),
-## 1 = the thin veil above the top layer.
+## 0 = the deep cloud deck two thirds of the way down to the ground: a thick bank with a long
+##     soft ramp (bank_half / bank_soft / bank_density), so the towers fade gradually on the way
+##     down and the ground under it is never seen. Its centre is also the cloud deck's centre.
+## 1 = the thin veil veil_up above the top layer (fixed fractions of bank 0's values).
 static func bank(i: int) -> Vector4:
 	var half := float(tune["bank_half"])
 	var dens := float(tune["bank_density"])
-	var soft := float(tune["bank_soft"])
+	var soft := minf(float(tune["bank_soft"]), half)
 	if i <= 0:
-		return Vector4(ground_y() * 0.67, half, dens, soft)
-	return Vector4(top_y() + float(tune["veil_up"]), half * 0.7, dens * 0.5, minf(soft, half * 0.7))
-
-
-# --- SHIMS for the old three-level model (remove once nothing calls them) -----------------
-
-## shim: 0 = ground, 1 = the spawn layer, 2 = the top layer.
-static func level_y(i: int) -> float:
-	if i <= 0:
-		return ground_y()
-	if i == 1:
-		return layer_y(SPAWN_LAYER)
-	return top_y()
-
-
-## shim: nearest of the three shim levels.
-static func level_at(y: float) -> int:
-	var best := 0
-	var bd := INF
-	for i in 3:
-		var dd := absf(level_y(i) - y)
-		if dd < bd:
-			bd = dd
-			best = i
-	return best
-
-
-static func level_name(i: int) -> String:
-	return ["ground", "mid", "top"][clampi(i, 0, 2)]
+		# keep the ground inside / below the bank whatever the depth
+		var c := ground_y() * 0.67
+		half = minf(half, absf(c) - 10.0)
+		return Vector4(c, maxf(half, 10.0), dens, clampf(soft, 1.0, maxf(half, 10.0)))
+	return Vector4(top_y() + float(tune["veil_up"]), 45.0, dens * 0.08, 35.0)
 
 
 ## Stable non-negative hash of tune.seed and the lot (also for lots outside the grid).

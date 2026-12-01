@@ -1,15 +1,23 @@
 extends RefCounted
-## Label3D lot names: flat on the four faces of every footprint, 12 m above each level's deck,
-## and flat on the roof (north up); plazas get one label on the ground. All labels hang under one
-## Node3D "labels" in the group "openworld_labels" (toggled elsewhere). Not fogged on purpose, but
-## limited to 600 m with a fade so they never shine through distant haze.
+## Label3D lot names: flat on the four faces of every footprint just above each layer the lot
+## CARRIES ("D3" with the layer "L4" as a smaller second line; district lots "D3 Kreuzung" /
+## "L4"), moved along the face out of the way of stairs and elevator shafts; one flat on the roof
+## (north up); plazas get one on the ground. All labels hang under one Node3D "labels" in the group
+## "openworld_labels" (toggled elsewhere). Not fogged on purpose, but limited to 600 m with a fade
+## so they never shine through distant haze. If two labels per face would exceed MAX_NODES, the
+## two lines share one Label3D.
 
 const Plan = preload("res://openworld/plan.gd")
 const Massing = preload("res://openworld/gen/massing.gd")
 
-const ABOVE_DECK := 12.0
+const ABOVE_DECK := 9.0        # centre of the name line above the deck
 const PROUD := 0.3
-const SUB_DROP := 9.0          # second line (district) below the lot name
+const SUB_DROP := 5.5          # second line (layer) below the name
+const NAME_PX := 80
+const SUB_PX := 44
+const PIXEL := 0.09
+const CHAR_W := 0.6            # rough glyph width in em
+const MAX_NODES := 1000
 const COL := Color("#c6cfcf")
 
 static var count := 0
@@ -23,40 +31,70 @@ static func emit(ctx: Dictionary) -> void:
 	holder.visible = bool(Plan.tune["labels"])
 	root.add_child(holder)
 	count = 0
+	# collect first: [kind, text, sub, pos, basis]
+	var walls: Array = []
+	var flats: Array = []
 	for spec: Dictionary in ctx["specs"]:
+		if String(spec.get("type", "")) == "handbuilt":
+			continue   # the hand-built lot brings its own signs
 		var name: String = spec.get("name", "")
 		var district: String = spec.get("district", "")
+		var title := name if district == "" else "%s %s" % [name, district]
 		if String(spec.get("type", "")) == "plaza" or (spec.get("solids", []) as Array).is_empty():
 			var lot := Plan.lot_rect(int(spec["c"]), int(spec["r"]))
 			var cc := lot.get_center()
-			_flat(holder, name, district, Vector3(cc.x, Plan.level_y(0) + PROUD, -cc.y))
+			flats.append([name, district, Vector3(cc.x, Plan.ground_y() + PROUD, -cc.y)])
 			continue
-		# faces, one set per level
-		for li in 3:
-			var y := Plan.level_y(li) + ABOVE_DECK
+		var w := float(title.length()) * CHAR_W * NAME_PX * PIXEL
+		for li: int in spec.get("layers", []):
+			var y := Plan.layer_y(li) + ABOVE_DECK
+			var sub := Plan.layer_label(li)
 			for fp: Rect2 in Massing.footprint_at(spec, y):
-				var c := fp.get_center()
-				_wall(holder, name, district, Vector3(c.x, y, -fp.position.y + PROUD), 0.0)        # south face
-				_wall(holder, name, district, Vector3(c.x, y, -fp.end.y - PROUD), PI)             # north face
-				_wall(holder, name, district, Vector3(fp.end.x + PROUD, y, -c.y), PI * 0.5)       # east face
-				_wall(holder, name, district, Vector3(fp.position.x - PROUD, y, -c.y), -PI * 0.5) # west face
+				for f in 4:
+					var t := Massing.free_spot(spec, fp, f, y - SUB_DROP - 3.0, y + 4.0, w)
+					if is_nan(t):
+						continue
+					var e := Massing.face_e(fp, f)
+					var pos: Vector3
+					var rot := 0.0
+					match f:
+						0:
+							pos = Vector3(t, y, -e - PROUD)
+							rot = PI
+						1:
+							pos = Vector3(t, y, -e + PROUD)
+							rot = 0.0
+						2:
+							pos = Vector3(e + PROUD, y, -t)
+							rot = PI * 0.5
+						_:
+							pos = Vector3(e - PROUD, y, -t)
+							rot = -PI * 0.5
+					walls.append([title, sub, pos, rot])
 		# roof: centre of the highest solid
 		var top := Massing.top_of(spec)
 		for s in spec["solids"]:
 			if is_equal_approx(float(s["y1"]), top):
 				var cx := (float(s["x0"]) + float(s["x1"])) * 0.5
 				var cd := (float(s["d0"]) + float(s["d1"])) * 0.5
-				_flat(holder, name, district, Vector3(cx, top + PROUD, -cd))
+				flats.append([name, district, Vector3(cx, top + PROUD, -cd)])
 				break
-	print("[labels] %d Label3D" % count)
+	var two := walls.size() * 2 + flats.size() * 2 <= MAX_NODES
+	for it in walls:
+		_wall(holder, it[0], it[1], it[2], it[3], two)
+	for it in flats:
+		_flat(holder, it[0], it[1], it[2])
+	print("[labels] %d Label3D (%d facade spots, %s)" % [count, walls.size(), "two lines" if two else "one node per spot"])
 
 
 ## Upright on a wall; rot_y turns the label's front (+z) to the face's outward normal.
-static func _wall(holder: Node3D, name: String, district: String, pos: Vector3, rot_y: float) -> void:
+static func _wall(holder: Node3D, title: String, sub: String, pos: Vector3, rot_y: float, two: bool) -> void:
 	var basis := Basis(Vector3.UP, rot_y)
-	_label(holder, name, 128, pos, basis)
-	if district != "":
-		_label(holder, district, 64, pos + basis * Vector3(0, -SUB_DROP, 0), basis)
+	if two:
+		_label(holder, title, NAME_PX, pos, basis)
+		_label(holder, sub, SUB_PX, pos + basis * Vector3(0, -SUB_DROP, 0), basis)
+	else:
+		_label(holder, title + "\n" + sub, NAME_PX, pos + Vector3(0, -SUB_DROP * 0.5, 0), basis)
 
 
 ## Lying flat, readable from above with north (-z) up.
@@ -65,14 +103,14 @@ static func _flat(holder: Node3D, name: String, district: String, pos: Vector3) 
 	_label(holder, name, 128, pos, basis)
 	if district != "":
 		# "below" the name on the page = further south = +z
-		_label(holder, district, 64, pos + Vector3(0, 0, SUB_DROP), basis)
+		_label(holder, district, 64, pos + Vector3(0, 0, 9.0), basis)
 
 
 static func _label(holder: Node3D, text: String, size: int, pos: Vector3, basis: Basis) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
-	l.pixel_size = 0.09
+	l.pixel_size = PIXEL
 	l.outline_size = 8
 	l.double_sided = false
 	l.modulate = COL

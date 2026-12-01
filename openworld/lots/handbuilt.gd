@@ -1,0 +1,113 @@
+extends Node3D
+## Hand-built lots: content that replaces generated lots (Plan.HANDBUILT_LOTS). Installed ONCE by
+## gen/city_gen.gd as its child "handbuilt" (not rebuilt with the generated city); it is told
+## after every rebuild so it can follow the layer heights.
+##
+## DROP-IN EXPERIMENT ("Kreuzung"): scene 1's PLACE, as rebuilt in closed solids by cornertest/,
+## stands in the side canyon between columns D and E, on the spawn layer, so that the real map
+## supplies everything behind it (no painted sky / far city). Scene 1's local origin (its camera
+## foot, looking north) goes to world (DROP_X, layer_y(SPAWN_LAYER), -DROP_D): the left building
+## fills D4, the walkway / shop / right building / junction / street fill E4 and the train viaduct
+## (local d 96-120) lands in the main canyon (world d -45..45).
+##
+## Game args (all optional):
+##   --dropin=0             build nothing (the generated city alone, lots D4 / E4 stay empty)
+##   --dropin-fog=ow|s1     fog the regions pre-compensate their colours for (Builder.unfog):
+##                          ow = the active open-world fog (default), s1 = scene 1's look_params
+##   --dropin-chasm=0|b|deep|b+deep|all   cornertest's canyon towers (default 0: the map supplies them)
+##   --dropin-actors=0      no train / people
+##   --dropin-nav=1         also build cornertest's colliders (nav region)
+
+const Plan = preload("res://openworld/plan.gd")
+const Builder = preload("res://scripts/builder.gd")
+const S1Look = preload("res://scripts/look_params.gd")
+const Shim = preload("res://openworld/lots/kreuzung/world_shim.gd")
+const ChasmNear = preload("res://openworld/lots/kreuzung/chasm_near.gd")
+
+const REGION_DIR := "res://cornertest/regions/"
+## cornertest's REGIONS order (cornertest/scene.gd) without the backdrop (sky, far_city) and the
+## canyon towers (chasm, optional); "chasm" marks where it is inserted when asked for.
+const PLACE := ["train_bridge", "chasm", "left_bridge", "left_building", "right_upper", "junction",
+		"walkway", "shop", "right_edge", "east_street"]
+const ACTORS := {"train": "res://cornertest/actors/train.gd", "people": "res://openworld/lots/kreuzung/people_static.gd"}
+
+const DROP_X := 0.0        ## world x of scene 1's local origin (canyon centre x -15..15 vs -14.4..14.8)
+const DROP_D := -137.0     ## world d (north) of scene 1's camera; world z = -d
+
+var place  ## world_shim.gd (Node3D)
+var timings: Dictionary = {}
+
+
+func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
+	if String(opts.get("dropin", "1")) == "0":
+		return
+	var t0 := Time.get_ticks_msec()
+	place = Shim.new()
+	place.name = "kreuzung"
+	place.mats = mats
+	add_child(place)
+	_place()
+
+	var fog_mode := String(opts.get("dropin-fog", "ow"))
+	var saved: Dictionary = Builder.fog_params
+	if fog_mode == "s1":
+		Builder.fog_params = S1Look.FOG
+	var chasm := String(opts.get("dropin-chasm", "0"))
+	for r in PLACE:
+		var inst
+		if r == "chasm":
+			if chasm == "0":
+				continue
+			if chasm == "all":
+				inst = (load(REGION_DIR + "chasm.gd") as GDScript).new()
+			else:
+				inst = ChasmNear.new()
+				inst.mode = chasm
+		else:
+			var scr = load(REGION_DIR + r + ".gd")
+			if scr == null or not (scr is GDScript) or not scr.can_instantiate():
+				push_error("[dropin] region '%s' failed to load - skipped" % r)
+				continue
+			inst = scr.new()
+		_build_region(r, inst)
+	if opts.has("dropin-nav"):
+		var nav = load(REGION_DIR + "nav.gd")
+		if nav != null and nav.can_instantiate():
+			_build_region("nav", nav.new())
+	Builder.fog_params = saved
+	var t_regions := Time.get_ticks_msec() - t0
+
+	if String(opts.get("dropin-actors", "1")) != "0":
+		for a in ACTORS:
+			var scr = load(ACTORS[a])
+			if scr == null or not scr.can_instantiate():
+				push_error("[dropin] actor '%s' failed to load - skipped" % a)
+				continue
+			var n = scr.new()
+			n.name = a.capitalize()
+			place.add_child(n)
+			n.setup(place, opts)
+	print("[dropin] Kreuzung built in %d ms (regions %d ms, fog %s, chasm %s) at %s: %s" % [
+		Time.get_ticks_msec() - t0, t_regions, fog_mode, chasm, place.position, timings])
+
+
+func _build_region(r: String, inst) -> void:
+	var node := Node3D.new()
+	node.name = r
+	place.add_child(node)
+	var b: Builder = place.new_builder(node, r)
+	var t := Time.get_ticks_msec()
+	inst.build(b)
+	b.commit()
+	timings[r] = Time.get_ticks_msec() - t
+
+
+## Called after every city rebuild (layer heights may have changed): only move, never rebuild.
+func on_city_rebuilt() -> void:
+	_place()
+
+
+func _place() -> void:
+	if place == null or not is_instance_valid(place):
+		return
+	place.position = Vector3(DROP_X, Plan.layer_y(Plan.SPAWN_LAYER), -DROP_D)

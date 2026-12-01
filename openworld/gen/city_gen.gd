@@ -24,6 +24,7 @@ const EmitBackdrop = preload("res://openworld/gen/emit_backdrop.gd")
 const EmitDecks = preload("res://openworld/gen/emit_decks.gd")
 const EmitLabels = preload("res://openworld/gen/emit_labels.gd")
 const Haze = preload("res://openworld/gen/haze.gd")
+const Handbuilt = preload("res://openworld/lots/handbuilt.gd")
 
 const GROUND_HALF := 15000.0
 
@@ -38,6 +39,7 @@ var _count := 0
 var _inside_mat: ShaderMaterial
 var _decor: Node3D
 var _hi_mat: ShaderMaterial
+var _handbuilt: Node3D
 
 
 func setup(p_mats: Dictionary, p_registry: Dictionary, p_opts: Dictionary) -> void:
@@ -47,6 +49,12 @@ func setup(p_mats: Dictionary, p_registry: Dictionary, p_opts: Dictionary) -> vo
 	add_to_group("openworld_city")
 	Plan.init_once()
 	rebuild()
+	# hand-built lots are built once, outside the rebuilt node (they can be slow to build)
+	if not opts.has("no-handbuilt"):
+		_handbuilt = Handbuilt.new()
+		_handbuilt.name = "handbuilt"
+		add_child(_handbuilt)
+		_handbuilt.setup(mats, registry, opts)
 
 
 func rebuild() -> void:
@@ -96,6 +104,8 @@ func rebuild() -> void:
 	_last_ms = _ms(t0, Time.get_ticks_usec())
 	print("[openworld] rebuild %d ms (specs %d, ground %d, towers %d, backdrop %d, decks %d, labels %d), %d surf verts, %d decor verts, %d window verts" % [
 		_last_ms, _ms(t0, t1), _ms(t1, t2), _ms(t2, t2b), _ms(t2b, t3), _ms(t3, t4), _ms(t4, t5), verts, dverts, b.win.size() + bd.win.size()])
+	if _handbuilt != null and is_instance_valid(_handbuilt):
+		_handbuilt.on_city_rebuilt()
 	rebuilt.emit()
 
 

@@ -1,17 +1,21 @@
 extends Node
 ## Free-fly camera rig of the open world (the scene's CAMERA_RIG), with a HUD (openworld/hud.gd)
-## and live tuning of the level gap, haze banks and seed.
+## and live tuning of the layer gap, depth, haze banks, clouds and seed.
 ##
 ## Keys: mouse looks (captured; Tab or the right mouse button toggles capture), W A S D move
 ## along the view, E / Q up / down, Shift x3, mouse wheel steps the speed presets
-## (1.3 walk / 3.4 run / 10 / 30 car / 80 / 250 m/s). T / G / B jump to the top / mid / ground
-## level at eye height (x and d kept, pitch reset). H back to the spawn pose. V free lens /
-## style lens (the game's shift lens, pitch locked). L lot names. Arrow up / down pick a tuning
-## value, left / right change it (auto-repeat). R resets the tuning. F3 toggles the HUD.
+## (1.3 walk / 3.4 run / 10 / 30 car / 80 / 250 m/s). T / B jump to the top / lowest walkable
+## layer, G to the ground, Page Up / Page Down one layer up / down (all at eye height, x and d
+## kept, pitch reset). H back to the spawn pose. V style lens (the default: the game's shift lens,
+## verticals stay vertical; mouse up / down shifts the lens up / down instead of pitching) /
+## free lens (debugging). L lot names. K cycles the decoration buildings (show / hide / highlight).
+## Arrow up / down pick a tuning value, left / right change it (auto-repeat). R resets the
+## tuning. F3 toggles the HUD.
 ## Esc, F1, F2, F12 and the digits belong to scripts/main.gd.
 ##
-## Game args: --pose=x,y,z,yaw[,pitch] (yaw degrees to the right, pitch degrees down),
-## --style (start in the style lens), --hud (show the HUD in a shot), --no-hud,
+## Game args: --pose=x,y,z,yaw[,pitch] (yaw degrees to the right, pitch degrees down; in the style
+## lens the pitch becomes the equivalent lens shift), --free (start in the free lens),
+## --hud (show the HUD in a shot), --no-hud,
 ## --fly-selftest (runs every action once a few frames after start and prints the result).
 ## In shot mode: start pose and lens only, no mouse capture, no input.
 
@@ -28,18 +32,24 @@ const FAST := 3.0
 const SENS := 0.0022
 const PITCH_MAX := 1.55
 const FREE_FOV := 55.0
+const LENS_MAX := 1.3      ## style lens: max vertical shift, in frame heights
 const REBUILD_DELAY := 0.35
 const REPEAT_DELAY := 0.35
 const REPEAT_EVERY := 0.08
 
 ## tuning items: [tune key, HUD label]
 const TUNE := [
-	["gap", "level gap"],
+	["layer_gap", "layer gap"],
+	["depth", "depth"],
+	["veil_up", "veil height"],
 	["bank_density", "bank density"],
 	["bank_half", "bank half-thick"],
 	["bank_soft", "bank soft ramp"],
 	["base_density", "base density"],
 	["seed", "seed"],
+]
+## cloud tuning, listed only while the clouds are on (--ow-clouds=1; off by default for now)
+const CLOUD_TUNE := [
 	["cloud_cover", "cloud cover"],
 	["cloud_height", "cloud height"],
 	["cloud_scale", "cloud scale"],
@@ -48,6 +58,7 @@ const TUNE := [
 
 ## tune values at process start (static: survives the scene reload, so R is a true reset)
 static var _defaults := {}
+var _items: Array = []   ## TUNE (+ CLOUD_TUNE while the clouds are on)
 
 var look
 var camera: Camera3D
@@ -57,7 +68,9 @@ var pos := Vector3.ZERO
 var yaw := 0.0       ## camera.rotation.y (rad, positive = to the left)
 var pitch := 0.0     ## camera.rotation.x (rad, positive = up)
 var speed_idx := START_SPEED
-var style := false
+var style := true
+var lens_shift := 0.0  ## style lens: vertical shift of the principal point, in frame heights (+ = up)
+var _base_off := Vector2.ZERO
 var sel := 0
 var _start_pos := Vector3.ZERO
 var _start_yaw := 0.0
@@ -78,12 +91,15 @@ func setup(p_look, _cfg, p_opts: Dictionary) -> void:
 	opts = p_opts
 	camera = look.camera
 	Plan.init_once()
+	_items = TUNE.duplicate()
+	if bool(Plan.tune["clouds"]):
+		_items.append_array(CLOUD_TUNE)
 	if _defaults.is_empty():
-		for it in TUNE:
+		for it in TUNE + CLOUD_TUNE:
 			_defaults[it[0]] = Plan.tune[it[0]]
 	_selftest = opts.has("fly-selftest")
 
-	_start_pos = Vector3(Plan.SPAWN_X, Plan.level_y(1) + Plan.EYE, -Plan.SPAWN_D)
+	_start_pos = _spawn_pos()
 	_start_yaw = -PI * 0.5   # forward = +x (east), along the main canyon
 	_start_pitch = 0.0
 	if opts.has("pose"):
@@ -97,7 +113,10 @@ func setup(p_look, _cfg, p_opts: Dictionary) -> void:
 	pos = _start_pos
 	yaw = _start_yaw
 	pitch = _start_pitch
-	set_style(opts.has("style"))
+	set_style(not opts.has("free"))
+	if style:
+		lens_shift = _pitch_to_shift(_start_pitch)
+		_apply()
 
 	hud = Hud.new()
 	add_child(hud)
@@ -147,8 +166,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			yaw -= event.relative.x * SENS
-			if not style:
-				pitch = clampf(pitch - event.relative.y * SENS, -PITCH_MAX, PITCH_MAX)
+			look_vertical(event.relative.y)
 		return
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -170,9 +188,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match k:
 		KEY_TAB: toggle_mouse()
-		KEY_T: to_level(2)
-		KEY_G: to_level(1)
-		KEY_B: to_level(0)
+		KEY_T: to_layer(Plan.LAYER_COUNT - 1)
+		KEY_B: to_layer(0)
+		KEY_G: to_ground()
+		KEY_PAGEUP: step_layer(1)
+		KEY_PAGEDOWN: step_layer(-1)
+		KEY_K: cycle_decor()
 		KEY_H: home()
 		KEY_V: set_style(not style)
 		KEY_L: toggle_labels()
@@ -236,8 +257,24 @@ func _repeat_tune(delta: float) -> void:
 func _apply() -> void:
 	if style:
 		pitch = 0.0
+		camera.frustum_offset = _base_off + Vector2(0.0, lens_shift * camera.size)
 	camera.global_position = pos
 	camera.rotation = Vector3(pitch, yaw, 0.0)
+
+
+## Mouse up / down (dy pixels, + = down): pitch in the free lens, a vertical lens shift in the
+## style lens (verticals stay vertical), with the same feel per pixel near the centre.
+func look_vertical(dy: float) -> void:
+	if style:
+		lens_shift = clampf(lens_shift - dy * SENS * camera.near / maxf(camera.size, 1e-6), -LENS_MAX, LENS_MAX)
+	else:
+		pitch = clampf(pitch - dy * SENS, -PITCH_MAX, PITCH_MAX)
+	_apply()
+
+
+## Lens shift (frame heights) that centres the view where pitch p (rad, + = up) would.
+func _pitch_to_shift(p: float) -> float:
+	return clampf(tan(p) * camera.near / maxf(camera.size, 1e-6), -LENS_MAX, LENS_MAX)
 
 
 # =====================================================================================
@@ -255,17 +292,55 @@ func step_speed(dir: int) -> void:
 	speed_idx = clampi(speed_idx + dir, 0, SPEEDS.size() - 1)
 
 
-## Jump to level i at eye height, keeping x and d; pitch level.
-func to_level(i: int) -> void:
-	pos.y = Plan.level_y(i) + Plan.EYE
+static func _spawn_pos() -> Vector3:
+	return Vector3(Plan.SPAWN_X, Plan.layer_y(Plan.SPAWN_LAYER) + Plan.EYE, -Plan.SPAWN_D)
+
+
+## Jump to walkable layer i at eye height, keeping x and d; pitch level.
+func to_layer(i: int) -> void:
+	pos.y = Plan.layer_y(clampi(i, 0, Plan.LAYER_COUNT - 1)) + Plan.EYE
 	pitch = 0.0
 	_apply()
 
 
+func to_ground() -> void:
+	pos.y = Plan.ground_y() + Plan.EYE
+	pitch = 0.0
+	_apply()
+
+
+## One layer up (+1) or down (-1) from the nearest layer; from below the stack Page Up goes to
+## the lowest layer, from above it Page Down to the top one.
+func step_layer(dir: int) -> void:
+	var li := Plan.layer_at(pos.y)
+	if dir > 0 and pos.y < Plan.layer_y(0) - 5.0:
+		li = 0
+	elif dir < 0 and pos.y > Plan.top_y() + Plan.EYE + 5.0:
+		li = Plan.LAYER_COUNT - 1
+	else:
+		li += dir
+	to_layer(li)
+
+
+## Decoration-only buildings: show / hide / highlight (the city node keeps the mode).
+func cycle_decor() -> void:
+	var c := city()
+	if c != null and c.has_method("set_decor_mode"):
+		c.set_decor_mode((int(c.decor_mode()) + 1) % 3)
+
+
+func _decor_mode() -> int:
+	var c := city()
+	if c != null and c.has_method("decor_mode"):
+		return int(c.decor_mode())
+	return int(Plan.tune.get("decor", 0))
+
+
 func home() -> void:
-	pos = Vector3(Plan.SPAWN_X, Plan.level_y(1) + Plan.EYE, -Plan.SPAWN_D)
+	pos = _spawn_pos()
 	yaw = -PI * 0.5
 	pitch = 0.0
+	lens_shift = 0.0
 	_apply()
 
 
@@ -277,7 +352,8 @@ func set_style(on: bool) -> void:
 		camera.keep_aspect = Camera3D.KEEP_HEIGHT
 		var s: float = camera.near / Builder.F
 		camera.size = Builder.H * s
-		camera.frustum_offset = Vector2((Builder.W * 0.5 - Builder.U0) * s, (Builder.V0 - Builder.H * 0.5) * s)
+		_base_off = Vector2((Builder.W * 0.5 - Builder.U0) * s, (Builder.V0 - Builder.H * 0.5) * s)
+		camera.frustum_offset = _base_off + Vector2(0.0, lens_shift * camera.size)
 		pitch = 0.0
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -301,23 +377,30 @@ func _apply_labels() -> void:
 
 
 func select(dir: int) -> void:
-	sel = posmod(sel + dir, TUNE.size())
+	sel = posmod(sel + dir, _items.size())
 
 
 ## Change the selected tuning value one step in direction dir (+1 / -1).
 func tune_step(dir: int) -> void:
-	var key: String = TUNE[sel][0]
+	var key: String = _items[sel][0]
 	var t: Dictionary = Plan.tune
 	match key:
-		"gap":
-			_set_gap(clampf(float(t["gap"]) + 10.0 * dir, 100.0, 500.0))
+		"layer_gap":
+			_set_layer_gap(clampf(float(t["layer_gap"]) + 5.0 * dir, 30.0, 200.0))
+		"depth":
+			var dv := clampf(float(t["depth"]) + 25.0 * dir, 100.0, 1200.0)
+			if not is_equal_approx(dv, float(t["depth"])):
+				t["depth"] = dv
+				_schedule_rebuild()
+		"veil_up":
+			t["veil_up"] = clampf(float(t["veil_up"]) + 10.0 * dir, 20.0, 800.0)
 		"bank_density", "base_density", "cloud_density":
 			t[key] = float(t[key]) * pow(1.15, dir)
 		"bank_half":
-			t["bank_half"] = clampf(float(t["bank_half"]) + 5.0 * dir, 10.0, 120.0)
+			t["bank_half"] = clampf(float(t["bank_half"]) + 10.0 * dir, 10.0, 400.0)
 			t["bank_soft"] = minf(float(t["bank_soft"]), float(t["bank_half"]))
 		"bank_soft":
-			t["bank_soft"] = clampf(float(t["bank_soft"]) + 5.0 * dir, 5.0, float(t["bank_half"]))
+			t["bank_soft"] = clampf(float(t["bank_soft"]) + 10.0 * dir, 5.0, float(t["bank_half"]))
 		"seed":
 			t["seed"] = maxi(0, int(t["seed"]) + dir)
 			_schedule_rebuild()
@@ -330,14 +413,14 @@ func tune_step(dir: int) -> void:
 	_apply_haze()
 
 
-## New level gap; the camera keeps its height above its nearest level (stays on its deck).
-func _set_gap(g: float) -> void:
-	if is_equal_approx(g, float(Plan.tune["gap"])):
+## New layer gap; the camera keeps its height above its nearest layer (stays on its deck).
+func _set_layer_gap(g: float) -> void:
+	if is_equal_approx(g, float(Plan.tune["layer_gap"])):
 		return
-	var li := Plan.level_at(pos.y)
-	var off := pos.y - Plan.level_y(li)
-	Plan.tune["gap"] = g
-	pos.y = Plan.level_y(li) + off
+	var li := Plan.layer_at(pos.y)
+	var off := pos.y - Plan.layer_y(li)
+	Plan.tune["layer_gap"] = g
+	pos.y = Plan.layer_y(li) + off
 	_apply()
 	_schedule_rebuild()
 
@@ -345,14 +428,14 @@ func _set_gap(g: float) -> void:
 func reset_tune() -> void:
 	var regen := false
 	for k in _defaults:
-		if k == "gap":
+		if k == "layer_gap":
 			continue
 		if Plan.tune[k] != _defaults[k]:
-			if k == "seed":
+			if k == "seed" or k == "depth":
 				regen = true
 			Plan.tune[k] = _defaults[k]
-	if not is_equal_approx(float(Plan.tune["gap"]), float(_defaults["gap"])):
-		_set_gap(float(_defaults["gap"]))
+	if not is_equal_approx(float(Plan.tune["layer_gap"]), float(_defaults["layer_gap"])):
+		_set_layer_gap(float(_defaults["layer_gap"]))
 	if regen:
 		_schedule_rebuild()
 	_apply_haze()
@@ -395,24 +478,25 @@ func _refresh_hud() -> void:
 	if hud == null or not hud.visible:
 		return
 	var items: Array = []
-	for it in TUNE:
+	for it in _items:
 		items.append([it[1], _fmt(it[0])])
 	var c := city()
 	hud.refresh({
 		"pos": pos, "speed": float(SPEEDS[speed_idx]),
 		"speed_label": SPEED_NAMES[speed_idx],
 		"fast": not Sim.shot_mode and Input.is_physical_key_pressed(KEY_SHIFT),
-		"style": style, "sel": sel, "items": items,
+		"style": style, "lens_shift": lens_shift, "sel": sel, "items": items,
 		"rebuilding": _rebuilding,
 		"build_ms": int(c.last_build_ms()) if c != null and c.has_method("last_build_ms") else 0,
 		"labels": bool(Plan.tune["labels"]),
+		"decor": _decor_mode(),
 	})
 
 
 static func _fmt(key: String) -> String:
 	var v = Plan.tune[key]
 	match key:
-		"gap": return "%d m" % int(v)
+		"layer_gap", "depth", "veil_up": return "%d m" % int(v)
 		"bank_density": return "%.4f /m" % float(v)
 		"base_density": return "%.5f /m" % float(v)
 		"bank_half", "bank_soft": return "%d m" % int(v)
@@ -427,12 +511,20 @@ static func _fmt(key: String) -> String:
 # selftest (--fly-selftest): every action once, programmatically
 # =====================================================================================
 
+func _tune_index(key: String) -> int:
+	for i in _items.size():
+		if _items[i][0] == key:
+			return i
+	return 0
+
+
 func _run_selftest() -> void:
 	var fails: PackedStringArray = PackedStringArray()
 	var t: Dictionary = Plan.tune
 	var before := {}
-	for it in TUNE:
+	for it in _items:
 		before[it[0]] = t[it[0]]
+	var top := Plan.LAYER_COUNT - 1
 
 	# speed presets
 	var s0 := speed_idx
@@ -442,20 +534,56 @@ func _run_selftest() -> void:
 	if speed_idx != s0: fails.append("speed down")
 
 	# teleports
-	for i in [2, 0, 1]:
+	for i in [top, 0, Plan.SPAWN_LAYER]:
 		pitch = 0.3
-		to_level(i)
-		if not is_equal_approx(pos.y, Plan.level_y(i) + Plan.EYE) or pitch != 0.0:
-			fails.append("to_level %d" % i)
+		to_layer(i)
+		if not is_equal_approx(pos.y, Plan.layer_y(i) + Plan.EYE) or pitch != 0.0:
+			fails.append("to_layer %d" % i)
+	to_ground()
+	if not is_equal_approx(pos.y, Plan.ground_y() + Plan.EYE): fails.append("to_ground")
+	step_layer(1)
+	if not is_equal_approx(pos.y, Plan.layer_y(0) + Plan.EYE): fails.append("page up from the ground")
+	to_layer(Plan.SPAWN_LAYER)
+	step_layer(1)
+	if not is_equal_approx(pos.y, Plan.layer_y(Plan.SPAWN_LAYER + 1) + Plan.EYE): fails.append("page up")
+	step_layer(-1)
+	step_layer(-1)
+	if not is_equal_approx(pos.y, Plan.layer_y(Plan.SPAWN_LAYER - 1) + Plan.EYE): fails.append("page down")
+	to_layer(top)
+	step_layer(1)
+	if not is_equal_approx(pos.y, Plan.top_y() + Plan.EYE): fails.append("page up stops at the top")
+	pos.y = Plan.top_y() + 300.0
+	step_layer(-1)
+	if not is_equal_approx(pos.y, Plan.top_y() + Plan.EYE): fails.append("page down from above")
 	pos.x = 100.0
-	to_level(2)
-	if pos.x != 100.0: fails.append("to_level keeps x")
+	to_layer(top)
+	if pos.x != 100.0: fails.append("to_layer keeps x")
 
-	# lens
+	# decoration mode: three presses come back round
+	var dm0 := _decor_mode()
+	if city() == null:
+		fails.append("decor: no city")
+	for k in 3:
+		cycle_decor()
+		if _decor_mode() != (dm0 + k + 1) % 3: fails.append("decor cycle %d" % k)
+
+	# lens: the style lens is the default; mouse up / down shifts it, never pitches it
+	if not opts.has("free") and not style: fails.append("style lens is the default")
 	set_style(true)
 	if camera.projection != Camera3D.PROJECTION_FRUSTUM or pitch != 0.0: fails.append("style lens")
+	lens_shift = 0.0
+	var off0 := camera.frustum_offset
+	look_vertical(-100.0)   # mouse up
+	if not (lens_shift > 0.0) or pitch != 0.0 or not (camera.frustum_offset.y > off0.y): fails.append("style lens shift up")
+	look_vertical(100000.0)
+	if not is_equal_approx(lens_shift, -LENS_MAX): fails.append("style lens shift clamp")
+	lens_shift = 0.0
 	set_style(false)
 	if camera.projection != Camera3D.PROJECTION_PERSPECTIVE or not is_equal_approx(camera.fov, FREE_FOV): fails.append("free lens")
+	look_vertical(-100.0)
+	if not (pitch > 0.0): fails.append("free lens pitches")
+	pitch = 0.0
+	set_style(true)
 
 	# labels
 	var l0 := bool(t["labels"])
@@ -469,37 +597,39 @@ func _run_selftest() -> void:
 	if bool(t["labels"]) != l0: fails.append("labels toggle back")
 
 	# tuning: every item one step up and one step down (camera on the top deck)
-	to_level(2)
-	for i in TUNE.size():
+	to_layer(top)
+	for i in _items.size():
 		sel = i
-		var key: String = TUNE[i][0]
+		var key: String = _items[i][0]
 		var v0 = t[key]
 		tune_step(1)
 		if not (float(t[key]) > float(v0)): fails.append("%s up (%s -> %s)" % [key, str(v0), str(t[key])])
-		if key == "gap" and not is_equal_approx(pos.y, Plan.level_y(2) + Plan.EYE):
-			fails.append("gap keeps deck height (y %.2f, top %.2f)" % [pos.y, Plan.level_y(2)])
+		if key == "layer_gap" and not is_equal_approx(pos.y, Plan.top_y() + Plan.EYE):
+			fails.append("layer gap keeps deck height (y %.2f, top %.2f)" % [pos.y, Plan.top_y()])
 		tune_step(-1)
 		if not is_equal_approx(float(t[key]), float(v0)): fails.append("%s down (%s -> %s)" % [key, str(v0), str(t[key])])
 	sel = 0
 	select(1)
 	if sel != 1: fails.append("select down")
 	select(-2)
-	if sel != TUNE.size() - 1: fails.append("select wraps")
+	if sel != _items.size() - 1: fails.append("select wraps")
 	sel = 0
 
 	# reset after real changes, then a (forced) rebuild must report back
-	sel = 0
+	sel = _tune_index("layer_gap")
 	tune_step(1)
-	sel = 5
+	sel = _tune_index("seed")
 	tune_step(1)
-	sel = 1
+	sel = _tune_index("depth")
 	tune_step(1)
-	if not _rebuilding: fails.append("gap/seed change schedules a rebuild")
+	sel = _tune_index("bank_density")
+	tune_step(1)
+	if not _rebuilding: fails.append("layer gap / seed / depth change schedules a rebuild")
 	reset_tune()
 	for k in before:
 		if not is_equal_approx(float(t[k]), float(_defaults[k])):
 			fails.append("reset %s" % k)
-	if not is_equal_approx(pos.y, Plan.level_y(2) + Plan.EYE): fails.append("reset keeps deck height")
+	if not is_equal_approx(pos.y, Plan.top_y() + Plan.EYE): fails.append("reset keeps deck height")
 	var c := city()
 	if c != null:
 		var n0 := _rebuilt_count
@@ -512,14 +642,16 @@ func _run_selftest() -> void:
 	# home
 	pos = Vector3(1, 2, 3)
 	home()
-	if not pos.is_equal_approx(Vector3(Plan.SPAWN_X, Plan.level_y(1) + Plan.EYE, -Plan.SPAWN_D)): fails.append("home")
+	if not pos.is_equal_approx(_spawn_pos()): fails.append("home")
 
 	# back to the start pose and lens, so the shot shows the normal view
 	pos = _start_pos
 	yaw = _start_yaw
 	pitch = _start_pitch
 	sel = 0
-	set_style(opts.has("style"))
+	set_style(not opts.has("free"))
+	lens_shift = _pitch_to_shift(_start_pitch) if style else 0.0
+	_apply()
 	if fails.is_empty():
 		print("[flycam] selftest ok")
 	else:

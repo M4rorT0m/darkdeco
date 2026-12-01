@@ -6,13 +6,15 @@ extends CanvasLayer
 ## state = {
 ##   "pos": Vector3, "speed": float (preset m/s), "speed_label": String, "fast": bool (Shift),
 ##   "style": bool (style lens), "sel": int, "items": [[label, value_text], ...],
-##   "rebuilding": bool, "build_ms": int, "labels": bool,
+##   "rebuilding": bool, "build_ms": int, "labels": bool, "decor": int (0 show / 1 hide / 2 highlight),
 ## }
 
 const Plan = preload("res://openworld/plan.gd")
 
 const TEXT := Color("#b9c7c9")
-const KEYS := "WASD move  E/Q up/down  Shift x3  wheel speed  T/G/B top/mid/ground  H home  V lens  L names  arrows tune  R reset  Tab/RMB mouse  F3 hud"
+const KEYS := "WASD move  E/Q up/down  Shift x3  wheel speed  T/B top/lowest layer  PgUp/PgDn layer  G ground  H home
+V lens  L names  K decor  arrows tune  R reset  Tab/RMB mouse  F3 hud"
+const DECOR := ["shown", "hidden", "highlighted"]
 
 var _label: Label
 var _panel: PanelContainer
@@ -65,15 +67,19 @@ func refresh(st: Dictionary) -> void:
 		where = "outside"
 	lines.append("x %8.1f   d %8.1f   y %7.1f   %s" % [x, d, y, where])
 
-	# level and haze bank
-	var li := Plan.level_at(y)
-	var above := y - Plan.level_y(li)
+	# layer, zone, ground, cloud deck, haze bank
+	var li := Plan.layer_at(y)
+	var above := y - Plan.layer_y(li)
+	var b0: Vector4 = Plan.bank(0)
+	var deck_top := b0.x + float(Plan.tune["cloud_height"])
 	var bank_txt := "clear air"
 	for i in 2:
 		var bk: Vector4 = Plan.bank(i)
 		if absf(y - bk.x) < bk.y:
-			bank_txt = "INSIDE haze bank %d (%s-%s)" % [i, Plan.level_name(i), Plan.level_name(i + 1)]
-	lines.append("level %s %+.1f m   (gap %d m)   %s" % [Plan.level_name(li), above, int(Plan.tune["gap"]), bank_txt])
+			bank_txt = "INSIDE %s" % ["the deep cloud bank", "the upper veil"][i]
+	lines.append("%s %s %+.1f m   (layer gap %d m)   ground %+.0f m   cloud deck %s   %s" % [
+		Plan.layer_label(li), Plan.zone_name(Plan.zone_of(li)), above, int(Plan.tune["layer_gap"]),
+		y - Plan.ground_y(), ("%.0f m below" % (y - deck_top)) if y > deck_top else "above you", bank_txt])
 
 	# speed and what it means at this scale
 	var v: float = float(st.get("speed", 1.0))
@@ -84,9 +90,9 @@ func refresh(st: Dictionary) -> void:
 		String(st.get("speed_label", "")), ve, ve * 3.6, "  Shift x3" if fast else "",
 		Plan.LOT, _dur(Plan.LOT / ve), city_w, _dur(city_w / ve)])
 
-	lines.append("lens %s   lot names %s" % [
-		"STYLE (shift lens, pitch locked)" if st.get("style", false) else "free perspective 55 deg",
-		"on" if st.get("labels", true) else "off"])
+	lines.append("lens %s   lot names %s   decoration %s" % [
+		("STYLE (shift lens %+.2f)" % float(st.get("lens_shift", 0.0))) if st.get("style", false) else "free perspective 55 deg (debug)",
+		"on" if st.get("labels", true) else "off", DECOR[clampi(int(st.get("decor", 0)), 0, 2)]])
 
 	# tuning
 	var items: Array = st.get("items", [])

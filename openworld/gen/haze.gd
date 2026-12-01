@@ -1,5 +1,6 @@
 extends RefCounted
-## Haze: base fog density, the two haze banks between the levels (global shader params read by
+## Haze: base fog density, the two haze banks (Plan.bank: the deep bank far below the lowest
+## layer that hides the ground, and the thin veil above the top layer; global shader params read by
 ## shaders/fog.gdshaderinc), the sky (openworld/shaders/sky.gdshader on the scene's Environment)
 ## and the cloud decks (openworld/gen/clouds.gd, one full-screen pass). apply() is cheap: the Sky,
 ## its material and the cloud node are created once, afterwards only parameters change, so it is
@@ -68,8 +69,10 @@ static func _apply_clouds(host: Node, b0: Vector4, b1: Vector4, base: float, on:
 	var cl: Dictionary = LookParams.CLOUDS
 	var ld: Vector3 = cl["light"]
 	_clouds.configure({
-		"deck0": Vector4(b0.x, b0.y, 0.0, 1.0),
-		"deck1": Vector4(b1.x, b1.y, 0.0, 1.0),
+		# the cloud decks sit on the bank centres but keep their own (thin) body: the fog bank
+		# round the deep deck is much thicker, so the towers fade long before they reach it
+		"deck0": Vector4(b0.x, minf(b0.y, float(cl["half"])), 0.0, 1.0),
+		"deck1": Vector4(b1.x, minf(b1.y, float(cl["half"])), 0.0, 1.0),
 		"cover": float(Plan.tune["cloud_cover"]),
 		"lobe_height": float(Plan.tune["cloud_height"]),
 		"lobe_scale": float(Plan.tune["cloud_scale"]),

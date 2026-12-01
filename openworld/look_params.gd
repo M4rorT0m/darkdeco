@@ -1,6 +1,6 @@
 extends RefCounted
 ## Look of the open world: city haze colour, thin base fog, old exponential height term OFF
-## (hdensity 0: with the scene-1 value the ground level at y = -280 would be opaque).
+## (hdensity 0: with the scene-1 value the deep layers would be opaque).
 ## The haze banks are set separately by openworld/gen/haze.gd.
 
 const FOG := {
@@ -41,9 +41,11 @@ const SKY_BASE_HEIGHT := 60.0
 
 ## Cloud decks (openworld/shaders/clouds.gdshader via gen/haze.gd), sRGB. top: lit upper lobes,
 ## fold: creases and shadowed sides, under: the underside seen from below. light: the soft
-## painterly light direction (toward the light, normalised in haze.gd). Opacity, cover and size
-## are live tuning values (Plan.tune cloud_*).
+## painterly light direction (toward the light, normalised in haze.gd), half: the decks' own half
+## thickness (m; the fog bank round the deep deck is thicker). Opacity, cover and size are live
+## tuning values (Plan.tune cloud_*).
 const CLOUDS := {
+	"half": 45.0,
 	"top": "#7d7b7a",
 	"fold": "#3d4c56",
 	"under": "#46535e",

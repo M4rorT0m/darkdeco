@@ -1,6 +1,7 @@
 extends RefCounted
-## Towers: every spec's solids as closed boxes, spires (pyramid needles, masts, stepped spires),
-## the outer filler rings around the grid and a few lit windows for scale.
+## Towers: every spec's solids as closed boxes, spires (pyramid needles, masts, stepped spires)
+## and a few lit windows for scale. Only the grid's own (walkable) towers: everything that is
+## only there to be looked at (outer city, far skyline, depth dressing) is gen/emit_backdrop.gd.
 
 const Kit = preload("res://openworld/gen/kit.gd")
 const Plan = preload("res://openworld/plan.gd")
@@ -18,7 +19,6 @@ static func emit(ctx: Dictionary) -> void:
 			Kit.box(b, s["x0"], s["x1"], s["y0"], s["y1"], s["d0"], s["d1"], Kit.MASS, null, Kit.MASS_X)
 		for sp in spec.get("spires", []):
 			_spire(b, sp)
-	_filler(b)
 	_windows(b, ctx["specs"])
 
 
@@ -71,54 +71,7 @@ static func _pyramid(b, x: float, d: float, y0: float, hw: float, y1: float) -> 
 
 
 # ---------------------------------------------------------------------------------------------
-# Outer filler: plain boxes on the same pitch, OUTER_RINGS rings around the grid. The main
-# canyon continues by itself (lot_rect keeps its 90 m gap between rows 2 and 3 for any column).
-
-static func _filler(b) -> void:
-	var g := float(Plan.tune["gap"])
-	var yg := Plan.level_y(0)
-	var R := Plan.OUTER_RINGS
-	for r in range(-R, Plan.ROWS + R):
-		for c in range(-R, Plan.COLS + R):
-			if c >= 0 and c < Plan.COLS and r >= 0 and r < Plan.ROWS:
-				continue
-			var rng := RandomNumberGenerator.new()
-			rng.seed = Plan.lot_seed(c, r) ^ 0x68E31DA4
-			if rng.randf() < 0.1:
-				continue
-			var ring := maxi(maxi(-c, c - Plan.COLS + 1), maxi(-r, r - Plan.ROWS + 1))
-			var rc := Plan.lot_rect(c, r)
-			var x0 := rc.position.x + rng.randf_range(4.0, 14.0)
-			var x1 := rc.end.x - rng.randf_range(4.0, 14.0)
-			var d0 := rc.position.y + rng.randf_range(4.0, 14.0)
-			var d1 := rc.end.y - rng.randf_range(4.0, 14.0)
-			# ring 1 continues the city's height, the outer rings fall off toward the haze
-			var lo: float = [0.9, 0.6, 0.4][clampi(ring - 1, 0, 2)]
-			var hi: float = [2.6, 2.0, 1.4][clampi(ring - 1, 0, 2)]
-			var h := g * rng.randf_range(lo, hi)
-			if rng.randf() < 0.15:
-				# twin slabs
-				if rng.randf() < 0.5:
-					var m := (x0 + x1) * 0.5
-					var gp := rng.randf_range(14.0, 24.0) * 0.5
-					Kit.box(b, x0, m - gp, yg, yg + h, d0, d1, Kit.MASS, null, Kit.MASS_X)
-					Kit.box(b, m + gp, x1, yg, yg + h * rng.randf_range(0.8, 1.0), d0, d1, Kit.MASS, null, Kit.MASS_X)
-				else:
-					var m := (d0 + d1) * 0.5
-					var gp := rng.randf_range(14.0, 24.0) * 0.5
-					Kit.box(b, x0, x1, yg, yg + h, d0, m - gp, Kit.MASS, null, Kit.MASS_X)
-					Kit.box(b, x0, x1, yg, yg + h * rng.randf_range(0.8, 1.0), m + gp, d1, Kit.MASS, null, Kit.MASS_X)
-				continue
-			Kit.box(b, x0, x1, yg, yg + h, d0, d1, Kit.MASS, null, Kit.MASS_X)
-			if rng.randf() < 0.4:
-				# one plain setback on top
-				var ix := (x1 - x0) * rng.randf_range(0.1, 0.25)
-				var iz := (d1 - d0) * rng.randf_range(0.1, 0.25)
-				Kit.box(b, x0 + ix, x1 - ix * rng.randf_range(0.5, 1.5), yg + h, yg + h + g * rng.randf_range(0.15, 0.4), d0 + iz, d1 - iz, Kit.MASS, null, Kit.MASS_X)
-
-
-# ---------------------------------------------------------------------------------------------
-# Lit windows (sparse): slit pairs just above each level's deck on about a third of the
+# Lit windows (sparse): slit pairs just above each layer's deck on about a third of the
 # towers, and groups of 3-4 tall strips high on some shafts just under the crown.
 
 static func _windows(b, specs: Array) -> void:
@@ -131,8 +84,10 @@ static func _windows(b, specs: Array) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = Plan.lot_seed(int(spec["c"]), int(spec["r"])) ^ 0x5BD1E995
 		if rng.randf() < 0.36:
-			for i in 3:
-				var ly := Plan.level_y(i)
+			for i in Plan.LAYER_COUNT:
+				if rng.randf() < 0.5:
+					continue
+				var ly := Plan.layer_y(i)
 				for f in Massing.footprint_at(spec, ly + 3.0):
 					var rect: Rect2 = f
 					for face in 4:
@@ -186,7 +141,7 @@ static func _crown_strips(b, rng: RandomNumberGenerator, spec: Dictionary, st: A
 				top = float(s["y1"]) - 4.0
 				h = minf(h, float(s["y1"]) - float(s["y0"]) - 8.0)
 				break
-	h = minf(h, top - (Plan.level_y(2) + 16.0))
+	h = minf(h, top - (Plan.top_y() + 16.0))
 	if h < 22.0:
 		return
 	var rect := Rect2(float(host["x0"]), float(host["d0"]), float(host["x1"]) - float(host["x0"]), float(host["d1"]) - float(host["d0"]))

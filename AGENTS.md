@@ -18,6 +18,7 @@ Read this file, then `docs/SCENES.md`, before changing anything.
 | tower | `tower/` | WIP: one building, the casino tower (key 8) |
 | press | `press/` | WIP: one building, the newspaper house (key 9) |
 | blank | `blank/` | template: an empty building to copy for a new building (no key, `--scene=blank`; `docs/BUILDING_GUIDE.md`) |
+| vale | `vale/` | private Art Deco residence, Vale House (`--scene=vale`, `vale/README.md`) |
 - **Shared framework** (be careful, both people depend on it): `scripts/*.gd`,
   `scripts/actors/*` (player, person_rig, people, mocap gait clips), `shaders/`.
 - **Docs:**

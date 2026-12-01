@@ -29,6 +29,7 @@ const Sim = preload("res://scripts/sim.gd")
 const Builder = preload("res://scripts/builder.gd")
 
 const SCENES := {
+	"vale": "res://vale/scene.gd",
 	"city": "res://scripts/scenes/city.gd",
 	"cornertest_b": "res://cornertest_b/junction/scene.gd",
 	"rooftops": "res://rooftops/scene.gd",

@@ -7,8 +7,9 @@ extends "res://station/kit.gd"
 ## FORM: a closed CORE (S.core_x() x S.core_d(), RECESS behind the pier fronts) built as closed
 ##   boxes round the HOLLOW (S.hollow_boxes(): the tunnel along x at the deck and the hall behind
 ##   the colonnade). The hollow's floor, walls and ceiling are faces of these boxes, painted by
-##   kit.gd's hall light. The two front TOWERS (S.tower_box()) as plain full-height shafts with a
-##   slim dark slot on their two outer faces; square corner piers on the two back corners. In
+##   kit.gd's hall light; at L4 the core is also built round the ARCADE WALK (S.walk_voids()),
+##   whose soffit and back are faces of these boxes. The two front TOWERS (S.tower_box()) as plain full-height shafts with a
+##   slim dark slot on their two outer faces and an archway at L4 for the walk; square corner piers on the two back corners. In
 ##   front of the core on the north, east and west faces (and on the front below the store):
 ##   major piers and between them calm bays: two broad raised flutes with one narrow channel, in
 ##   the channel a few tall narrow dark window runs (press/regions/body.gd vocabulary, simpler).
@@ -19,7 +20,7 @@ extends "res://station/kit.gd"
 ##   in loose groups: LIT_PLAN below. Everything else is dark glass.
 ## KEEP-OUTS: the front leaves S.front_clear() to the station part (the colonnade) and
 ##   S.store_clears() to the store part; the west and east faces leave S.portal_clear() to the
-##   portals part.
+##   portals part and S.passage_clear() (the walk's exit) open.
 ## Axes: x east, d north (world z = -d), y up. Faces 0 north, 1 south (front), 2 east, 3 west.
 
 const CORNER_W := 7.0
@@ -35,10 +36,10 @@ const TURN_N := 2                ## dark bays of the pier rhythm turning onto th
 const SLOT_W := 2.0              ## the towers' slim dark slot
 
 ## The lit strips (at most 6, none on the front: the store front carries the front's light):
-## [face, bay index, y0 above body_y0(), length]. North 10 bays, east and west 4 (bay 0 of the
+## [face, bay index, y0 above body_y0(), length]. Four bays a face (bay 0 of the
 ## west face and bay 3 of the east face are the south ones, next to the towers).
 const LIT_PLAN := [
-	[0, 2, 250.0, 24.0], [0, 7, 300.0, 18.0],
+	[0, 1, 250.0, 24.0], [0, 2, 300.0, 18.0],
 	[2, 0, 330.0, 20.0], [2, 2, 200.0, 18.0],
 	[3, 2, 150.0, 18.0], [3, 3, 300.0, 22.0],
 ]
@@ -72,8 +73,18 @@ func _core() -> void:
 	var d1 := S.tun_d1()
 	# below the deck (its top is the track bed and the hall floor)
 	sbox(-cx, cx, y_lo, yd, -cd, cd, fl, 8.0)
-	# above the hall (its underside is the hall's ceiling)
-	sbox(-cx, cx, yh, y_hi, -cd, cd, sh, 8.0)
+	# above the hall (its underside is the hall's ceiling), round the arcade walk at L4
+	# (S.walk_voids(): the walk under its soffit between the towers, the archways through them)
+	var ys := S.store_y()
+	var din := -S.INNER_BACK
+	var tx := S.TOWER_X
+	sbox(-cx, cx, yh, ys - 0.5, -cd, cd, sh, 8.0)                 # under the walk (its floor: store part)
+	sbox(-cx, cx, ys - 0.5, y_hi, din, cd, sh, 8.0)               # behind the walk (the inner wall's core)
+	sbox(-tx, tx, S.walk_top(), y_hi, -cd, din, sh, 8.0)          # over the walk (its soffit)
+	for sx in [-1.0, 1.0]:
+		var xa: float = minf(sx * tx, sx * S.HALF_X)
+		var xb: float = maxf(sx * tx, sx * S.HALF_X)
+		sbox(xa, xb, ys + S.TOWER_ARCH_H, y_hi, -cd, din, sh, 6.0) # over the archway, behind the tower
 	# the band deck .. hall top round the hollow
 	sbox(-cx, cx, yd, yh, S.HALL_N, cd, sh, 4.0)                 # behind the hall's back wall
 	for sx in [-1.0, 1.0]:
@@ -92,7 +103,12 @@ func _towers() -> void:
 	var psh := Callable(self, "pier_col")
 	for sx in [-1.0, 1.0]:
 		var tb: Array = S.tower_box(sx)
-		box(tb[0], tb[1], y_lo, y_hi, tb[2], tb[3], psh)
+		# the shaft round its archway: below the walk, the front wall beside it, above it
+		var ys := S.store_y()
+		var ya_t := ys + S.TOWER_ARCH_H
+		box(tb[0], tb[1], y_lo, ys - 0.5, tb[2], tb[3], psh)
+		box(tb[0], tb[1], ys - 0.5, ya_t, tb[2], -S.WALK_OUT, psh)
+		box(tb[0], tb[1], ya_t, y_hi, tb[2], tb[3], psh)
 		# lighter edges on the outer corner, a slim dark slot down the front and the outer face
 		var xo: float = tb[1] if sx > 0 else tb[0]
 		var dfr: float = tb[2]
@@ -104,7 +120,7 @@ func _towers() -> void:
 		var ya := S.shop_y0()
 		var yb := y_hi - S.CORNICE_H - 6.0
 		_slot(Vector3(xm, 0, -dfr), Vector3(0, 0, 1), ya, yb)
-		_slot(Vector3(xo, 0, -dm), Vector3(sx, 0, 0), ya, yb)
+		_slot(Vector3(xo, 0, -dm), Vector3(sx, 0, 0), S.store_y() + S.TOWER_ARCH_H + 4.0, yb)
 	# the back corners: square piers
 	for sx in [-1.0, 1.0]:
 		var x0: float = S.HALF_X - CORNER_W if sx > 0 else -S.HALF_X
@@ -179,8 +195,6 @@ func _trange(face: int) -> Vector2:
 
 
 func _majors(face: int) -> Array:
-	if face < 2:
-		return [-100.0, -75.0, -50.0, -25.0, 0.0, 25.0, 50.0, 75.0, 100.0]
 	return [-27.0, 0.0, 27.0]
 
 
@@ -208,7 +222,7 @@ func _clears(face: int) -> Array:
 		r.append_array(S.store_clears())
 		return r
 	if face >= 2:
-		return [S.portal_clear(face)]
+		return [S.portal_clear(face), S.passage_clear(face)]
 	return []
 
 

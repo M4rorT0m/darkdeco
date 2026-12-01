@@ -46,8 +46,6 @@ func build(p_b) -> void:
 	block(S.HALF_X + 1.2, S.HALF_D + 1.2, y1 - COURSE_H, y1, Callable(self, "band_col"))
 
 
-## The buttresses under the body's major piers: every 50 m on the long faces, 27 m on the sides.
+## The buttresses under the body's major piers: at 0 and +-27 m on every face.
 func _buttress_t(face: int) -> Array:
-	if face < 2:
-		return [-100.0, -50.0, 0.0, 50.0, 100.0]
 	return [-27.0, 0.0, 27.0]

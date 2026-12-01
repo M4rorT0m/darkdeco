@@ -1,29 +1,30 @@
 extends "res://station/kit.gd"
 ## Part "top" of scene "station": from the eaves (top_y0(), L6) up: MERIDIAN's old-school head.
-## Plan: station/plan.gd (ROOF_*, TOWER_*, LIGHT_COL, TOWER_CAP, GARG_LEN).
+## Plan: station/plan.gd (ROOF_*, TOWER_*, LIGHT_COL, TOWER_CAP, PAV_*, GABLE, GLOBE_*).
 ##
 ## FORM (references: Wertheim's and KaDeWe's heavy roofs, Karstadt's towers ending in light
-##   columns, the Chrysler Building's gargoyles):
+##   columns, Tietz's globe on the roof):
 ##   roof        one steep dark HIPPED roof over the main block, from just inside the cornice up
 ##               ROOF_H to a ridge plateau ROOF_IN in from the eaves: four sloped faces near DEEP,
 ##               so it reads as one dark silhouette; no dormers, no detail.
 ##   towers      the two front towers' shafts (body) rise above the eaves in TOWER_STEPS, then a
 ##               LIGHT COLUMN (a dark core with lit glass on all four sides) under a stone cap.
-##   gargoyles   on each tower's first setback three big faceted WATERSPOUTS (GARG_LEN out of the
-##               step's face): one diagonal from the outer front corner, one south from the inner
-##               front corner, one outward from the back of the outer face. Each a long tapering
-##               neck and a blunt head of a few closed prisms (diamond sections: lighter upper
-##               facets, dark lower ones) on a wedge corbel. No faces, no small detail.
-## LIGHT: only the light columns; their glow is painted on the cap's underside and the ledge.
+##   gable       on the centre pavilion's head (regions/store.gd) a stepped GABLE, the tallest
+##               thing on the front between the towers;
+##   globe       on it the store's emblem: a big plain GLOBE (a many-sided closed solid coloured
+##               by its true normal, so no facets show) on a low plinth, with a few thin lit
+##               meridians and the equator, and a soft warm halo round it. Not rotating.
+## LIGHT: the light columns (their glow painted on the cap's underside and the ledge) and the
+##   globe's lines and halo.
 ## Axes: x east, d north (world z = -d), y up.
 
 const ROOF_BASE_IN := 0.5      ## the roof starts this far inside the pier fronts (the cornice shows)
-
-## The gargoyle's sections along its axis: [s (m from the face), half width, half height, rise].
-const GARG_SECTIONS := [[-1.5, 2.2, 2.5, 0.0], [1.5, 2.0, 2.3, 0.1], [5.6, 1.1, 1.3, 1.0],
-	[6.4, 1.7, 1.8, 1.1], [9.0, 1.4, 1.4, 0.5]]
+const GLOBE_LON := 32
+const GLOBE_LAT := 16
+const LINE_W := 0.22           ## half width of a lit meridian
 
 var y_e := 0.0
+var gc := Vector3.ZERO         ## the globe's centre
 
 
 func build(p_b) -> void:
@@ -33,6 +34,7 @@ func build(p_b) -> void:
 	_roof()
 	for sx in [-1.0, 1.0]:
 		_tower(sx)
+	_gable()
 
 
 # -------------------------------------------------------------------------------------------
@@ -65,13 +67,11 @@ func _tower(sx: float) -> void:
 	var tb: Array = S.tower_box(sx)
 	var psh := Callable(self, "pier_col")
 	var y := y_e
-	var steps: Array = S.TOWER_STEPS
-	for st in steps:
+	for st in S.TOWER_STEPS:
 		var ins: float = st[0]
 		var h: float = st[1]
 		box(float(tb[0]) + ins, float(tb[1]) - ins, y, y + h, float(tb[2]) + ins, float(tb[3]) - ins, psh)
 		y += h
-	var y_step1 := y_e + float(steps[0][1])
 	# the light column
 	var li: float = S.LIGHT_COL[0]
 	var lh: float = S.LIGHT_COL[1]
@@ -87,16 +87,6 @@ func _tower(sx: float) -> void:
 		Callable(self, "cap_col"))
 	# the ledge of the second step round the column takes a little of its light
 	_ledge_glow(x0, x1, d0, d1, y)
-	# the gargoyles at the top of the second step, under the light column
-	var ins2: float = steps[1][0]
-	var gx_out: float = sx * (absf(float(tb[0]) if sx < 0 else float(tb[1])) - ins2)
-	var gx_in: float = sx * (S.TOWER_X + ins2)
-	var gd_front: float = float(tb[2]) + ins2
-	var gd_back: float = float(tb[3]) - ins2
-	var yg := y_step1 + float(steps[1][1]) - 2.6
-	_gargoyle(Vector3(gx_out, yg, -gd_front), Vector3(sx * 0.7071, 0, 0.7071))
-	_gargoyle(Vector3(gx_in + sx * 1.8, yg, -gd_front), Vector3(0, 0, 1))
-	_gargoyle(Vector3(gx_out, yg, -(gd_back - 2.0)), Vector3(sx, 0, 0))
 
 
 func _column_glass(x0: float, x1: float, d0: float, d1: float, y0: float, y1: float) -> void:
@@ -126,7 +116,7 @@ func cap_col(p: Vector3, n: Vector3) -> Color:
 func _ledge_glow(x0: float, x1: float, d0: float, d1: float, y: float) -> void:
 	var warm := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.35)
 	var clear := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.0)
-	var m := 2.4
+	var m := 2.0
 	var yy := y + 0.04
 	b.view_origin = Vector3((x0 + x1) * 0.5, y + 1000.0, -(d0 + d1) * 0.5)
 	var inner := [Vector3(x0, yy, -d0), Vector3(x1, yy, -d0), Vector3(x1, yy, -d1), Vector3(x0, yy, -d1)]
@@ -137,38 +127,98 @@ func _ledge_glow(x0: float, x1: float, d0: float, d1: float, y: float) -> void:
 
 
 # -------------------------------------------------------------------------------------------
-# the gargoyles
+# the gable and the globe
 
-## One gargoyle rooted at `root` (on a tower face, world coordinates) reaching out along the
-## horizontal unit vector u (world): a wedge corbel, then the lofted diamond sections.
-func _gargoyle(root: Vector3, u: Vector3) -> void:
-	var v := Vector3(-u.z, 0, u.x)       # horizontal, across
-	var up := Vector3.UP
-	var sh := Callable(self, "garg_col")
-	var k := S.GARG_LEN / 9.0
-	var rings: Array = []
-	for sc in GARG_SECTIONS:
-		var cen: Vector3 = root + u * (float(sc[0]) * k) + up * float(sc[3])
-		var a: float = sc[1]
-		var hb: float = sc[2]
-		rings.append([cen + v * a, cen + up * hb, cen - v * a, cen - up * hb])
-	for i in rings.size() - 1:
-		var ra: Array = rings[i]
-		var rb: Array = rings[i + 1]
-		hexa([ra[0], ra[1], ra[2], ra[3], rb[0], rb[1], rb[2], rb[3]], sh)
-	# the wedge corbel under the neck
-	var s0 := root - u * 1.5
-	var s1 := root + u * 2.2
-	var w := 1.0
-	hexa([s0 - v * w - up * 4.5, s0 + v * w - up * 4.5, s0 + v * w - up * 0.8, s0 - v * w - up * 0.8,
-		s1 - v * w - up * 1.3, s1 + v * w - up * 1.3, s1 + v * w - up * 0.8, s1 - v * w - up * 0.8], Callable(self, "pier_col"))
+func _gable() -> void:
+	var psh := Callable(self, "pier_col")
+	var y := S.pav_top()
+	var back := 40.0
+	var front := S.PAV_FRONT
+	for st in S.GABLE:
+		var hw: float = st[0]
+		var h: float = st[1]
+		front -= 1.2
+		box(-hw, hw, y, y + h, -front, -back, psh)
+		pier_edges(1, -hw, hw, front, y, y + h)
+		y += h
+	# the plinth and the globe over the top step
+	var pw: float = S.GLOBE_PLINTH[0]
+	var ph: float = S.GLOBE_PLINTH[1]
+	var om := front - pw - 1.0
+	box(-pw, pw, y, y + ph, -(om + pw), -(om - pw), psh)
+	gc = Vector3(0.0, y + ph + S.GLOBE_R - 0.4, om)
+	_globe()
 
 
-## Faceted stone: the upper facets catch the sky (a lighter edge), the lower ones are dark.
-func garg_col(p: Vector3, n: Vector3) -> Color:
-	var base := pier_col(p, n)
-	if n.y > 0.3:
-		return base.lerp(Plan.EDGE, 0.38)
-	if n.y < -0.3:
-		return Plan.DEEP.lerp(Plan.PIER, 0.35)
-	return base
+func _globe() -> void:
+	var r := S.GLOBE_R
+	var sh := Callable(self, "globe_col")
+	for j in GLOBE_LAT:
+		var t0 := PI * float(j) / float(GLOBE_LAT)
+		var t1 := PI * float(j + 1) / float(GLOBE_LAT)
+		for i in GLOBE_LON:
+			var f0 := TAU * float(i) / float(GLOBE_LON)
+			var f1 := TAU * float(i + 1) / float(GLOBE_LON)
+			var a := _sph(t0, f0, r)
+			var bb := _sph(t0, f1, r)
+			var cq := _sph(t1, f1, r)
+			var d := _sph(t1, f0, r)
+			var n := ((a + bb + cq + d) * 0.25 - gc).normalized()
+			b.quad(a, bb, cq, d, sh, n)
+	# the lit lines: four meridians and the equator, just proud of the surface
+	var rl := r + 0.06
+	for k in 4:
+		var phi := PI * 0.25 * float(k) + 0.3
+		var side := Vector3(-sin(phi), 0.0, cos(phi)) * LINE_W
+		for i in GLOBE_LON * 2:
+			var ta := TAU * float(i) / float(GLOBE_LON * 2)
+			var tb := TAU * float(i + 1) / float(GLOBE_LON * 2)
+			var pa := gc + Vector3(sin(ta) * cos(phi), cos(ta), sin(ta) * sin(phi)) * rl
+			var pb := gc + Vector3(sin(tb) * cos(phi), cos(tb), sin(tb) * sin(phi)) * rl
+			_line_seg(pa, pb, side)
+	for i in GLOBE_LON * 2:
+		var fa := TAU * float(i) / float(GLOBE_LON * 2)
+		var fb := TAU * float(i + 1) / float(GLOBE_LON * 2)
+		var pa := gc + Vector3(cos(fa), 0.0, sin(fa)) * rl
+		var pb := gc + Vector3(cos(fb), 0.0, sin(fb)) * rl
+		_line_seg(pa, pb, Vector3(0, LINE_W, 0))
+	# the soft warm halo round it, in four planes so it shows from every side
+	for nrm in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		_halo_ring(nrm, r + 0.2, r + 6.0, 0.32)
+
+
+func _sph(t: float, f: float, r: float) -> Vector3:
+	return gc + Vector3(sin(t) * cos(f), cos(t), sin(t) * sin(f)) * r
+
+
+func _line_seg(pa: Vector3, pb: Vector3, side: Vector3) -> void:
+	var mid := (pa + pb) * 0.5
+	b.view_origin = gc + (mid - gc).normalized() * 1000.0
+	b.window(pa - side, pb - side, pb + side, pa + side, {"color": Plan.LIT_HOT, "cols": 1, "rows": 1,
+		"bar": 0.0, "intensity": 0.9, "bottom_boost": 0.0, "top_dim": 0.0, "mullion": 0.0, "fog": 0.0})
+
+
+## An annulus r0..r1 round the globe's centre in the plane through it with normal nrm (alpha
+## overlay, warm to clear outward).
+func _halo_ring(nrm: Vector3, r0: float, r1: float, alpha: float) -> void:
+	var u := Vector3.UP
+	var v := nrm.cross(u).normalized()
+	var warm := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, alpha)
+	var clear := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.0)
+	b.view_origin = gc + nrm * 1000.0
+	var n := 32
+	for i in n:
+		var a0 := TAU * float(i) / float(n)
+		var a1 := TAU * float(i + 1) / float(n)
+		var d0 := u * cos(a0) + v * sin(a0)
+		var d1 := u * cos(a1) + v * sin(a1)
+		b.overlay_poly(PackedVector3Array([gc + d0 * r0, gc + d1 * r0, gc + d1 * r1, gc + d0 * r1]), [warm, warm, clear, clear], 1.0, 0.0)
+
+
+## The globe's stone, by its TRUE normal (not the facet's): dark below, lighter toward the sky
+## side above.
+func globe_col(p: Vector3, _n: Vector3) -> Color:
+	var nn := (p - gc).normalized()
+	var t := 0.5 + 0.5 * nn.y
+	var sky := clampf(nn.dot(Vector3(-0.35, 0.55, 0.75).normalized()), 0.0, 1.0)
+	return Plan.DEEP.lerp(Plan.PIER, 0.3 + 0.7 * t).lerp(Plan.EDGE, 0.3 * sky)

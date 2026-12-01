@@ -12,36 +12,51 @@ extends RefCounted
 ##                            Hermannplatz, Tietz, KaDeWe), translated into the flat painted style:
 ##                            close full-height stone piers, one great arched portal, a heavy dark
 ##                            roof, corner towers ending in light columns, gargoyles (Chrysler).
-##   silhouette ............. a BROAD, low block: 264 m along the line (two lots and the canyon
-##                            between them), one lot deep, eaves at L6; a steep dark hipped roof
+##   placement .............. lot F4 of the open world, across the 90 m main canyon from THE
+##                            COURIER (F3), the front turned to face it: from the Courier's
+##                            doorstep at L4 one looks straight across at the arcade and, down
+##                            the face, at the lit station at L1 (the face between is kept calm).
+##   silhouette ............. a block of one lot (114 m), eaves at L6; a steep dark hipped roof
 ##                            over it; two square corner TOWERS on the front corners, full height,
 ##                            rising above the roof in two steps and ending in lit LIGHT COLUMNS;
-##                            on each tower's first setback three big faceted GARGOYLES reaching
-##                            out against the sky. Not the casino (no organ-pipe shaft, no fan
-##                            crown), not THE COURIER (no slab steps, clock drum, mast or ticker).
-##   signature features ..... 1. the pier front: above L4 a close even row of slim stone piers
-##                               through all storeys, dark recessed glass between them;
-##                            2. at L4 an ARCADE: ONE great round-arched portal (nested reveals)
-##                               and three round-arched show windows on each side between heavy
-##                               piers; MERIDIAN in the band over the portal;
-##                            3. the roof, the towers with their light columns, the gargoyles;
-##                            4. at the foot, small: the station colonnade with STATION WEST, the
-##                               tunnel (28 x 30 m) with its portals, the trains on 430 m of track.
-##   human-scale places ..... the store entrance at L4: a doorstep with a railing in front of the
-##                            great portal, its doors and warm glass; the station platforms at L1.
-##   what is lit ............ the portal's doors and glass, six show windows (each lighting its
-##                            sill and reveals), the sign; a loose group of five pier-front bays
-##                            low on the front; the light columns; the station's glass back wall
-##                            and its sign; at most LIT_MAX (6) strips on the other faces.
+##                            in the middle of the front a CENTRE PAVILION standing forward and
+##                            rising above the eaves into a stepped GABLE crowned by the store's
+##                            emblem, a big plain GLOBE with thin lit meridians. Not the casino (no
+##                            organ-pipe shaft, no fan crown), not THE COURIER (no slab steps,
+##                            clock drum, mast or ticker).
+##   signature features ..... 1. the GLOBE on the gable (names the store without letters);
+##                            2. at L4 a real ARCADE: a public walk 12 m deep behind five open
+##                               round arches on heavy piers, tower to tower; behind it the store's
+##                               real front (the inner wall) with a great glowing portal and two
+##                               glowing show windows each side, their light falling through the
+##                               arches; a ledge with a landing outside; the walk runs through
+##                               both towers (an archway each) onto stubs on the side faces; from
+##                               the landing THE LINK, a street across the main canyon;
+##                            3. the pier front above: a close even row of slim stone piers, dark
+##                               recessed glass; gargoyles on the string course over each pier;
+##                            4. the towers with their light columns, one carrying a vertical
+##                               blade sign MERIDIAN;
+##                            5. at the foot, small: the station colonnade with STATION WEST, the
+##                               tunnel (28 x 30 m) with its portals, the trains on 150 m of track.
+##   human-scale places ..... the arcade walk at L4 (the city's walkway layer, like THE COURIER's
+##                            entrance): the ledge and centre landing, the inner portal, the
+##                            tower archways and two stub heads for later bridges (east, west),
+##                            the link to the Courier's doorstep; the station platforms at L1.
+##   what is lit ............ the inner portal and four inner show windows (painted light through
+##                            the arches onto piers, soffit, floor and ledge), MERIDIAN over the
+##                            centre arch, the blade sign, the globe's meridians, five pier-front
+##                            bays low, the light columns; the station's glass back wall and its
+##                            sign; at most LIT_MAX (6) strips on the other faces.
 ##
 ## AXES (as in the open world): x east, d = depth NORTH, world z = -d, y up. Axis x 0, d 0; the
 ## FRONT is the long SOUTH face. The tunnel runs along x; its mouths are on the west and east faces.
 ## HEIGHTS from the open world's layer stack (OpenPlan.layer_y). Defaults (gap 80, depth 450):
 ## ground -450, L1 0, L2 80, L3 144, L4 244, L5 316, L6 412, L7 480, L8 568.
-## SIZE: two lots and the canyon between them: every solid inside x +-LOT_X / 2 = 135 and
-## d +-LOT_D / 2 = 60, except named add-ons: the doorstep (about 5 m into the canyon), the
-## gargoyles' heads (up to about 6 m past the lot) and the track STUBS, which carry the deck and
-## its two tracks out of both mouths to x = +-STUB_X on one slim pier each (STUB_PIER_X, mid canyon).
+## SIZE: one lot: every solid inside x +-LOT_X / 2 = 60 and d +-LOT_D / 2 = 60, except named
+## add-ons: the arcade's ledge, landing and the two walkway stub heads at L4 (into the side
+## canyons, for later bridges), THE LINK across the main canyon, the gargoyles' heads (about 3 m
+## past the lot) and the track STUBS, which carry the deck and its two tracks out of both mouths to
+## x = +-STUB_X on one slim pier each (STUB_PIER_X, mid canyon).
 ##
 ## PARTS (region files, flat seams):
 ##   foot     ground_y() .. body_y0()   plinth and root, just under the station (regions/foot.gd)
@@ -52,17 +67,22 @@ extends RefCounted
 ##   portals  the two mouth frames, the track stubs and piers, the rails (regions/portals.gd)
 ##   station  the colonnade on the front at L1, the sign, the platforms, the hall's glass back
 ##            wall, platform-end railings and the hall's painted light (regions/station.gd)
-##   store    the store front between the towers from the shop band to the cornice: arcade with
-##            portal and show windows, sign, doorstep, string course, pier front (regions/store.gd)
+##   store    the store front between the towers from the shop band to the cornice: the arcade
+##            (arch wall, walk floor, inner wall with portal and show windows, painted light),
+##            ledge, landing, stubs and railings, the centre pavilion, the sign, the string course
+##            with its gargoyles, the pier front, the blade sign (regions/store.gd)
+##   link     THE LINK: the street from the landing across the main canyon (regions/link.gd)
 ##   top      top_y0() .. the towers' caps: the hipped roof, the towers' steps and light columns,
-##            the gargoyles (regions/top.gd)
+##            the pavilion's gable and the globe (regions/top.gd)
+## The arcade walk is a void in the body (walk_voids()): the body's core and tower shafts are built
+## round it; the store part builds its floor, arch wall and inner wall relief.
 ## The HOLLOW (hollow_boxes()) is owned by the body: its floor, walls and ceiling are faces of the
 ## body's closed solids. The body leaves front_clear(), store_clears() and portal_clear() plain.
 
 const OpenPlan = preload("res://openworld/plan.gd")
 const Light = preload("res://tower/light.gd")
 
-const LOT_X := 270.0           ## along x: two lots of 120 m and the 30 m canyon between them
+const LOT_X := 120.0           ## along x: one lot
 const LOT_D := 120.0           ## along d: one lot
 
 ## Shared face colours (= blank/plan.gd, backdrop/plan.gd).
@@ -81,7 +101,7 @@ const TOP_LAYER := 5           ## L6: the eaves (seam body | top)
 const FOOT_GAP := 16.0         ## the foot | body seam lies this far below the deck
 
 ## Half sizes (m). Pier fronts at HALF_X / HALF_D, the core wall RECESS behind them.
-const HALF_X := 132.0
+const HALF_X := 57.0
 const HALF_D := 57.0
 const RECESS := 1.5
 const FOOT_OUT := 2.8          ## the plinth stands this far beyond the pier fronts
@@ -90,19 +110,19 @@ const CORNICE_H := 8.0         ## the body's head cornice under the eaves
 ## THE TOWERS: two square shafts on the front corners, body_y0() .. the eaves (body), then two
 ## steps and a light column above the roof (top). Inner edges at |x| = TOWER_X, d = -TOWER_D;
 ## they stand TOWER_OUT proud of the pier fronts on the front and the side.
-const TOWER_X := 118.0
-const TOWER_D := 44.0
+const TOWER_X := 46.0
+const TOWER_D := 46.0
 const TOWER_OUT := 1.5
-const TOWER_STEPS := [[0.0, 32.0], [2.5, 14.0]]   ## above the eaves: [inset, height]
-const LIGHT_COL := [4.0, 16.0]                    ## the light column: [inset, height]
-const TOWER_CAP := [3.0, 3.0]                     ## its stone cap: [inset, height]
+const TOWER_STEPS := [[0.0, 32.0], [2.0, 14.0]]   ## above the eaves: [inset, height]
+const LIGHT_COL := [3.0, 16.0]                    ## the light column: [inset, height]
+const TOWER_CAP := [2.5, 3.0]                     ## its stone cap: [inset, height]
 
 ## THE ROOF: a steep dark hipped roof over the main block, from the eaves.
-const ROOF_IN := 15.0          ## the ridge plateau stands this far in from the eaves line
+const ROOF_IN := 14.0          ## the ridge plateau stands this far in from the eaves line
 const ROOF_H := 30.0           ## its height above the eaves
 
-## THE GARGOYLES: big faceted waterspouts on the towers' first setback.
-const GARG_LEN := 10.0         ## reach out of the tower face
+## THE GARGOYLES: plain waterspouts on the string course over the arcade's piers.
+const GARG_LEN := 5.5          ## reach out of the string course
 
 ## THE TUNNEL (clear opening, along x through the whole body).
 const TUN_D := 0.0             ## centre line (d): the mouths sit centred on the side faces
@@ -111,9 +131,9 @@ const TUN_H := 30.0            ## clear height above the deck
 const TRACK_DS := [-4.0, 4.0]  ## the two track centre lines (d); south track first
 const RAIL_GAUGE := 1.5
 const RAIL_TOP := 0.25         ## rail top above the deck (= scripts/actors/train.gd RAIL)
-const STUB_X := 215.0          ## the stubs end here (x = +-STUB_X), well into the next lots
+const STUB_X := 75.0           ## the stubs end here (x = +-STUB_X), mid side canyon
 const STUB_T := 6.0            ## the stub band's depth below the deck
-const STUB_PIER_X := 150.0     ## a slim pier under each stub, mid canyon, down to the ground
+const STUB_PIER_X := 68.0      ## a slim pier under each stub, in the side canyon, down to the ground
 const STUB_PIER_W := 3.0       ## its width along x (across d it is the deck's width less 6 m)
 
 ## THE HALL (the tunnel widens into it in the middle, open to the front).
@@ -143,27 +163,51 @@ const PORTAL_DOWN := 14.0      ## the ring posts start this far below the deck
 const PORTAL_CROWN := [[20.0, 6.0], [11.0, 5.0]]  ## steps above the outer ring: [half t, height]
 
 ## THE STORE FRONT (south face between the towers, the shop band .. the cornice): regions/store.gd.
+## Depths on the front are o = -d (out of the building).
 const STORE_NAME := "MERIDIAN"
-const STORE_SIGN_H := 6.0      ## letter height of the store sign (over the portal)
+const STORE_SIGN_H := 6.0      ## letter height of the sign over the centre arch
 const SHOP_DOWN := 12.0        ## the arcade's base course starts this far below the entrance level
-const ARC_TOP_UP := 62.0       ## the arcade's top above the entrance level
-const COURSE_H := 5.0          ## the string course over the arcade
-## The portal: four arched layers stepping out (nested reveals), [half width, front out (o)].
-const PORTAL_LAYERS := [[10.0, 56.4], [13.0, 57.5], [16.0, 58.5], [19.0, 59.5]]
-const PORTAL_X := 25.0         ## the portal block's half width (its outer layers)
-const PORTAL_SPRING_UP := 30.0 ## the arches spring this far above the entrance level
-## The show windows: three on each side, centres |x|, two arched layers (inner, front half width).
-const SHOW_C := [40.5, 71.5, 102.5]
-const SHOW_W := [7.0, 9.5]
-const SHOW_SILL_UP := 2.0
-const SHOW_SPRING_UP := 24.0
-const DOORSTEP := [22.0, 5.0]  ## half width (x), depth out of the portal front (d)
+## The arcade: the walk (floor at store_y()) between the inner wall and the arch wall.
+const INNER_BACK := 40.5       ## the core's face behind the walk (o); the inner wall's relief stands on it
+const WALK_IN := 42.5          ## the inner wall's front = the walk's back (o)
+const WALK_OUT := 54.5         ## the arch wall's inner face = the walk's front (o)
+const ARCH_FRONT := 57.5       ## the arch wall's front (o)
+const WALK_H := 35.0           ## the walk's soffit above the entrance level
+const ARC_TOP_UP := 30.0       ## the arch wall's top = the string course's foot, above the entrance
+const COURSE_H := 5.0          ## the string course (the gargoyles' seat), up to WALK_H
+## The five open arches of the arch wall: the centre one (in the pavilion) and two each side.
+const CENTRE_HW := 8.0         ## clear half width of the centre arch
+const CENTRE_OUT_HW := 10.0    ## its outer (pavilion) layer
+const CENTRE_SPRING_UP := 26.0
+const SHOW_C := [22.5, 37.5]   ## the side arches' centres (|x|)
+const SHOW_HW := 4.5
+const SHOW_SPRING_UP := 22.0
+## The store's real front on the inner wall, behind the arches: [hw, outer layer hw, spring up, sill up].
+const INNER_PORTAL := [6.0, 7.5, 17.0, 0.0]
+const INNER_SHOW := [3.3, 4.3, 14.0, 1.5]
+## Outside: the ledge along the front, the landing at the centre, the walkway stub heads.
+const LEDGE_OUT := 62.5        ## the ledge's open edge (o), 5 m out of the arch wall
+const LANDING := [14.0, 68.0]  ## the centre landing: half width (x), open edge (o)
+## THE LINK (regions/link.gd): the street across the main canyon from the landing to THE COURIER's
+## doorstep: [half width (x), end (o)]. In this design scene it simply ends in the air.
+const LINK := [5.0, 142.0]
+const SIDE_STUB_X := 75.0      ## the east / west stub heads end here (|x|), mid side canyon
+const TOWER_ARCH_H := 26.0     ## the archway through each tower, above the entrance level
+## The centre pavilion and its gable (the gable and the globe: regions/top.gd).
+const PAV_X := 14.0            ## half width
+const PAV_FRONT := 60.0        ## its front (o), 2.5 m forward of the arch wall
+const PAV_TOP_UP := 12.0       ## its body rises this far above the eaves
+const GABLE := [[11.0, 8.0], [8.0, 7.0], [5.0, 6.0]]   ## steps on it: [half width, height]
+const GLOBE_R := 7.0           ## the emblem: a plain globe, 14 m
+const GLOBE_PLINTH := [4.0, 3.0]   ## its plinth: [half width, height]
+## The quiet second sign: MERIDIAN stacked on the east tower's front.
+const BLADE_H := 5.0
 ## The pier front over the string course: PIER_N + 1 slim piers, even, tower to tower.
-const PIER_N := 36
+const PIER_N := 14
 const PIER_W := 2.4
 const TRANSOMS := [0.3, 0.56, 0.8]   ## thin stone transoms, as fractions of the pier front height
 ## The lit bays (a loose group, low): [bay index 0..PIER_N-1, y0 above pier_y0(), length].
-const LIT_BAYS := [[7, 4.0, 22.0], [8, 4.0, 16.0], [9, 9.0, 20.0], [26, 6.0, 18.0], [27, 6.0, 24.0]]
+const LIT_BAYS := [[1, 4.0, 22.0], [2, 6.0, 16.0], [11, 5.0, 24.0], [12, 8.0, 16.0]]
 
 ## Light budget outside the station and the store front (backdrop/base.gd lit_run reads
 ## backdrop/plan.gd LIT_MAX = 6).
@@ -313,9 +357,33 @@ static func arc_top() -> float:
 	return store_y() + ARC_TOP_UP
 
 
-## The pier front: from the string course's top to the cornice under the eaves.
+static func walk_top() -> float:
+	return store_y() + WALK_H
+
+
+static func pav_top() -> float:
+	return top_y0() + PAV_TOP_UP
+
+
+## The walk's open volume [x0, x1, y0, y1, d0, d1]: tower to tower under the soffit, and through
+## both towers (to the side faces) under the archways.
+static func walk_voids() -> Array:
+	return [
+		[-TOWER_X, TOWER_X, store_y(), walk_top(), -WALK_OUT, -INNER_BACK],
+		[-HALF_X - TOWER_OUT, -TOWER_X, store_y(), store_y() + TOWER_ARCH_H, -WALK_OUT, -INNER_BACK],
+		[TOWER_X, HALF_X + TOWER_OUT, store_y(), store_y() + TOWER_ARCH_H, -WALK_OUT, -INNER_BACK],
+	]
+
+
+## The keep-out round the walk's exit on a side face (face frame t, y): the body leaves it open.
+static func passage_clear(face: int) -> Rect2:
+	var t0 := INNER_BACK if face == 2 else -WALK_OUT
+	return Rect2(t0 - 1.0, store_y() - 3.0, WALK_OUT - INNER_BACK + 2.0, TOWER_ARCH_H + 5.0)
+
+
+## The pier front: from the string course's top (= the walk's soffit) to the cornice.
 static func pier_y0() -> float:
-	return arc_top() + COURSE_H
+	return walk_top()
 
 
 static func pier_y1() -> float:

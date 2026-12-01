@@ -6,6 +6,7 @@ extends RefCounted
 const Kit = preload("res://openworld/gen/kit.gd")
 const Plan = preload("res://openworld/plan.gd")
 const Massing = preload("res://openworld/gen/massing.gd")
+const DK = preload("res://openworld/gen/deco_kit.gd")
 
 const PROUD := 0.05                     # windows stand 5 cm off the wall
 const SLIT_COLOR := Color("#d08e4d")    # near slab pairs (style bible section 6)
@@ -14,11 +15,14 @@ const STRIP_COLOR := Color("#a08066")   # far tower strips, warm feet
 
 static func emit(ctx: Dictionary) -> void:
 	var b = ctx["b"]
+	var fw0: float = b.fog
+	b.fog = DK.FW_WALL   # the walls lag the aerial perspective a little (deco_kit.gd FOG WEIGHTS)
 	for spec in ctx["specs"]:
 		for s in spec["solids"]:
 			Kit.box(b, s["x0"], s["x1"], s["y0"], s["y1"], s["d0"], s["d1"], Kit.MASS, null, Kit.MASS_X)
 		for sp in spec.get("spires", []):
 			_spire(b, sp)
+	b.fog = fw0
 	_windows(b, ctx["specs"])
 
 

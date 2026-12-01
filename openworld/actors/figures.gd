@@ -2,18 +2,20 @@ extends Node3D
 ## Scale figures: static standing people (the game's rig, scripts/actors/person_rig.gd, about
 ## 1.84 m to the hat top) as 1.8 m references.
 ##   - two on the spawn bridge at the spawn layer, the same two on the top-layer bridge;
-##   - one per district lot and district layer, on the deck band 2 m outside the south face of
-##     the lot's footprint (moved along the face clear of stairs and lift shafts), facing south.
+##   - one per district lot and district layer, on that lot's longest walkway run at that layer
+##     (gen/emit_decks.gd layout), in its outer half, clear of stairs, doorways, lifts and shops,
+##     looking out over the canyon.
 ## Positions depend on the layer gap and the seed: rebuilt on the city's `rebuilt` signal.
 ## Actor module contract (scripts/actors/actors.gd): a Node with `setup(world, opts)`.
 ## --no-figures skips them.
 
 const Plan = preload("res://openworld/plan.gd")
 const Massing = preload("res://openworld/gen/massing.gd")
+const EmitDecks = preload("res://openworld/gen/emit_decks.gd")
 const PersonRig = preload("res://scripts/actors/person_rig.gd")
 
 const CFG := {"coat": "#16191c", "hat_on": true}
-const DECK_OUT := 3.0   ## the decks are 4 m wide: stand in their outer half (stairs use the inner)
+const DECK_OUT := 1.6   ## stand this far inside the walkway's open edge (stairs use the inner half)
 
 var world
 var _holder: Node3D
@@ -58,26 +60,44 @@ func _placements() -> Array:
 		var y := Plan.layer_y(li)
 		out.append([Vector3(sx + 1.5, y, sz - 3.0), 0.0])
 		out.append([Vector3(sx - 1.5, y, sz + 6.0), PI * 0.5])
-	# district lots
-	for spec in Massing.generate():
-		var c: int = spec.get("c", -1)
-		var r: int = spec.get("r", -1)
-		if Plan.is_handbuilt(c, r):
+	# district lots: on their walkway runs (the deck layout of the current build)
+	var lay: Dictionary = EmitDecks.layout
+	if lay.is_empty():
+		lay = EmitDecks.plan_layout(Massing.generate())
+	var best := {}   # "name|li" -> longest run
+	for rn in lay["runs"]:
+		var key: Vector2i = rn["key"]
+		if Plan.is_handbuilt(key.x, key.y) or not Plan.district_layers(key.x, key.y).has(int(rn["li"])):
 			continue
-		for li in Plan.district_layers(c, r):
-			var y := Plan.layer_y(li)
-			var fp := _main_footprint(spec, y + 1.0)
-			var x: float
-			var d: float
-			if fp.size == Vector2.ZERO:
-				fp = Plan.lot_rect(c, r).grow(-DECK_OUT * 2.0)
-				x = fp.get_center().x
-			else:
-				x = Massing.free_spot(spec, fp, 1, y, y + 2.0, 1.0)
-				if is_nan(x):
-					x = fp.get_center().x
-			d = fp.position.y - DECK_OUT   # south face = smallest d
-			out.append([Vector3(x, y, -d), 0.0])   # faces +Z = south, away from the wall
+		var k := "%s|%d" % [rn["name"], int(rn["li"])]
+		var ln := minf(float(rn["b"]), float(rn["hi"])) - maxf(float(rn["a"]), float(rn["lo"]))
+		if not best.has(k) or ln > float(best[k][1]):
+			best[k] = [rn, ln]
+	for k in best:
+		var rn: Dictionary = best[k][0]
+		var s := EmitDecks.run_spot(rn, 3.0)
+		if is_nan(s):
+			s = (maxf(float(rn["a"]), float(rn["lo"])) + minf(float(rn["b"]), float(rn["hi"]))) * 0.5
+		var f: int = rn["f"]
+		var o := float(rn["w"]) - DECK_OUT
+		var e := float(rn["e"])
+		var y := float(rn["y"])
+		var feet: Vector3
+		var yaw := 0.0
+		match f:
+			0:
+				feet = Vector3(s, y, -(e + o))
+				yaw = PI
+			1:
+				feet = Vector3(s, y, -(e - o))
+				yaw = 0.0
+			2:
+				feet = Vector3(e + o, y, -s)
+				yaw = PI * 0.5
+			_:
+				feet = Vector3(e - o, y, -s)
+				yaw = -PI * 0.5
+		out.append([feet, yaw])   # model faces +Z at yaw 0: out over the canyon
 	return out
 
 

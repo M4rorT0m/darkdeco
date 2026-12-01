@@ -32,12 +32,19 @@ const N_UP := Vector3(0, 1, 0)
 const N_DOWN := Vector3(0, -1, 0)
 
 # Base colours (sRGB, before fog). Wall values as gen/kit.gd (MASS / MASS_X / ROOF).
-const WALL := Color("#18252d")
-const WALL_X := Color("#212e34")
-const ROOF := Color("#10171d")
-const PIL := Color("#2b3d46")        # pilaster fronts: a step lighter than the wall
-const PIL_X := Color("#32434b")
-const SLOT := Color("#121b21")       # pilaster flanks: the dark slot between ribs
+const WALL := Color("#0b1116")
+const WALL_X := Color("#0d151a")
+const ROOF := Color("#0b1116")
+const PIL := Color("#111a20")        # pilaster fronts (before fog: as dark as the wall)
+const PIL_X := Color("#131d24")
+const SLOT := Color("#06090c")       # pilaster flanks: the dark slot between ribs
+## FOG WEIGHTS of the facade (colour alpha): near the camera walls, piers and slots are one
+## near-black slab (the painting's near fronts, flat within 2/255); with distance the piers take
+## the full aerial perspective while walls lag a little and slots more, so mid and far facades
+## read as light pilasters with dark slots (painting #334247 / #10171d at d 50, fins far away).
+const FW_WALL := 0.8
+const FW_PIL := 1.0
+const FW_SLOT := 0.55
 const UNDER := Color("#1c2b33")      # bridge and viaduct undersides
 const FASCIA := Color("#141f26")
 const TIP := Color("#53343a")        # maroon-violet crown tips (style bible: #4a2e34..#56353a)
@@ -58,6 +65,23 @@ static func pal(ns: Color, ew: Color, top: Color, fw := 1.0) -> Array:
 	var a := c_fw(ns, fw)
 	var e := c_fw(ew, fw)
 	return [a, a, e, e, c_fw(top, fw), -1.0e9, 1.0e9]
+
+
+## The facade palettes: walls, piers on north/south faces, piers on east/west faces.
+static func wall_pal() -> Array:
+	return pal(WALL, WALL_X, ROOF, FW_WALL)
+
+
+static func pier_pal_n() -> Array:
+	var a := c_fw(PIL, FW_PIL)
+	var e := c_fw(SLOT, FW_SLOT)
+	return [a, a, e, e, c_fw(ROOF, FW_WALL), -1.0e9, 1.0e9]
+
+
+static func pier_pal_e() -> Array:
+	var a := c_fw(SLOT, FW_SLOT)
+	var e := c_fw(PIL_X, FW_PIL)
+	return [a, a, e, e, c_fw(ROOF, FW_WALL), -1.0e9, 1.0e9]
 
 
 ## Palette with a vertical ramp: lo colours at y_lo, hi colours at y_hi.
@@ -437,18 +461,44 @@ static func dress_face(bld, rng: RandomNumberGenerator, face: int, f: Array, ya:
 		var n := rng.randi_range(2, 4)
 		var wp := rng.randf_range(1.5, 3.0)
 		var sl := rng.randf_range(4.0, 8.0)
+		var proud := rng.randf_range(0.4, 0.8)
+		if s.has("piers"):
+			# broad piers with dark slots over most of the face (the painting's mid facades:
+			# pilasters 1.2-2 m at d 50, far towers' facets; seen from 100-300 m they read as
+			# separate shafts): {"w": [lo, hi], "slot": [lo, hi], "proud": [lo, hi], "cover": [lo, hi]}
+			var pp: Dictionary = s["piers"]
+			wp = rng.randf_range(pp["w"][0], pp["w"][1])
+			sl = rng.randf_range(pp["slot"][0], pp["slot"][1])
+			proud = rng.randf_range(pp["proud"][0], pp["proud"][1])
+			var cover := rng.randf_range(pp["cover"][0], pp["cover"][1])
+			n = maxi(2, int(floor(((L - 6.0) * cover + sl) / (wp + sl))))
 		while n > 2 and n * wp + (n - 1) * sl > L - 6.0:
 			n -= 1
 		var G := n * wp + (n - 1) * sl
 		if G <= L - 6.0:
 			var t := lo + 3.0 + (L - 6.0 - G) * (0.5 if rng.randf() < 0.5 else rng.randf_range(0.0, 1.0))
-			var proud := rng.randf_range(0.4, 0.8)
-			var segs := layer_free(rib_lo, yb - 1.5, 3.0, 4.0) if bool(s.get("layers", true)) else [[rib_lo, yb - 1.5]]
+			var segs: Array
+			if s.has("avoid"):
+				segs = free_of(s["avoid"], rib_lo, yb - 1.5, 3.0, 4.0)
+			elif bool(s.get("layers", true)):
+				segs = layer_free(rib_lo, yb - 1.5, 3.0, 4.0)
+			else:
+				segs = [[rib_lo, yb - 1.5]]
 			var last := segs.size() - 1
+			# obstacles on this face (stair units, lift shafts): [face, plane, t0, t1, y0, y1]
+			var obst: Array = s.get("obst", [])
 			for i in n:
 				for si in segs.size():
 					var sg: Array = segs[si]
 					if sg[1] - sg[0] < 4.0:
+						continue
+					var hit := false
+					for o in obst:
+						if int(o[0]) == face and absf(float(o[1]) - plane) < 0.05 and t + wp > float(o[2]) - 0.5 and t < float(o[3]) + 0.5 \
+								and float(sg[1]) > float(o[4]) and float(sg[0]) < float(o[5]):
+							hit = true
+							break
+					if hit:
 						continue
 					# a top only on the last run (the others end under a deck band), a
 					# bottom only where a run starts in the air
@@ -515,8 +565,14 @@ static func _gap_mean(y: float) -> float:
 
 ## [y0, y1] segments of ya..yb that keep `below` m under and `above` m over every walkable layer.
 static func layer_free(ya: float, yb: float, below: float, above: float) -> Array:
+	return free_of(_ly, ya, yb, below, above)
+
+
+## The same for an explicit list of heights (e.g. only the layers a lot carries).
+static func free_of(levels, ya: float, yb: float, below: float, above: float) -> Array:
 	var segs: Array = [[ya, yb]]
-	for ly in _ly:
+	for lv in levels:
+		var ly := float(lv)
 		if ly + above <= ya or ly - below >= yb:
 			continue
 		var lo := ly - below

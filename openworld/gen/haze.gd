@@ -23,6 +23,8 @@ static func apply(host: Node, opts: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("fog_density", base)
 	RenderingServer.global_shader_parameter_set("fog_bank0", b0)
 	RenderingServer.global_shader_parameter_set("fog_bank1", b1)
+	RenderingServer.global_shader_parameter_set("fog_below", Vector4(float(Plan.tune["below_density"]),
+		float(Plan.tune["below_off"]), float(Plan.tune["below_ramp"]), 0.0))
 	var gap_test := opts.has("gap-color")   # the hole test needs the flat background colour
 	_apply_clouds(host, b0, b1, base, not gap_test and bool(Plan.tune["clouds"]))
 	if gap_test:
@@ -45,7 +47,7 @@ static func apply(host: Node, opts: Dictionary) -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var c := _lin(LookParams.FOG["color_low"])
 	_mat.set_shader_parameter("haze_color", c)
-	_mat.set_shader_parameter("base_density", base)
+	_mat.set_shader_parameter("base_density", float(LookParams.SKY_HAZE_DENSITY))
 	_mat.set_shader_parameter("base_height", float(LookParams.SKY_BASE_HEIGHT))
 	_mat.set_shader_parameter("bank0", b0)
 	_mat.set_shader_parameter("bank1", b1)

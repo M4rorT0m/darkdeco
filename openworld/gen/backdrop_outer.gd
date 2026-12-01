@@ -59,11 +59,11 @@ static func _style(rng: RandomNumberGenerator, ring: int) -> Dictionary:
 	return {"ribbed": ribbed, "storey": rng.randf_range(3.5, 4.0), "pane_h": rng.randf_range(1.7, 2.6),
 		"colors": DK.pane_colors(rng, 0.85, 0.03), "cols": [0, 2] if ring <= 1 else ([0, 1] if ring <= 3 else [0, 0]),
 		"slot_p": 0.35, "pair_p": 0.3, "gap": 1.0 + ring * 0.25, "layers": false,
-		"pn": DK.pal(DK.PIL, DK.SLOT, DK.ROOF), "pe": DK.pal(DK.SLOT, DK.PIL_X, DK.ROOF)}
+		"pn": DK.pier_pal_n(), "pe": DK.pier_pal_e()}
 
 
 static func _lot(b, rng: RandomNumberGenerator, rc: Rect2, ring: int, H: float, dep: float, gy: float) -> void:
-	var p := DK.pal(DK.WALL, DK.WALL_X, DK.ROOF)
+	var p := DK.wall_pal()
 	var pt := DK.pal_ramp(DK.c_fw(DK.WALL, 1.0), DK.c_fw(DK.TIP, 0.7), DK.c_fw(DK.WALL_X, 1.0), DK.c_fw(DK.TIP, 0.7), DK.ROOF, 0.0, 1.0)
 	var f := [rc.position.x + rng.randf_range(4.0, 14.0), rc.end.x - rng.randf_range(4.0, 14.0),
 		rc.position.y + rng.randf_range(4.0, 14.0), rc.end.y - rng.randf_range(4.0, 14.0)]
@@ -146,7 +146,7 @@ static func _shrink(rng: RandomNumberGenerator, f: Array, k: float) -> Array:
 ## Slim towers standing in the main canyon line out in rings 4-6, east and west: the long
 ## canyon view ends in layered towers. Rings 1-3 stay open.
 static func _canyon_ends(b, H: float, dep: float, gy: float) -> void:
-	var p := DK.pal(DK.WALL, DK.WALL_X, DK.ROOF)
+	var p := DK.wall_pal()
 	var main_mid := Plan.D_TOP - Plan.MAIN_AFTER_ROW * Plan.PITCH + Plan.SIDE - Plan.MAIN * 0.5
 	for side in [-1, 1]:
 		var rng := RandomNumberGenerator.new()

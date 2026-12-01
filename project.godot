@@ -77,3 +77,11 @@ fog_bank1={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+fog_below={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fog_dquant={
+"type": "float",
+"value": 0.0
+}

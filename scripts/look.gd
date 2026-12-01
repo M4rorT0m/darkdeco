@@ -106,6 +106,8 @@ func _apply_fog() -> void:
 	RenderingServer.global_shader_parameter_set("fog_max", fog["max"])
 	RenderingServer.global_shader_parameter_set("fog_bank0", fog.get("bank0", Vector4.ZERO))
 	RenderingServer.global_shader_parameter_set("fog_bank1", fog.get("bank1", Vector4.ZERO))
+	RenderingServer.global_shader_parameter_set("fog_below", fog.get("below", Vector4.ZERO))
+	RenderingServer.global_shader_parameter_set("fog_dquant", fog.get("dquant", 0.0))
 
 
 ## In-game comparison with the concept art: 0 off, 1 split screen (mouse x), 2 crossfade.

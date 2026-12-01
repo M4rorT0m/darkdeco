@@ -3,9 +3,12 @@ extends RefCounted
 ## then the builder's default b.fog = 1.0, lamp receptivity b.light).
 ## Axes: x east, d depth north (world z = -d), y up.
 
-const MASS := Color("#18252d")      # faces looking north/south (+-d)
-const MASS_X := Color("#212e34")    # faces looking east/west (+-x), slightly lighter
-const ROOF := Color("#10171d")
+## Tower walls are the painting's near slabs (style bible section 4, layer 0): nearly black
+## before fog; the aerial perspective (look_params.gd FOG) lifts them to the painting's layer
+## values with distance. The lighter strips are the pilaster fronts (backdrop_depth.gd facades).
+const MASS := Color("#0b1116")      # faces looking north/south (+-d)
+const MASS_X := Color("#0d151a")    # faces looking east/west (+-x), a step lighter
+const ROOF := Color("#0b1116")
 const DECK_TOP := Color("#5a6465")
 const FASCIA := Color("#0e171b")
 const RAIL := Color("#132129")

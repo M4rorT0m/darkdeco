@@ -1,14 +1,15 @@
 extends RefCounted
-## Label3D lot names: flat on the four faces of every footprint just above each layer the lot
-## CARRIES ("D3" with the layer "L4" as a smaller second line; district lots "D3 Kreuzung" /
-## "L4"), moved along the face out of the way of stairs and elevator shafts; one flat on the roof
+## Label3D lot names: flat on the facade just above every WALKWAY RUN (gen/emit_decks.gd layout:
+## one per run, "D3" with the layer "L4" as a smaller second line; district lots "D3 Kreuzung" /
+## "L4"), placed along the run clear of its stairs, doorways, lifts and shops; one flat on the roof
 ## (north up); plazas get one on the ground. All labels hang under one Node3D "labels" in the group
 ## "openworld_labels" (toggled elsewhere). Not fogged on purpose, but limited to 600 m with a fade
-## so they never shine through distant haze. If two labels per face would exceed MAX_NODES, the
+## so they never shine through distant haze. If two labels per run would exceed MAX_NODES, the
 ## two lines share one Label3D.
 
 const Plan = preload("res://openworld/plan.gd")
 const Massing = preload("res://openworld/gen/massing.gd")
+const EmitDecks = preload("res://openworld/gen/emit_decks.gd")
 
 const ABOVE_DECK := 9.0        # centre of the name line above the deck
 const PROUD := 0.3
@@ -34,6 +35,16 @@ static func emit(ctx: Dictionary) -> void:
 	# collect first: [kind, text, sub, pos, basis]
 	var walls: Array = []
 	var flats: Array = []
+	# the walkway runs of the deck layout (emitted just before the labels)
+	var lay: Dictionary = EmitDecks.layout
+	if lay.is_empty():
+		lay = EmitDecks.plan_layout(ctx["specs"])
+	var runs_by := {}
+	for rn in lay["runs"]:
+		var nm := String(rn["name"])
+		if not runs_by.has(nm):
+			runs_by[nm] = []
+		runs_by[nm].append(rn)
 	for spec: Dictionary in ctx["specs"]:
 		if String(spec.get("type", "")) == "handbuilt":
 			continue   # the hand-built lot brings its own signs
@@ -46,31 +57,28 @@ static func emit(ctx: Dictionary) -> void:
 			flats.append([name, district, Vector3(cc.x, Plan.ground_y() + PROUD, -cc.y)])
 			continue
 		var w := float(title.length()) * CHAR_W * NAME_PX * PIXEL
-		for li: int in spec.get("layers", []):
-			var y := Plan.layer_y(li) + ABOVE_DECK
-			var sub := Plan.layer_label(li)
-			for fp: Rect2 in Massing.footprint_at(spec, y):
-				for f in 4:
-					var t := Massing.free_spot(spec, fp, f, y - SUB_DROP - 3.0, y + 4.0, w)
-					if is_nan(t):
-						continue
-					var e := Massing.face_e(fp, f)
-					var pos: Vector3
-					var rot := 0.0
-					match f:
-						0:
-							pos = Vector3(t, y, -e - PROUD)
-							rot = PI
-						1:
-							pos = Vector3(t, y, -e + PROUD)
-							rot = 0.0
-						2:
-							pos = Vector3(e + PROUD, y, -t)
-							rot = PI * 0.5
-						_:
-							pos = Vector3(e - PROUD, y, -t)
-							rot = -PI * 0.5
-					walls.append([title, sub, pos, rot])
+		for rn in runs_by.get(name, []):
+			var y := float(rn["y"]) + ABOVE_DECK
+			var t := EmitDecks.run_spot(rn, minf(w, 24.0))
+			if is_nan(t):
+				t = (maxf(float(rn["a"]), float(rn["lo"])) + minf(float(rn["b"]), float(rn["hi"]))) * 0.5
+			var e := float(rn["e"])
+			var pos: Vector3
+			var rot := 0.0
+			match int(rn["f"]):
+				0:
+					pos = Vector3(t, y, -e - PROUD)
+					rot = PI
+				1:
+					pos = Vector3(t, y, -e + PROUD)
+					rot = 0.0
+				2:
+					pos = Vector3(e + PROUD, y, -t)
+					rot = PI * 0.5
+				_:
+					pos = Vector3(e - PROUD, y, -t)
+					rot = -PI * 0.5
+			walls.append([title, Plan.layer_label(int(rn["li"])), pos, rot])
 		# roof: centre of the highest solid
 		var top := Massing.top_of(spec)
 		for s in spec["solids"]:

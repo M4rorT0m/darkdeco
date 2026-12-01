@@ -67,6 +67,13 @@ static func generate() -> Array:
 	for r in Plan.ROWS:
 		for c in Plan.COLS:
 			out.append(_lot(c, r, centre[Vector2i(c, r)]))
+	if bool(Plan.tune.get("dump", false)):
+		for sp in out:
+			var w := 0.0
+			for s in sp["solids"]:
+				if s.get("role", "") == "shaft":
+					w = maxf(w, minf(float(s["x1"]) - float(s["x0"]), float(s["d1"]) - float(s["d0"])))
+			print("[massing] %s %-9s layers %s top %.0f shaft_w %.0f spires %d" % [sp["name"], sp["type"], str(sp["layers"]), top_of(sp), w, (sp["spires"] as Array).size()])
 	return out
 
 
@@ -113,8 +120,92 @@ static func _lot(c: int, r: int, centre: float) -> Dictionary:
 		spec["spire"] = spec["spires"][0]
 	if kind != "plaza":
 		spec["layers"] = _carried(c, r, max_layer, centre)
+		_upper_setback(spec, kind)
 		_furniture(spec, kind)
 	return spec
+
+
+# =====================================================================================
+# Upper setback (the painting's big setbacks; keeps every footprint below it)
+# =====================================================================================
+
+## SETBACK RULE: somewhere in the middle of the stack (in the gap above layer 2, 3 or 4, clear of
+## both layers) the main shaft of a tall or stepped tower steps back from the canyons: each east /
+## west face by SETBACK_X (often), each north / south face by SETBACK_D (sometimes), never leaving
+## less than SETBACK_MIN_W. So the side canyons widen upward into a notch of sky and haze, the upper
+## shafts are 40-75 m wide (the painting's towers, not 100 m walls), and crowns and spires move
+## with the upper shaft. Twins (already slim) and short towers keep their shafts. Explicit
+## per-lot settings: Plan.SETBACKS.
+const SETBACK_X := Vector2(12.0, 30.0)
+const SETBACK_X_P := 0.8
+const SETBACK_D := Vector2(6.0, 16.0)
+const SETBACK_D_P := 0.4
+const SETBACK_MIN_W := 40.0
+
+
+static func _upper_setback(spec: Dictionary, kind: String) -> void:
+	var o: Dictionary = Plan.SETBACKS.get(String(spec["name"]), {})
+	if o.is_empty() and not (kind == "tall" or kind == "stepped"):
+		return
+	if bool(o.get("off", false)):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Plan.lot_seed(int(spec["c"]), int(spec["r"])) ^ 0x2D5E7A11
+	var k := int(o.get("k", rng.randi_range(2, 4)))
+	var band := _gap_band(k)
+	var ys := lerpf(band.x, maxf(band.x, band.y), rng.randf_range(0.25, 0.75))
+	if o.has("y"):
+		ys = float(o["y"])
+	# the main (tallest) shaft
+	var solids: Array = spec["solids"]
+	var si := -1
+	for i in solids.size():
+		var s: Dictionary = solids[i]
+		if String(s.get("role", "")) == "shaft" and (si < 0 or float(s["y1"]) > float(solids[si]["y1"])):
+			si = i
+	if si < 0:
+		return
+	var sh: Dictionary = solids[si]
+	if ys <= float(sh["y0"]) + 4.0 or ys >= float(sh["y1"]) - 20.0:
+		return
+	var f := [float(sh["x0"]), float(sh["x1"]), float(sh["d0"]), float(sh["d1"])]
+	var ins := [0.0, 0.0, 0.0, 0.0]   # west, east, south, north
+	for side in 2:
+		ins[side] = rng.randf_range(SETBACK_X.x, SETBACK_X.y) if rng.randf() < SETBACK_X_P else 0.0
+	for side in 2:
+		ins[2 + side] = rng.randf_range(SETBACK_D.x, SETBACK_D.y) if rng.randf() < SETBACK_D_P else 0.0
+	for key in ["w", "e", "s", "n"]:
+		if o.has(key):
+			ins[["w", "e", "s", "n"].find(key)] = float(o[key])
+	# keep the minimum width (scale the insets down)
+	for ax in 2:
+		var w: float = f[2 * ax + 1] - f[2 * ax]
+		var tot: float = ins[2 * ax] + ins[2 * ax + 1]
+		if w - tot < SETBACK_MIN_W and tot > 0.0:
+			var k2 := maxf(w - SETBACK_MIN_W, 0.0) / tot
+			ins[2 * ax] *= k2
+			ins[2 * ax + 1] *= k2
+	if ins[0] + ins[1] + ins[2] + ins[3] < 4.0:
+		return
+	var nf := [f[0] + ins[0], f[1] - ins[1], f[2] + ins[2], f[3] - ins[3]]
+	var y_top := float(sh["y1"])
+	solids[si] = _solid(f, float(sh["y0"]), ys, "shaft")
+	solids.append(_solid(nf, ys, y_top, "shaft"))
+	# everything standing on the shaft top (crowns, roof houses) and the spires move with it
+	var sx: float = (nf[1] - nf[0]) / maxf(f[1] - f[0], 0.01)
+	var sd: float = (nf[3] - nf[2]) / maxf(f[3] - f[2], 0.01)
+	for s in solids:
+		if float(s["y0"]) >= y_top - 0.01 and String(s.get("role", "")) != "shaft":
+			s["x0"] = nf[0] + (float(s["x0"]) - f[0]) * sx
+			s["x1"] = nf[0] + (float(s["x1"]) - f[0]) * sx
+			s["d0"] = nf[2] + (float(s["d0"]) - f[2]) * sd
+			s["d1"] = nf[2] + (float(s["d1"]) - f[2]) * sd
+	for sp in spec["spires"]:
+		if float(sp["y0"]) >= y_top - 0.01:
+			sp["x"] = nf[0] + (float(sp["x"]) - f[0]) * sx
+			sp["d"] = nf[2] + (float(sp["d"]) - f[2]) * sd
+			if String(sp.get("kind", "")) != "mast":
+				sp["hw"] = float(sp["hw"]) * minf(sx, sd)
 
 
 # =====================================================================================

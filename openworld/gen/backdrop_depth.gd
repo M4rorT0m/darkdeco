@@ -36,7 +36,7 @@ static func emit(ctx: Dictionary) -> void:
 	_dress(b, specs, base_top)
 	var t2 := Time.get_ticks_usec()
 	var vias := _viaducts(b, by)
-	var free := _free_towers(b, vias)
+	var free := _free_towers(b, vias, by)
 	var t3 := Time.get_ticks_usec()
 	_crossings(b, by, vias, free)
 	var t4 := Time.get_ticks_usec()
@@ -89,13 +89,13 @@ static func _protrusion(r: int, side: int) -> float:
 
 
 static func _wall_pal() -> Array:
-	return DK.pal(DK.WALL, DK.WALL_X, DK.ROOF)
+	return DK.wall_pal()
 
 
 static func _style(rng: RandomNumberGenerator, ribbed: bool) -> Dictionary:
 	return {"ribbed": ribbed, "storey": rng.randf_range(3.5, 4.0), "pane_h": rng.randf_range(1.7, 2.6),
 		"colors": DK.pane_colors(rng, 0.85, 0.04), "cols": [1, 2], "slot_p": 0.5, "pair_p": 0.3,
-		"pn": DK.pal(DK.PIL, DK.SLOT, DK.ROOF), "pe": DK.pal(DK.SLOT, DK.PIL_X, DK.ROOF), "gap": 1.0}
+		"pn": DK.pier_pal_n(), "pe": DK.pier_pal_e(), "gap": 1.0}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -181,6 +181,26 @@ static func _dress_block(b, rng: RandomNumberGenerator, f: Array, y0: float, y1:
 # ---------------------------------------------------------------------------------------------
 # Facade dressing of the lots' own towers
 
+## Pier sizes of the lot towers' facades (m): pier width, slot width, how far proud, share of
+## the face the pier group covers.
+const PIERS := {"w": [2.6, 6.5], "slot": [2.2, 5.0], "proud": [0.9, 1.6], "cover": [0.55, 0.95]}
+
+
+## Stair units and lift shafts of a spec as [face, plane, t0, t1, y0, y1] (dress_face keeps piers off them).
+static func _obstacles(spec: Dictionary) -> Array:
+	var out: Array = []
+	for st in spec.get("stairs", []):
+		var ylo := Plan.layer_y(int(st["lo"]))
+		out.append([int(st["face"]), float(st["e"]), float(st["a0"]), float(st["a1"]), ylo - 1.0,
+			ylo + Massing.STAIR_RISE + Massing.DOOR_H + 2.0])
+		var yhi := Plan.layer_y(int(st["hi"]))
+		out.append([int(st["face"]), float(st["e"]), float(st["door"]) - Massing.DOOR_W - 1.0, float(st["door"]) + Massing.DOOR_W + 1.0,
+			yhi - 1.0, yhi + Massing.DOOR_H + 2.0])
+	for lf in spec.get("lifts", []):
+		out.append([int(lf["face"]), float(lf["e"]), float(lf["t0"]) - 1.0, float(lf["t1"]) + 1.0, float(lf["y0"]) - 1.0, float(lf["y1"]) + 1.0])
+	return out
+
+
 static func _dress(b, specs: Array, base_top: Dictionary) -> void:
 	for i in specs.size():
 		var spec: Dictionary = specs[i]
@@ -189,6 +209,16 @@ static func _dress(b, specs: Array, base_top: Dictionary) -> void:
 			continue
 		var rng := _rng(int(spec["c"]), int(spec["r"]), 0x6B43A9B5)
 		var st := _style(rng, rng.randf() < 0.55)
+		# FACADE RULE: every lot tower is ribbed with broad piers and dark slots over most of each
+		# face, broken only at the layers it carries (deck bands) and round its stair doors / lifts
+		st["ribbed"] = true
+		st["rib_face_p"] = 0.9
+		st["piers"] = PIERS
+		var avoid: Array = []
+		for li in spec["layers"]:
+			avoid.append(Plan.layer_y(int(li)))
+		st["avoid"] = avoid
+		st["obst"] = _obstacles(spec)
 		var bt: float = base_top.get(i, -1.0e9)
 		for s in solids:
 			var f := [float(s["x0"]), float(s["x1"]), float(s["d0"]), float(s["d1"])]
@@ -306,47 +336,108 @@ static func _viaduct(b, rng: RandomNumberGenerator, x0: float, x1: float, ds: fl
 # ---------------------------------------------------------------------------------------------
 # Free-standing slim towers in the main canyon, crowns and spires deep below layer 0
 
+## DEPTH TOWERS: slim towers standing in the main canyon in two staggered rows north and south
+## of its centre line (never on a canyon's centre line: at least DEPTH_OFF_AXIS from every side
+## canyon's axis and from the main canyon's), each a plain silhouette with setbacks, a crown and
+## often a spire, and a sparse column or two of pale slits. Their crowns rise out of the haze to
+## just under the lowest layer anything can cross above them (column cap: the lowest layer both
+## lots of that column carry, i.e. where a bridge may span the main canyon, minus DEPTH_UNDER; the
+## hand-built lots and the spawn bridge count as carrying their layer), so looking down or along
+## the canyon from any layer you count several layers of towers at different depths and heights.
 ## Returns [[x0, x1, top], ...].
-static func _free_towers(b, vias: Array) -> Array:
+const DEPTH_UNDER := 26.0
+const DEPTH_OFF_AXIS := 22.0
+
+
+static func _column_cap(by: Dictionary, c: int) -> float:
+	var n: Dictionary = by.get(Vector2i(c, Plan.MAIN_AFTER_ROW - 1), {})
+	var s: Dictionary = by.get(Vector2i(c, Plan.MAIN_AFTER_ROW), {})
+	var ln: Array = (n.get("layers", []) as Array).duplicate()
+	var ls: Array = (s.get("layers", []) as Array).duplicate()
+	if String(n.get("type", "")) == "handbuilt":
+		ln.append(Plan.SPAWN_LAYER)
+	if String(s.get("type", "")) == "handbuilt":
+		ls.append(Plan.SPAWN_LAYER)
+	var cap := 1.0e9
+	for li in ln:
+		if ls.has(li):
+			cap = minf(cap, Plan.layer_y(int(li)))
+	if cap > 1.0e8:
+		# no layer in common (no bridge possible): under the lowest deck of either side
+		for li in ln + ls:
+			cap = minf(cap, Plan.layer_y(int(li)))
+	if cap > 1.0e8:
+		cap = 0.0
+	return cap - DEPTH_UNDER
+
+
+## True when the column holds a hand-built lot (its own viaduct and piers stand in the canyon's south half).
+static func _handbuilt_col(by: Dictionary, c: int) -> bool:
+	for r in [Plan.MAIN_AFTER_ROW - 1, Plan.MAIN_AFTER_ROW]:
+		if String((by.get(Vector2i(c, r), {}) as Dictionary).get("type", "")) == "handbuilt":
+			return true
+	return false
+
+
+static func _free_towers(b, vias: Array, by := {}) -> Array:
 	var out: Array = []
 	var rng := _rng(-91, -91, 0x2F6B1D37)
 	var dep := _depth()
 	var gy := Plan.ground_y()
 	var p := _wall_pal()
 	var main_mid := Plan.D_TOP - Plan.MAIN_AFTER_ROW * Plan.PITCH + Plan.SIDE - Plan.MAIN * 0.5
-	var want := rng.randi_range(11, 15)
+	var want := rng.randi_range(26, 32)
 	var tries := 0
 	var x_lo := Plan.X0 + 10.0
 	var x_hi := -Plan.X0 - 10.0
-	while out.size() < want and tries < 60:
+	while out.size() < want and tries < 160:
 		tries += 1
-		var wx := rng.randf_range(10.0, 20.0)
+		var wx := rng.randf_range(10.0, 22.0)
 		var wd := rng.randf_range(10.0, 16.0)
 		var xc := rng.randf_range(x_lo, x_hi)
-		# at canyon crossings half the time
-		if rng.randf() < 0.5:
-			var c := rng.randi_range(1, Plan.COLS - 1)
-			xc = Plan.X0 + c * Plan.PITCH - Plan.SIDE * 0.5
+		var row := -1.0 if rng.randf() < 0.5 else 1.0
 		var ok := true
+		# off every side canyon's axis, off the spawn bridge
+		for c in range(1, Plan.COLS):
+			var ax := Plan.X0 + c * Plan.PITCH - Plan.SIDE * 0.5
+			if absf(xc - ax) < DEPTH_OFF_AXIS + wx * 0.5:
+				ok = false
+		if absf(xc - Plan.SPAWN_X) < Plan.SPAWN_BRIDGE_W + wx * 0.5 + 6.0:
+			ok = false
 		for t in out:
-			if absf((float(t[0]) + float(t[1])) * 0.5 - xc) < 38.0:
+			if absf((float(t[0]) + float(t[1])) * 0.5 - xc) < 30.0 and float(t[3]) == row:
 				ok = false
 		for v in vias:
 			if xc + wx * 0.5 > float(v[0]) - 12.0 and xc - wx * 0.5 < float(v[1]) + 12.0:
 				ok = false
 		if not ok:
 			continue
-		var dc := main_mid + rng.randf_range(-5.0, 5.0)
-		var top := -dep * lerpf(0.12, 0.68, rng.randf())
+		var col := int(floor((xc - Plan.X0) / Plan.PITCH))
+		var cap := _column_cap(by, clampi(col, 0, Plan.COLS - 1)) if not by.is_empty() else -10.0
+		# a tower straddling a side canyon crossing must stay under both columns' caps
+		var col2 := int(floor((xc + wx * 0.5 - Plan.X0) / Plan.PITCH))
+		var col1 := int(floor((xc - wx * 0.5 - Plan.X0) / Plan.PITCH))
+		for cc in [col1, col2]:
+			if not by.is_empty():
+				cap = minf(cap, _column_cap(by, clampi(cc, 0, Plan.COLS - 1)))
+				if row < 0.0 and _handbuilt_col(by, clampi(cc, 0, Plan.COLS - 1)):
+					ok = false
+		if not ok:
+			continue
+		var dc := main_mid + row * rng.randf_range(DEPTH_OFF_AXIS, Plan.MAIN * 0.5 - 14.0 - wd * 0.5)
+		var lo_top := gy + dep * 0.35
+		if cap < lo_top + 20.0:
+			cap = -10.0
+		var top := lerpf(lo_top, cap, pow(rng.randf(), 0.6))
 		var f := [xc - wx * 0.5, xc + wx * 0.5, dc - wd * 0.5, dc + wd * 0.5]
-		var parts := DK.tower(b, rng, f, gy, top, {"pal": p, "spire_p": 0.65, "max_y": -10.0, "setback_p": 0.7})
+		var parts := DK.tower(b, rng, f, gy, top, {"pal": p, "spire_p": 0.65, "max_y": cap, "setback_p": 0.7})
 		var st := _style(rng, false)
 		st["cols"] = [1, 2]
 		for pt in parts:
 			for face in 4:
 				var res := DK.dress_face(b, rng, face, pt[0], pt[1], pt[2], st)
 				stats["panes"] += int(res[1])
-		out.append([f[0], f[1], minf(top + wx * 1.3, -10.0)])
+		out.append([f[0], f[1], minf(top + wx * 1.3, cap), row])
 		stats["free"] += 1
 	return out
 

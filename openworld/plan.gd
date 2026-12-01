@@ -12,6 +12,8 @@ extends RefCounted
 ## Thirds of the stack are the zones: 0 lower, 1 middle, 2 top.
 ## Which lot carries which layers, its stair doors and lift shafts: gen/massing.gd.
 
+const LookParams = preload("res://openworld/look_params.gd")
+
 const LOT := 120.0
 const SIDE := 30.0          # side canyon width
 const MAIN := 90.0          # main canyon width, runs east-west
@@ -30,6 +32,21 @@ const SPAWN_X := -225.0
 ## empty (spec type "handbuilt": no solids, no layers; no decks, stairs, lifts, docks, labels,
 ## figures, and no bridge lands on them). The hand-built walkway sits on layer_y(SPAWN_LAYER).
 const HANDBUILT_LOTS := ["D4", "E4"]
+## Per-lot overrides of the upper setback rule (gen/massing.gd _upper_setback): "k" = the gap
+## above layer k it sits in, "y" = an exact height, "w"/"e"/"s"/"n" = setback (m) of that face,
+## "off" = no setback. Type and footprint below the setback stay as generated.
+## The Kreuzung avenue (scene 1's place in D4 / E4 looks north up the D|E canyon from L4): every
+## lot north of the place along the D|E canyon (D1-D3, E1-E3) steps back hard from it just above
+## L4's deck (in the L4-L5 gap), so the avenue opens upward into a wide notch of haze, far crowns
+## and red sky, like the painting's, seen from anywhere along it.
+const SETBACKS := {
+	"D3": {"k": 3, "e": 52.0, "w": 0.0, "s": 10.0, "n": 0.0},
+	"E3": {"k": 3, "w": 30.0, "e": 0.0, "s": 10.0, "n": 0.0},
+	"D2": {"k": 3, "e": 58.0, "w": 0.0},
+	"E2": {"k": 3, "w": 30.0, "e": 0.0},
+	"D1": {"k": 3, "e": 58.0, "w": 0.0},
+	"E1": {"k": 3, "w": 40.0, "e": 0.0},
+}
 const SPAWN_D := 0.0
 const SPAWN_BRIDGE_W := 6.0
 const DISTRICTS := {        # "layers": walkable layer indices 0..LAYER_COUNT-1
@@ -54,7 +71,11 @@ const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ## for now (to be refined later; the haze banks do the job alone), --ow-clouds=1 turns them on, cloud_cover 0..1 (share of the deck that is cloud, the rest are gaps),
 ## cloud_height = how far the billows rise above the bank centre (m), cloud_scale = big lobe size
 ## (m), cloud_density = extinction per m inside the cloud (opacity), --ow-perf prints the GPU time.
-static var tune := {"layer_gap": 80.0, "depth": 450.0, "veil_up": 180.0, "decor": 0, "bank_density": 0.03, "bank_half": 200.0, "bank_soft": 190.0, "base_density": 0.0008, "seed": 1, "labels": true,
+## base_density and below_* (haze below the viewer: extra density, offset under the eye, ramp)
+## default to openworld/look_params.gd FOG (the hand-built lots pre-compensate against those).
+static var tune := {"layer_gap": 80.0, "depth": 450.0, "veil_up": 180.0, "decor": 0, "bank_density": 0.03, "bank_half": 200.0, "bank_soft": 190.0,
+		"base_density": float(LookParams.FOG["density"]), "below_density": (LookParams.FOG["below"] as Vector4).x,
+		"below_off": (LookParams.FOG["below"] as Vector4).y, "below_ramp": (LookParams.FOG["below"] as Vector4).z, "seed": 1, "labels": true, "dump": false,
 		"clouds": false, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false}
 static var _inited := false
 

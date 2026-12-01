@@ -2,15 +2,16 @@ extends "res://tower/fly_cam.gd"
 ## Fly camera of scene "station": the tower scene's fly camera reused (tower/fly_cam.gd, itself the
 ## open world's openworld/fly_cam.gd: keys, HUD, style lens, --pose=x,y,z,yaw[,pitch], --free,
 ## --hud; F or --tw-fog=1 previews the city haze), with this building's home pose: south of the
-## front at hall height, looking north at the station colonnade from HOME_DIST_ST m. H returns there.
+## front at the store's entrance level, looking north at the store front from HOME_DIST_ST m.
+## H returns there.
 
 const BldPlan = preload("res://station/plan.gd")
 
-const HOME_DIST_ST := 260.0   ## m in front of the colonnade
+const HOME_DIST_ST := 320.0   ## m in front of the store front
 
 
 static func home_pos_st() -> Vector3:
-	return Vector3(0.0, BldPlan.deck_y() + 24.0, -BldPlan.FRONT_OUT + HOME_DIST_ST)
+	return Vector3(0.0, BldPlan.store_y() + 40.0, -BldPlan.FRONT_OUT + HOME_DIST_ST)
 
 
 func setup(p_look, p_cfg, p_opts: Dictionary) -> void:

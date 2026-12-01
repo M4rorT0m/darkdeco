@@ -8,7 +8,8 @@ extends "res://station/kit.gd"
 ##   and a lintel plus a sill bar under the deck band; above the outer ring a stepped crown of two
 ##   blocks. Lighter edge strips on the post fronts. All dark stone: no light on the portals.
 ## STUBS: the deck continues out of each mouth as a thin band (STUB_T deep) to x = +-STUB_X with a
-##   slim lighter kerb along its top edges; the two tracks' rails run from stub end to stub end.
+##   slim lighter kerb along its top edges, on one slim pier mid canyon (STUB_PIER_X) that runs
+##   down to the ground with a stepped head; the two tracks' rails run from stub end to stub end.
 ##   The track deck is not walkable: no railing.
 ## Axes: x east, d north (world z = -d), y up. Face 2 east (t = -d), face 3 west (t = d).
 
@@ -76,6 +77,13 @@ func _stubs() -> void:
 		# the slim lighter kerb along both top edges
 		for dd in [[d0 - 0.12, d0 + 0.5], [d1 - 0.5, d1 + 0.12]]:
 			box(xa, xb, yd - 0.8, yd + 0.15, dd[0], dd[1], Callable(self, "edge_col"))
+		# a slim pier mid canyon, down to the ground, with a stepped head under the band
+		var px: float = sx * S.STUB_PIER_X
+		var hw := S.STUB_PIER_W * 0.5
+		var yb := yd - S.STUB_T
+		box(px - hw, px + hw, S.ground_y(), yb - 6.0, d0 + 3.0, d1 - 3.0, Callable(self, "pier_col"))
+		box(px - hw - 1.2, px + hw + 1.2, yb - 6.0, yb - 3.0, d0 + 1.5, d1 - 1.5, Callable(self, "pier_col"))
+		box(px - hw - 2.4, px + hw + 2.4, yb - 3.0, yb, d0 + 0.5, d1 - 0.5, Callable(self, "pier_col"))
 
 
 func _rails() -> void:

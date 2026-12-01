@@ -1,11 +1,11 @@
 extends "res://station/kit.gd"
-## Part "foot" of scene "station": ground_y() .. body_y0() (L2), the root down into the clouds.
+## Part "foot" of scene "station": ground_y() .. body_y0() (just under the station at L1), the root down into the clouds.
 ## Dark, plain and heavy: a chamfered plinth, a core with square corner piers and three buttress
 ## piers per face (under the body's major piers), and a string course under the body. No light.
 ## Axes: x east, d north (world z = -d), y up. Faces 0 north, 1 south (front), 2 east, 3 west.
 
-const CORE_F := 55.0
-const PIER_F := 56.6
+const CORE_F := 57.6
+const PIER_F := 59.2
 const PLINTH_H := 70.0
 const COURSE_H := 6.0
 const BUTTRESS_T := [-27.0, 0.0, 27.0]

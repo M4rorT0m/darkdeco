@@ -34,18 +34,19 @@ LAYER_STEPS = [1.0, 0.8, 1.25, 0.9, 1.2, 0.85, 1.1]   # = openworld/plan.gd
 W, F, U0 = 1672.0, 1000.0, 530.0                     # = scripts/builder.gd
 
 # = station/plan.gd (only used to aim the cameras)
-HALF = 54.0
-DECK_LAYER = 3
-CAP_LAYER = 6
-CAP_H = 26.0 + 4.0
+HALF = 57.0
+DECK_LAYER = 0
+STORE_LAYER = 3
+ROOF_LAYER = 7
+CAP_H = 10.0 + 4.0
 TUN_D = 0.0
 TUN_H = 30.0
-FRONT_OUT = -56.0
-STUB_X = 75.0
+FRONT_OUT = -59.0
+STUB_X = 140.0
 PLAT_H = 1.1
-TRAIN_STAND = -33.0     # nose x of the train standing centred in the hall (65.7 m long; station/actors/train.gd prints it)
-TRAIN_MOUTH = -66.0     # nose just out of the west mouth
-DEFAULT_TRAIN = ["--train-x=%g" % TRAIN_STAND]
+TRAIN_STAND = -33.0     # south train's nose, standing centred in the hall (65.7 m long)
+TRAIN2_STAND = 33.0     # north train's nose, standing centred in the hall
+DEFAULT_TRAIN = ["--train-x=%g" % TRAIN_STAND, "--train2-x=%g" % TRAIN2_STAND]
 
 
 def layer_y(i, gap):
@@ -69,7 +70,8 @@ def pose_for(target, yaw, dist, pitch=0.0, centre=True):
 def views(gap, depth):
     ground = -depth
     deck = layer_y(DECK_LAYER, gap)
-    roof = layer_y(CAP_LAYER, gap) + CAP_H
+    store = layer_y(STORE_LAYER, gap)
+    roof = layer_y(ROOF_LAYER, gap) + CAP_H
     mid = 0.5 * (ground + roof)
     far = (roof - ground) * 1.12
     plat = deck + PLAT_H
@@ -80,14 +82,16 @@ def views(gap, depth):
         ("west_full", pose_for((0, mid, 0), 90, far), "from the west (the west mouth)"),
         ("east_full", pose_for((0, mid, 0), -90, far), "from the east (the east mouth)"),
         ("north_full", pose_for((0, mid, 0), 180, far), "from the north"),
-        ("front_mid", pose_for((0, deck + 26, FRONT_OUT), 0, 200), "the station front from ~200 m"),
-        ("mouth_west", (-300.0, deck + 15.0, -TUN_D, 90, 0), "from the west along the tunnel axis"),
-        ("mouth_east", (300.0, deck + 15.0, -TUN_D, -90, 0), "from the east along the tunnel axis"),
-        ("hall_inside", (-30.0, plat + EYE, 44.0, 24, -14), "inside the hall, on the south platform"),
-        ("stub_below", pose_for((66, deck - 40, 0), -60, 160, -15), "the east stub and mouth from below"),
-        ("train_hall", pose_for((0, deck + 12, FRONT_OUT), 0, 120), "the train standing in the hall, ~120 m"),
-        ("train_mouth", pose_for((-HALF, deck + 12, TUN_D), 55, 150), "the train coming out of the west mouth",
-         ["--train-x=%g" % TRAIN_MOUTH]),
+        ("store_front", pose_for((0, store + 110, FRONT_OUT), 0, 300), "the store front from ~300 m"),
+        ("entrance", pose_for((0, store + 8, FRONT_OUT), 0, 100), "the store entrance at L4 from ~100 m"),
+        ("station_front", pose_for((0, deck + 18, FRONT_OUT), 0, 200), "the station front at L1 from ~200 m"),
+        ("mouth_west", (-330.0, deck + 15.0, -TUN_D, 90, 0), "from the west along the tunnel axis"),
+        ("mouth_east", (330.0, deck + 15.0, -TUN_D, -90, 0), "from the east along the tunnel axis"),
+        ("stub_se", pose_for((100, deck + 4, TUN_D), -28, 210), "the long east stub from the south-east at L1, a train on it",
+         ["--train-x=74", "--train2-x=%g" % TRAIN2_STAND]),
+        ("hall_both", (-33.0, plat + 14.0, 49.0, 22, 14), "inside the hall: both trains standing"),
+        ("train_mouth", pose_for((-HALF, deck + 10, TUN_D), 55, 150), "the south train leaving by the west mouth",
+         ["--train-x=-95", "--train2-x=%g" % TRAIN2_STAND]),
     ]
 
 

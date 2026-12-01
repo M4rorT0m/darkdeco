@@ -1,23 +1,24 @@
 extends RefCounted
-## Scene "station": ONE BUILDING at the open world's scale, a plain commercial block with a
-## railway station inside it and a tunnel through it that the game's own train drives through.
+## Scene "station": ONE BUILDING at the open world's scale, a big department store ("KAUFHAUS")
+## with a small railway station at its foot (L1) and a tunnel through it that two of the game's
+## own trains drive through.
 ## Plan (shared dimensions, the design): station/plan.gd. Under the tower scene's red sky with no
 ## fog on the geometry; flown with station/fly_cam.gd.
 ## Regions: env (sky and backdrop only; the open world skips it) + the building's parts.
-## Actors: the train (station/actors/train.gd, an adapter round scripts/actors/train.gd).
-## Game args: --train-x=<m> stands the train with its nose at x (deterministic shots);
-## --no-train hides it; without either it runs through on its own.
+## Actors: two trains (station/actors/train.gd and train2.gd, adapters round
+## scripts/actors/train.gd). Game args: --train-x=<m> / --train2-x=<m> stand the south / north
+## train with its nose at x (deterministic shots); --no-train hides both; without them they run.
 
-const TITLE := "Station building"
+const TITLE := "Kaufhaus and station"
 
 const REGION_DIR := "res://station/regions/"
-const REGIONS := ["env", "foot", "body", "portals", "station", "top"]
+const REGIONS := ["env", "foot", "body", "portals", "station", "store", "top"]
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky
 
 const ACTOR_DIR := "res://station/actors/"
-const ACTORS := ["train"]
+const ACTORS := ["train", "train2"]
 
 const CONCEPT := ""   ## no reference picture (F1/F2 compare off)
 

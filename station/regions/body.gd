@@ -1,5 +1,7 @@
 extends "res://station/kit.gd"
-## Part "body" of scene "station": body_y0() (L2) .. top_y0() (L6), the plain commercial block.
+## Part "body" of scene "station": body_y0() (just under the station at L1) .. top_y0() (L7), the
+## department store's block (the store front itself is regions/store.gd, the station
+## regions/station.gd, the mouths regions/portals.gd).
 ## Plan: station/plan.gd.
 ##
 ## FORM: a closed CORE at S.core() (RECESS behind the pier fronts at S.HALF) built as closed
@@ -11,8 +13,9 @@ extends "res://station/kit.gd"
 ##   vocabulary, simpler). A base band and a head cornice close the body.
 ## LIGHT: at most backdrop/plan.gd LIT_MAX lit strips on the whole body (lit_run counts them),
 ##   in loose groups: LIT_PLAN below. Everything else is dark glass.
-## KEEP-OUTS: the front leaves S.front_clear() to the station part (the colonnade); the west and
-##   east faces leave S.portal_clear() to the portals part.
+## KEEP-OUTS: the front leaves S.front_clear() to the station part (the colonnade) and
+##   S.store_clears() to the store part; the west and east faces leave S.portal_clear() to the
+##   portals part. Above the shop band the front keeps only its two outer bays (_zones()).
 ## Axes: x east, d north (world z = -d), y up. Faces 0 north, 1 south (front), 2 east, 3 west.
 
 const CORNER_W := 7.0
@@ -27,12 +30,12 @@ const RUN_W := 1.8
 const RUN_LEN := Vector2(24.0, 52.0)
 const RUN_GAP := Vector2(7.0, 12.0)
 
-## The lit strips (at most 6): [face, bay index 0..3, y0 above body_y0(), length].
+## The lit strips (at most 6, none on the front: the store front carries the front's light):
+## [face, bay index 0..3, y0 above body_y0(), length].
 const LIT_PLAN := [
-	[1, 3, 268.0, 22.0], [1, 3, 236.0, 16.0],
-	[2, 0, 290.0, 20.0],
-	[0, 1, 120.0, 24.0], [0, 2, 150.0, 18.0],
-	[3, 3, 60.0, 18.0],
+	[0, 1, 330.0, 24.0], [0, 2, 372.0, 18.0],
+	[2, 0, 420.0, 20.0], [2, 3, 230.0, 18.0],
+	[3, 3, 150.0, 18.0], [3, 0, 396.0, 22.0],
 ]
 
 var y_lo := 0.0
@@ -96,15 +99,36 @@ func _relief() -> void:
 	var a0 := y_lo + BASE_H
 	var a1 := y_hi - CORNICE_H
 	for face in 4:
-		var spans := _free_spans(face, a0, a1)
-		for t in [-MAJOR_T, 0.0, MAJOR_T]:
-			for sp in _cut_spans(face, t - MAJOR_W * 0.5, t + MAJOR_W * 0.5, a0, a1):
-				pier(face, t - MAJOR_W * 0.5, t + MAJOR_W * 0.5, cc, h, sp[0], sp[1])
-		var bays := _bays()
-		for i in bays.size():
-			var bt: Vector2 = bays[i]
-			for sp in _cut_spans(face, bt.x, bt.y, a0, a1):
-				_bay(face, i, bt.x, bt.y, cc, sp[0], sp[1])
+		for z in _zones(face, a0, a1):
+			var za: float = z[0]
+			var zb: float = z[1]
+			for pr in z[2]:
+				var t: float = pr[0]
+				var w: float = pr[1]
+				for sp in _cut_spans(face, t - w * 0.5, t + w * 0.5, za, zb):
+					pier(face, t - w * 0.5, t + w * 0.5, cc, h, sp[0], sp[1])
+			var bays: Array = z[3]
+			for i in bays.size():
+				var bt: Vector2 = bays[i]
+				for sp in _cut_spans(face, bt.x, bt.y, za, zb):
+					_bay(face, i, bt.x, bt.y, cc, sp[0], sp[1])
+
+
+## The relief zones of a face: [y0, y1, piers [[t, width], ...], bays [Vector2(t0, t1), ...]].
+## The front changes rhythm at the store: above the shop band's foot only the outer bays remain,
+## beside the store's pylons, behind a narrow pier.
+func _zones(face: int, a0: float, a1: float) -> Array:
+	var std: Array = [[-MAJOR_T, MAJOR_W], [0.0, MAJOR_W], [MAJOR_T, MAJOR_W]]
+	if face != 1:
+		return [[a0, a1, std, _bays()]]
+	var ys := S.shop_y0() - 1.0
+	var pw := 2.0
+	var pt: float = float(S.SPYLON_X[1]) + pw * 0.5
+	var w := S.HALF - CORNER_W
+	return [
+		[a0, ys, std, _bays()],
+		[ys, a1, [[-pt, pw], [pt, pw]], [Vector2(-w, -pt - pw * 0.5), Vector2(pt + pw * 0.5, w)]],
+	]
 
 
 func _bays() -> Array:
@@ -113,28 +137,39 @@ func _bays() -> Array:
 	return [Vector2(-h + CORNER_W, -MAJOR_T - m), Vector2(-MAJOR_T + m, -m), Vector2(m, MAJOR_T - m), Vector2(MAJOR_T + m, h - CORNER_W)]
 
 
-func _clear(face: int) -> Rect2:
+## The keep-outs of a face (other parts build there; the body leaves the plain core wall).
+func _clears(face: int) -> Array:
 	if face == 1:
-		return S.front_clear()
+		var r: Array = [S.front_clear()]
+		r.append_array(S.store_clears())
+		return r
 	if face >= 2:
-		return S.portal_clear(face)
-	return Rect2()
+		return [S.portal_clear(face)]
+	return []
 
 
-func _free_spans(face: int, y0: float, y1: float) -> Array:
-	return [[y0, y1]]
-
-
-## The y spans of t0..t1 on a face outside the face's keep-out.
+## The y spans of t0..t1 on a face outside the face's keep-outs (spans under 4 m are dropped).
 func _cut_spans(face: int, t0: float, t1: float, y0: float, y1: float) -> Array:
-	var r := _clear(face)
-	if r.size.x <= 0.0 or t1 <= r.position.x or t0 >= r.end.x:
-		return [[y0, y1]]
+	var spans: Array = [[y0, y1]]
+	for r: Rect2 in _clears(face):
+		if t1 <= r.position.x or t0 >= r.end.x:
+			continue
+		var nxt: Array = []
+		for sp in spans:
+			var a: float = sp[0]
+			var c2: float = sp[1]
+			if c2 <= r.position.y or a >= r.end.y:
+				nxt.append(sp)
+				continue
+			if r.position.y - a > 0.0:
+				nxt.append([a, r.position.y])
+			if c2 - r.end.y > 0.0:
+				nxt.append([r.end.y, c2])
+		spans = nxt
 	var out: Array = []
-	if r.position.y - y0 > 4.0:
-		out.append([y0, r.position.y])
-	if y1 - r.end.y > 4.0:
-		out.append([r.end.y, y1])
+	for sp in spans:
+		if float(sp[1]) - float(sp[0]) > 4.0:
+			out.append(sp)
 	return out
 
 

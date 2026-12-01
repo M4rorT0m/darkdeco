@@ -1,5 +1,5 @@
 extends "res://station/kit.gd"
-## Part "station" of scene "station": the station hall at L4 and its front. Plan: station/plan.gd.
+## Part "station" of scene "station": the station hall at L1 (the building's foot) and its front. Plan: station/plan.gd.
 ##
 ## FORM
 ##   colonnade  the front (south) face of the hall: one giant framed composition. Two broad pylons
@@ -31,7 +31,7 @@ const MULL_W := 1.4
 const MULL_OUT := 1.2
 const GLASS_HEAD := 3.5          ## stone band above the glass under the ceiling
 const RAIL_COL := Color("#141b1f")
-const CROWN := [[30.0, 6.0], [17.0, 5.0]]   ## [half width, height] above the head band
+const CROWN := [[24.0, 4.0], [13.0, 4.0]]   ## [half width, height] above the head band
 
 
 func build(p_b) -> void:

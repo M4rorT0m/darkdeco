@@ -14,6 +14,7 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   | rooftops | `rooftops/` | concept stage (`concepts/`) |
   | undercity | `undercity/` (notes: `undercity/DESIGN.md`) | playable WIP |
   | interior | `interior/` (notes: `interior/DESIGN.md`) | playable WIP, the murder room |
+| openworld | `openworld/` (concept: `docs/OFFENE_STADT.html`) | the new foundation: a to-scale skeleton city to fly through (key 7) |
 - **Shared framework** (be careful, both people depend on it): `scripts/*.gd`,
   `scripts/actors/*` (player, person_rig, people, mocap gait clips), `shaders/`.
 - **Docs:**
@@ -63,6 +64,8 @@ it in the PR description, so the other person knows.
 | area | owner |
 |---|---|
 | city, undercity, interior, rooftops (existing scenes) | nte23 (Windows) |
+| openworld: plan, generator, camera (`openworld/plan.gd`, `openworld/gen/`) | both; small PRs, say what you changed |
+| openworld: a hand-built lot (its own folder, replaces the generated lot) | whoever took the lot |
 | _new scenes / features: fill in when agreed_ | _friend (macOS)_ |
 
 New scene = new folder (like `undercity/`) + one registry line in `scripts/main.gd`.

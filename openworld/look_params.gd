@@ -8,7 +8,7 @@ const FOG := {
 	"color_high": "#3c5764",
 	"color_y0": -300.0,
 	"color_y1": 300.0,
-	"density": 0.001,
+	"density": 0.0007,
 	"start": 8.0,
 	"hdensity": 0.0,
 	"href": 0.0,
@@ -33,3 +33,8 @@ const POST := {
 }
 
 const BACKGROUND := "#3c5764"
+
+## Sky (openworld/shaders/sky.gdshader via gen/haze.gd): virtual thickness in m of the thin base
+## haze the sky is seen through (optical depth base_density * this / sin(elevation)), so the
+## horizon melts into the fog colour the far geometry fades to.
+const SKY_BASE_HEIGHT := 60.0

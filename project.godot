@@ -69,3 +69,11 @@ fog_max={
 "type": "float",
 "value": 1.0
 }
+fog_bank0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fog_bank1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

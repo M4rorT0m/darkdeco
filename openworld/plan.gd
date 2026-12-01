@@ -34,7 +34,7 @@ const D_TOP := (ROWS * LOT + (ROWS - 2) * SIDE + MAIN) * 0.5  # 465 (north edge)
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 ## Live tuning values. Command line: --ow-gap=200, --ow-seed=3, --ow-labels=0, ...
-static var tune := {"gap": 280.0, "bank_density": 0.03, "bank_half": 40.0, "bank_soft": 20.0, "base_density": 0.001, "seed": 1, "labels": true}
+static var tune := {"gap": 280.0, "bank_density": 0.04, "bank_half": 45.0, "bank_soft": 30.0, "base_density": 0.0007, "seed": 1, "labels": true}
 static var _inited := false
 
 

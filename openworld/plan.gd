@@ -47,6 +47,11 @@ const SETBACKS := {
 	"D1": {"k": 3, "e": 58.0, "w": 0.0},
 	"E1": {"k": 3, "w": 40.0, "e": 0.0},
 }
+## Per-lot cap on the walkable layers: the highest layer INDEX a lot may carry. The tower is cut
+## off with a flat stepped roof in the gap above that layer (gen/massing.gd _cap_top).
+## D1 / E1 stop at L6 (user decision, 2026-12-01): they stand at the far end of the Kreuzung
+## avenue, and carrying L7-L8 made their walls rise into the sky notch seen from scene 1's place.
+const LAYER_CAPS := {"D1": 5, "E1": 5}
 const SPAWN_D := 0.0
 const SPAWN_BRIDGE_W := 6.0
 const DISTRICTS := {        # "layers": walkable layer indices 0..LAYER_COUNT-1
@@ -142,6 +147,11 @@ static func lot_at(x: float, d: float) -> Vector2i:
 	if lot_rect(c, r).has_point(Vector2(x, d)):
 		return Vector2i(c, r)
 	return Vector2i(-1, -1)
+
+
+## Highest layer index the lot may carry (LAYER_COUNT - 1 unless LAYER_CAPS names it).
+static func layer_cap(c: int, r: int) -> int:
+	return clampi(int(LAYER_CAPS.get(lot_name(c, r), LAYER_COUNT - 1)), 0, LAYER_COUNT - 1)
 
 
 ## True for the hand-built lots (HANDBUILT_LOTS).

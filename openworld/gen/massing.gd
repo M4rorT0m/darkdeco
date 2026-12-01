@@ -119,10 +119,48 @@ static func _lot(c: int, r: int, centre: float) -> Dictionary:
 	if not (spec["spires"] as Array).is_empty():
 		spec["spire"] = spec["spires"][0]
 	if kind != "plaza":
-		spec["layers"] = _carried(c, r, max_layer, centre)
+		var cap := Plan.layer_cap(c, r)
+		spec["layers"] = _carried(c, r, mini(max_layer, cap), centre)
 		_upper_setback(spec, kind)
+		if cap < Plan.LAYER_COUNT - 1:
+			_cap_top(spec, cap)
 		_furniture(spec, kind)
 	return spec
+
+
+## Plan.LAYER_CAPS: cut the tower off in the gap above layer `cap` (a little under half way up,
+## clear of both layers) and finish it with one plain setback tier. No random draws, so the rest
+## of the lot and every other lot stay exactly as generated.
+static func _cap_top(spec: Dictionary, cap: int) -> void:
+	var y_lo := Plan.layer_y(cap)
+	var y_hi := Plan.layer_y(cap + 1)
+	var cut := y_lo + (y_hi - y_lo) * 0.45
+	var kept: Array = []
+	var top_solid: Dictionary = {}
+	for sd in spec["solids"]:
+		if float(sd["y0"]) >= cut:
+			continue
+		if float(sd["y1"]) > cut:
+			sd["y1"] = cut
+		kept.append(sd)
+		if is_equal_approx(float(sd["y1"]), cut):
+			var area: float = (float(sd["x1"]) - float(sd["x0"])) * (float(sd["d1"]) - float(sd["d0"]))
+			if top_solid.is_empty() or area > float(top_solid["_a"]):
+				top_solid = {"s": sd, "_a": area}
+	spec["solids"] = kept
+	spec["spires"] = []
+	spec["spire"] = {}
+	if top_solid.is_empty():
+		return
+	var t: Dictionary = top_solid["s"]
+	var w: float = float(t["x1"]) - float(t["x0"])
+	var dd: float = float(t["d1"]) - float(t["d0"])
+	var h := clampf(0.25 * minf(w, dd), 10.0, minf(24.0, y_hi - LEVEL_CLEAR - cut))
+	if h < 6.0:
+		return
+	var ix := w * 0.14
+	var idd := dd * 0.14
+	kept.append(_solid([float(t["x0"]) + ix, float(t["x1"]) - ix, float(t["d0"]) + idd, float(t["d1"]) - idd], cut, cut + h, "crown"))
 
 
 # =====================================================================================

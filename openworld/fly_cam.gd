@@ -11,7 +11,7 @@ extends Node
 ## free lens (debugging). L lot names. K cycles the decoration buildings (show / hide / highlight).
 ## Arrow up / down pick a tuning value, left / right change it (auto-repeat). R resets the
 ## tuning. F3 toggles the HUD.
-## Esc, F1, F2, F12 and the digits belong to scripts/main.gd.
+## Esc, F1, F2, F12 and the digits belong to scripts/main.gd, M to the scene menu (scripts/scene_menu.gd).
 ##
 ## Game args: --pose=x,y,z,yaw[,pitch] (yaw degrees to the right, pitch degrees down; in the style
 ## lens the pitch becomes the equivalent lens shift), --free (start in the free lens),

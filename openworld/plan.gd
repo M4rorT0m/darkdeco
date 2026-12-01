@@ -42,6 +42,21 @@ const SPAWN_X := -225.0
 ## its bridge at L4 lands on the Courier's doorstep. F4's generated tower was capped at L4 and
 ## carried one deck there.
 const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4"]
+## CANYON KEEP-CLEAR (user decision, 2026-12-01): plan rectangles (x, d, width, depth) in which no
+## free canyon tower (gen/backdrop_depth.gd _free_towers) may stand: the main canyon under the F3 /
+## F4 bridge, where one looks down through the bridge's opening at STATION WEST's concourse (scene
+## "station", regions/concourse.gd). A tower that would stand there is still rolled (same random
+## draws, same place in the list), only not built, so the rest of the seed-1 city is unchanged.
+const TOWER_KEEP_CLEAR := [Rect2(190.0, -46.0, 70.0, 92.0)]
+
+
+## True when a free canyon tower's footprint [x0, x1, d0, d1] touches a TOWER_KEEP_CLEAR rectangle.
+static func tower_keep_clear(f: Array) -> bool:
+	var r := Rect2(float(f[0]), float(f[2]), float(f[1]) - float(f[0]), float(f[3]) - float(f[2]))
+	for k: Rect2 in TOWER_KEEP_CLEAR:
+		if k.intersects(r):
+			return true
+	return false
 ## Per-lot overrides of the upper setback rule (gen/massing.gd _upper_setback): "k" = the gap
 ## above layer k it sits in, "y" = an exact height, "w"/"e"/"s"/"n" = setback (m) of that face,
 ## "off" = no setback. Type and footprint below the setback stay as generated.

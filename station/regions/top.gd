@@ -1,30 +1,23 @@
 extends "res://station/kit.gd"
 ## Part "top" of scene "station": from the eaves (top_y0(), L6) up: MERIDIAN's old-school head.
-## Plan: station/plan.gd (ROOF_*, TOWER_*, LIGHT_COL, TOWER_CAP, PAV_*, GABLE, GLOBE_*).
+## Plan: station/plan.gd (ROOF_*, TOWER_*, LIGHT_COL, TOWER_CAP, PAV_*, GABLE).
 ##
 ## FORM (references: Wertheim's and KaDeWe's heavy roofs, Karstadt's towers ending in light
-##   columns, Tietz's globe on the roof):
+##   columns):
 ##   roof        one steep dark HIPPED roof over the main block, from just inside the cornice up
 ##               ROOF_H to a ridge plateau ROOF_IN in from the eaves: four sloped faces near DEEP,
 ##               so it reads as one dark silhouette; no dormers, no detail.
 ##   towers      the two front towers' shafts (body) rise above the eaves in TOWER_STEPS, then a
 ##               LIGHT COLUMN (a dark core with lit glass on all four sides) under a stone cap.
 ##   gable       on the centre pavilion's head (regions/store.gd) a stepped GABLE, the tallest
-##               thing on the front between the towers;
-##   globe       on it the store's emblem: a big plain GLOBE (a many-sided closed solid coloured
-##               by its true normal, so no facets show) on a low plinth, with a few thin lit
-##               meridians and the equator, and a soft warm halo round it. Not rotating.
-## LIGHT: the light columns (their glow painted on the cap's underside and the ledge) and the
-##   globe's lines and halo.
+##               thing on the front between the towers, ending in its plain top step (nothing on
+##               it: the globe that stood there was removed at the user's request).
+## LIGHT: the light columns (their glow painted on the cap's underside and the ledge).
 ## Axes: x east, d north (world z = -d), y up.
 
 const ROOF_BASE_IN := 0.5      ## the roof starts this far inside the pier fronts (the cornice shows)
-const GLOBE_LON := 32
-const GLOBE_LAT := 16
-const LINE_W := 0.22           ## half width of a lit meridian
 
 var y_e := 0.0
-var gc := Vector3.ZERO         ## the globe's centre
 
 
 func build(p_b) -> void:
@@ -127,8 +120,9 @@ func _ledge_glow(x0: float, x1: float, d0: float, d1: float, y: float) -> void:
 
 
 # -------------------------------------------------------------------------------------------
-# the gable and the globe
+# the gable
 
+## The stepped gable on the pavilion's head; its top step is the finished top (a closed box).
 func _gable() -> void:
 	var psh := Callable(self, "pier_col")
 	var y := S.pav_top()
@@ -141,84 +135,3 @@ func _gable() -> void:
 		box(-hw, hw, y, y + h, -front, -back, psh)
 		pier_edges(1, -hw, hw, front, y, y + h)
 		y += h
-	# the plinth and the globe over the top step
-	var pw: float = S.GLOBE_PLINTH[0]
-	var ph: float = S.GLOBE_PLINTH[1]
-	var om := front - pw - 1.0
-	box(-pw, pw, y, y + ph, -(om + pw), -(om - pw), psh)
-	gc = Vector3(0.0, y + ph + S.GLOBE_R - 0.4, om)
-	_globe()
-
-
-func _globe() -> void:
-	var r := S.GLOBE_R
-	var sh := Callable(self, "globe_col")
-	for j in GLOBE_LAT:
-		var t0 := PI * float(j) / float(GLOBE_LAT)
-		var t1 := PI * float(j + 1) / float(GLOBE_LAT)
-		for i in GLOBE_LON:
-			var f0 := TAU * float(i) / float(GLOBE_LON)
-			var f1 := TAU * float(i + 1) / float(GLOBE_LON)
-			var a := _sph(t0, f0, r)
-			var bb := _sph(t0, f1, r)
-			var cq := _sph(t1, f1, r)
-			var d := _sph(t1, f0, r)
-			var n := ((a + bb + cq + d) * 0.25 - gc).normalized()
-			b.quad(a, bb, cq, d, sh, n)
-	# the lit lines: four meridians and the equator, just proud of the surface
-	var rl := r + 0.06
-	for k in 4:
-		var phi := PI * 0.25 * float(k) + 0.3
-		var side := Vector3(-sin(phi), 0.0, cos(phi)) * LINE_W
-		for i in GLOBE_LON * 2:
-			var ta := TAU * float(i) / float(GLOBE_LON * 2)
-			var tb := TAU * float(i + 1) / float(GLOBE_LON * 2)
-			var pa := gc + Vector3(sin(ta) * cos(phi), cos(ta), sin(ta) * sin(phi)) * rl
-			var pb := gc + Vector3(sin(tb) * cos(phi), cos(tb), sin(tb) * sin(phi)) * rl
-			_line_seg(pa, pb, side)
-	for i in GLOBE_LON * 2:
-		var fa := TAU * float(i) / float(GLOBE_LON * 2)
-		var fb := TAU * float(i + 1) / float(GLOBE_LON * 2)
-		var pa := gc + Vector3(cos(fa), 0.0, sin(fa)) * rl
-		var pb := gc + Vector3(cos(fb), 0.0, sin(fb)) * rl
-		_line_seg(pa, pb, Vector3(0, LINE_W, 0))
-	# the soft warm halo round it, in four planes so it shows from every side
-	for nrm in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
-		_halo_ring(nrm, r + 0.2, r + 6.0, 0.32)
-
-
-func _sph(t: float, f: float, r: float) -> Vector3:
-	return gc + Vector3(sin(t) * cos(f), cos(t), sin(t) * sin(f)) * r
-
-
-func _line_seg(pa: Vector3, pb: Vector3, side: Vector3) -> void:
-	var mid := (pa + pb) * 0.5
-	b.view_origin = gc + (mid - gc).normalized() * 1000.0
-	b.window(pa - side, pb - side, pb + side, pa + side, {"color": Plan.LIT_HOT, "cols": 1, "rows": 1,
-		"bar": 0.0, "intensity": 0.9, "bottom_boost": 0.0, "top_dim": 0.0, "mullion": 0.0, "fog": 0.0})
-
-
-## An annulus r0..r1 round the globe's centre in the plane through it with normal nrm (alpha
-## overlay, warm to clear outward).
-func _halo_ring(nrm: Vector3, r0: float, r1: float, alpha: float) -> void:
-	var u := Vector3.UP
-	var v := nrm.cross(u).normalized()
-	var warm := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, alpha)
-	var clear := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.0)
-	b.view_origin = gc + nrm * 1000.0
-	var n := 32
-	for i in n:
-		var a0 := TAU * float(i) / float(n)
-		var a1 := TAU * float(i + 1) / float(n)
-		var d0 := u * cos(a0) + v * sin(a0)
-		var d1 := u * cos(a1) + v * sin(a1)
-		b.overlay_poly(PackedVector3Array([gc + d0 * r0, gc + d1 * r0, gc + d1 * r1, gc + d0 * r1]), [warm, warm, clear, clear], 1.0, 0.0)
-
-
-## The globe's stone, by its TRUE normal (not the facet's): dark below, lighter toward the sky
-## side above.
-func globe_col(p: Vector3, _n: Vector3) -> Color:
-	var nn := (p - gc).normalized()
-	var t := 0.5 + 0.5 * nn.y
-	var sky := clampf(nn.dot(Vector3(-0.35, 0.55, 0.75).normalized()), 0.0, 1.0)
-	return Plan.DEEP.lerp(Plan.PIER, 0.3 + 0.7 * t).lerp(Plan.EDGE, 0.3 * sky)

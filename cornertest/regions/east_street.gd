@@ -56,6 +56,11 @@ var b
 ## world sets this to false (openworld/lots/handbuilt.gd): there the real city stands behind the
 ## street, and those towers would stand in the main canyon in front of lot F4.
 var far_towers := true
+## The open world sets this to true (openworld/lots/handbuilt.gd): the lower deck's east edge opens
+## for the link to MERIDIAN (openworld/lots/link/link.gd); its railing keeps only the bridge's east
+## side north of OPEN_EAST_D, where the link's north railing turns off it.
+var open_east := false
+const OPEN_EAST_D := 86.35
 
 
 func build(builder) -> void:
@@ -500,7 +505,8 @@ func _railings() -> void:
 	b.railing(PackedVector3Array([W(X_E - 0.2, Y_ST, 77.86), W(X_E - 0.2, Y_ST, D_S + 0.04)]), sh, o)
 	# lower deck: north edge to the bridge, east edge, and both sides of the bridge
 	b.railing(PackedVector3Array([W(X_E + 0.1, Y_LO, D_RAIL), W(X_BR + 0.12, Y_LO, D_RAIL), W(X_BR + 0.12, Y_LO, D_BR_N - 0.05)]), sh, o)
-	b.railing(PackedVector3Array([W(X_LO_E - 0.3, Y_LO, D_S + 0.04), W(X_LO_E - 0.3, Y_LO, D_BR_N - 0.05)]), sh, o)
+	var d_east: float = OPEN_EAST_D if open_east else D_S + 0.04
+	b.railing(PackedVector3Array([W(X_LO_E - 0.3, Y_LO, d_east), W(X_LO_E - 0.3, Y_LO, D_BR_N - 0.05)]), sh, o)
 
 
 # =====================================================================================

@@ -15,7 +15,9 @@ const ACTORS := ["figures"]
 
 const CONCEPT := "res://reference/concept.jpg"
 
-const CAMERA_RIG := "res://openworld/fly_cam.gd"
+## Walk mode (the default: scene 1's detective and scene 6's follow camera) and fly mode (F, or
+## --pose / --fly: openworld/fly_cam.gd). openworld/walk/rig.gd.
+const CAMERA_RIG := "res://openworld/walk/rig.gd"
 const PLAYER_HOME := Vector3.ZERO
 const FOLLOW_GAIN := Vector3.ZERO
 const PARALLAX := Vector2.ZERO

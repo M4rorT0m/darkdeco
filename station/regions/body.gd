@@ -16,9 +16,10 @@ extends "res://station/kit.gd"
 ##   On the east and west faces the bay next to the front tower takes the store's pier rhythm
 ##   above the string course instead (the front's rhythm turning the corner, calmer: two dark
 ##   bays). A base band and a head cornice close the body.
-## LIGHT: at most backdrop/plan.gd LIT_MAX lit strips on the whole body (lit_run counts them),
-##   in loose groups: LIT_PLAN below. Everything else is dark glass.
-## KEEP-OUTS: the front leaves S.front_clear() to the station part (the colonnade) and
+## LIGHT: at most S.LIT_BUDGET lit strips on the whole body (kit.gd lit_run counts them), in
+##   loose groups: LIT_PLAN below and a few pieces of the towers' front slots (S.TOWER_LIT).
+##   Everything else is dark glass.
+## KEEP-OUTS: the front leaves S.front_clear() to the station part (the colonnade and its tall front) and
 ##   S.store_clears() to the store part; the west and east faces leave S.portal_clear() to the
 ##   portals part and S.passage_clear() (the walk's exit) open.
 ## Axes: x east, d north (world z = -d), y up. Faces 0 north, 1 south (front), 2 east, 3 west.
@@ -35,13 +36,15 @@ const RUN_GAP := Vector2(7.0, 12.0)
 const TURN_N := 2                ## dark bays of the pier rhythm turning onto the side faces
 const SLOT_W := 2.0              ## the towers' slim dark slot
 
-## The lit strips (at most 6, none on the front: the store front carries the front's light):
+## The lit strips on the north, east and west faces (none on the front: the store front carries
+## the front's light), a handful a face in loose groups, most runs dark:
 ## [face, bay index, y0 above body_y0(), length]. Four bays a face (bay 0 of the
-## west face and bay 3 of the east face are the south ones, next to the towers).
+## west face and bay 3 of the east face are the south ones, next to the towers). The east face
+## (world west in the open world, toward the walk in) has the most.
 const LIT_PLAN := [
-	[0, 1, 250.0, 24.0], [0, 2, 300.0, 18.0],
-	[2, 0, 330.0, 20.0], [2, 2, 200.0, 18.0],
-	[3, 2, 150.0, 18.0], [3, 3, 300.0, 22.0],
+	[0, 1, 250.0, 24.0], [0, 2, 300.0, 18.0], [0, 3, 140.0, 18.0],
+	[2, 0, 330.0, 20.0], [2, 1, 250.0, 22.0], [2, 2, 200.0, 18.0],
+	[3, 1, 260.0, 16.0], [3, 2, 150.0, 18.0], [3, 3, 300.0, 22.0],
 ]
 
 var y_lo := 0.0
@@ -119,8 +122,27 @@ func _towers() -> void:
 		var dm: float = (float(tb[2]) + float(tb[3])) * 0.5
 		var ya := S.shop_y0()
 		var yb := y_hi - S.CORNICE_H - 6.0
-		_slot(Vector3(xm, 0, -dfr), Vector3(0, 0, 1), ya, yb)
-		_slot(Vector3(xo, 0, -dm), Vector3(sx, 0, 0), S.store_y() + S.TOWER_ARCH_H + 4.0, yb)
+		# the front slot, dark with a few lit pieces (S.TOWER_LIT)
+		var lit: Array = []
+		for tl in S.TOWER_LIT:
+			if float(tl[0]) == sx:
+				lit.append([ys + float(tl[1]), ys + float(tl[1]) + float(tl[2])])
+		lit.sort_custom(func(p1, p2): return float(p1[0]) < float(p2[0]))
+		var y := ya
+		for l in lit:
+			_slot(Vector3(xm, 0, -dfr), Vector3(0, 0, 1), y, l[0])
+			lit_run(1, -xm, -dfr, l[0], l[1], SLOT_W)
+			y = l[1]
+		_slot(Vector3(xm, 0, -dfr), Vector3(0, 0, 1), y, yb)
+		var ys0 := S.store_y() + S.TOWER_ARCH_H + 4.0
+		if sx > 0:
+			# the east tower's outer face carries the blade sign (store part): plain stone round
+			# it, the slot only above it (the short piece under it would be clutter)
+			var bs := S.blade_span()
+			var pv: float = float(S.BLADE_PANEL[1]) + 4.0
+			_slot(Vector3(xo, 0, -dm), Vector3(sx, 0, 0), bs.y + pv, yb)
+		else:
+			_slot(Vector3(xo, 0, -dm), Vector3(sx, 0, 0), ys0, yb)
 	# the back corners: square piers
 	for sx in [-1.0, 1.0]:
 		var x0: float = S.HALF_X - CORNER_W if sx > 0 else -S.HALF_X

@@ -10,8 +10,10 @@ extends Node
 ## verticals stay vertical; mouse up / down shifts the lens up / down instead of pitching) /
 ## free lens (debugging). L lot names. K cycles the decoration buildings (show / hide / highlight).
 ## Arrow up / down pick a tuning value, left / right change it (auto-repeat). R resets the
-## tuning. F3 toggles the HUD.
+## tuning. F3 toggles the HUD. F (openworld/walk/rig.gd) back to walking.
 ## Esc, F1, F2, F12 and the digits belong to scripts/main.gd, M to the scene menu (scripts/scene_menu.gd).
+## Owned by openworld/walk/rig.gd (the scene's CAMERA_RIG), which switches walk / fly with F: while
+## not active (walk mode) this camera reads no input, moves nothing and only ticks pending rebuilds.
 ##
 ## Game args: --pose=x,y,z,yaw[,pitch] (yaw degrees to the right, pitch degrees down; in the style
 ## lens the pitch becomes the equivalent lens shift), --free (start in the free lens),
@@ -64,6 +66,7 @@ var look
 var camera: Camera3D
 var opts: Dictionary = {}
 var hud: CanvasLayer
+var active := true   ## openworld/walk/rig.gd: false in walk mode
 var pos := Vector3.ZERO
 var yaw := 0.0       ## camera.rotation.y (rad, positive = to the left)
 var pitch := 0.0     ## camera.rotation.x (rad, positive = up)
@@ -161,7 +164,7 @@ func _on_rebuilt() -> void:
 # =====================================================================================
 
 func _unhandled_input(event: InputEvent) -> void:
-	if camera == null or Sim.shot_mode:
+	if camera == null or Sim.shot_mode or not active:
 		return
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -205,6 +208,9 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	_frame += 1
+	if not active:
+		_tick_rebuild(delta)
+		return
 	if _selftest and _frame == 3:
 		_run_selftest()
 	if not Sim.shot_mode:
@@ -339,6 +345,27 @@ func _decor_mode() -> int:
 	if c != null and c.has_method("decor_mode"):
 		return int(c.decor_mode())
 	return int(Plan.tune.get("decor", 0))
+
+
+## openworld/walk/rig.gd: on = fly mode. from_view: start at the camera's current view (its position,
+## yaw, and its pitch / lens shift as this lens's shift), else keep the pose set up at start.
+func set_active(on: bool, from_view := true) -> void:
+	active = on
+	if not on:
+		return
+	if from_view:
+		var p := camera.global_rotation.x
+		var sh := 0.0
+		if camera.projection == Camera3D.PROJECTION_FRUSTUM:
+			sh = (camera.frustum_offset.y - _base_off.y) / maxf(camera.size, 1e-6)
+		pos = camera.global_position
+		yaw = camera.global_rotation.y
+		pitch = 0.0 if style else p
+		lens_shift = clampf(sh + _pitch_to_shift(p), -LENS_MAX, LENS_MAX) if style else 0.0
+	set_style(style)
+	_apply()
+	if not Sim.shot_mode:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func home() -> void:

@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## Open-world fly camera HUD: a small translucent panel in the top-left corner (above the PostFX
 ## layer, below the scene-switch fade). Created and fed by openworld/fly_cam.gd every frame via
-## refresh(state). It never blocks the mouse.
+## refresh(state). It never blocks the mouse. In walk mode (openworld/walk/rig.gd) it shows only a
+## one-line key hint (show_hint).
 ##
 ## state = {
 ##   "pos": Vector3, "speed": float (preset m/s), "speed_label": String, "fast": bool (Shift),
@@ -13,7 +14,7 @@ const Plan = preload("res://openworld/plan.gd")
 
 const TEXT := Color("#b9c7c9")
 const KEYS := "WASD move  E/Q up/down  Shift x3  wheel speed  T/B top/lowest layer  PgUp/PgDn layer  G ground  H home
-V lens  L names  K decor  arrows tune  R reset  U rebuild buildings  Tab/RMB mouse  F3 hud  M scenes"
+V lens  L names  K decor  arrows tune  R reset  U rebuild buildings  Tab/RMB mouse  F3 hud  F walk  M scenes"
 const DECOR := ["shown", "hidden", "highlighted"]
 
 var _label: Label
@@ -109,6 +110,12 @@ func refresh(st: Dictionary) -> void:
 		lines.append("buildings: " + note)
 	lines.append(KEYS)
 	_label.text = "\n".join(lines)
+
+
+## Walk mode (openworld/walk/rig.gd): only a slim one-line key hint.
+func show_hint(text: String) -> void:
+	_label.text = text
+	_panel.reset_size()
 
 
 static func _dur(s: float) -> String:

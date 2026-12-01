@@ -24,7 +24,12 @@ extends Node3D
 ##                          ow = the active open-world fog (default), s1 = scene 1's look_params
 ##   --dropin-chasm=0|b|deep|b+deep|all   cornertest's canyon towers (default 0: the map supplies them)
 ##   --dropin-actors=0      no train / people
-##   --dropin-nav=1         also build cornertest's colliders (nav region)
+##   --dropin-nav=0         no walk colliders (default: built, openworld/lots/link/nav.gd: cornertest's
+##                          colliders plus the east street, the lower deck, the bridge to N2 and the link)
+##   --inside-check         (also) paints the link's back faces magenta (an open shell shows)
+##   --nav-show             draw those colliders as translucent meshes (magenta floors, cyan blockers)
+##   --dropin-link=0        no LINK (openworld/lots/link/link.gd: the walkable way from the lower deck's
+##                          east end to MERIDIAN's west stub head; the deck's east edge stays railed)
 ##   --dropin-far=1         also build the east street's own far towers F1 .. F6 (default 0: they
 ##                          stand in the main canyon in front of lot F4; the map supplies the distance)
 
@@ -45,6 +50,8 @@ const BUILDINGS := [
 const BUILDING_TEST_AT := Vector3(-150.0, 0.0, 0.0)   ## main canyon at the C|D crossing (x, y, z)
 
 const REGION_DIR := "res://cornertest/regions/"
+const LINK := "res://openworld/lots/link/link.gd"
+const NAV := "res://openworld/lots/link/nav.gd"
 ## cornertest's REGIONS order (cornertest/scene.gd) without the backdrop (sky, far_city) and the
 ## canyon towers (chasm, optional); "chasm" marks where it is inserted when asked for.
 const PLACE := ["train_bridge", "chasm", "left_bridge", "left_building", "right_upper", "junction",
@@ -84,6 +91,7 @@ func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
 	if fog_mode == "s1":
 		Builder.fog_params = S1Look.FOG
 	var chasm := String(opts.get("dropin-chasm", "0"))
+	var link_on := String(opts.get("dropin-link", "1")) != "0"
 	for r in PLACE:
 		var inst
 		if r == "chasm":
@@ -103,11 +111,24 @@ func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
 			# the street's own far towers stand in the main canyon in front of F4: the map supplies the distance
 			if r == "east_street" and String(opts.get("dropin-far", "0")) == "0":
 				inst.set("far_towers", false)
+			# the lower deck's east edge opens onto the link to MERIDIAN
+			if r == "east_street" and link_on:
+				inst.set("open_east", true)
 		_build_region(r, inst)
-	if opts.has("dropin-nav"):
-		var nav = load(REGION_DIR + "nav.gd")
+	if link_on:
+		var ls = load(LINK)
+		if ls != null and ls.can_instantiate():
+			_build_region("link", ls.new())
+			if opts.has("inside-check"):
+				_inside_check(place.get_node("link"))
+		else:
+			push_error("[dropin] region 'link' failed to load - skipped")
+	if String(opts.get("dropin-nav", "1")) != "0":
+		var nav = load(NAV)
 		if nav != null and nav.can_instantiate():
 			_build_region("nav", nav.new())
+		else:
+			push_error("[dropin] region 'nav' failed to load - skipped")
 	Builder.fog_params = saved
 	var t_regions := Time.get_ticks_msec() - t0
 
@@ -161,6 +182,29 @@ func _print_extent(r: String, node: Node3D) -> void:
 	print("[dropin] extent %-13s above y-60: x %7.1f..%7.1f  d %7.1f..%7.1f  y %6.1f..%6.1f | all: x %7.1f..%7.1f d %7.1f..%7.1f y %6.1f..%6.1f" % [
 		r, lo.x + o.x, hi.x + o.x, -(hi.z + o.z), -(lo.z + o.z), lo.y, hi.y,
 		lo_all.x + o.x, hi_all.x + o.x, -(hi_all.z + o.z), -(lo_all.z + o.z), lo_all.y, hi_all.y])
+
+
+## Debug (--inside-check, as gen/city_gen.gd does for the generated city): a magenta back-face
+## twin of the link's opaque meshes, so an open shell or an inside-out face shows magenta.
+func _inside_check(node: Node) -> void:
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;
+render_mode unshaded, cull_front, fog_disabled, shadows_disabled;
+void vertex() { POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0); POSITION.z -= 2e-6 * POSITION.w; }
+void fragment() { ALBEDO = vec3(1.0, 0.0, 1.0); }
+"
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	for child in node.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null or not (String(mi.name) in ["surfaces", "windows"]):
+			continue
+		var twin := MeshInstance3D.new()
+		twin.name = "inside_check"
+		twin.mesh = mi.mesh
+		twin.material_override = mat
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(twin)
 
 
 ## Called after every city rebuild (layer heights may have changed): only move, never rebuild.

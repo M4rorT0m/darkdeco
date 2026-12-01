@@ -4,7 +4,8 @@ extends RefCounted
 ## own trains drive through.
 ## Plan (shared dimensions, the design): station/plan.gd. Under the tower scene's red sky with no
 ## fog on the geometry; flown with station/fly_cam.gd.
-## Regions: env (sky and backdrop only; the open world skips it) + the building's parts.
+## Regions: env (sky and backdrop only; the open world skips it) + the building's parts + nav (the
+## invisible colliders of everything walkable at L4; --nav-show draws them).
 ## Actors: two trains (station/actors/train.gd and train2.gd, adapters round
 ## scripts/actors/train.gd) and the people on the plaza and the bridge (station/actors/
 ## plaza_people.gd; --no-figures skips them). Game args: --train-x=<m> / --train2-x=<m> stand the south / north
@@ -13,7 +14,7 @@ extends RefCounted
 const TITLE := "Meridian department store and station"
 
 const REGION_DIR := "res://station/regions/"
-const REGIONS := ["env", "foot", "body", "portals", "station", "store", "plaza", "top"]
+const REGIONS := ["env", "foot", "body", "portals", "station", "concourse", "store", "plaza", "top", "nav"]
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky

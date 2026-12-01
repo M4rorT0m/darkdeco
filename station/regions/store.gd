@@ -17,15 +17,16 @@ extends "res://station/kit.gd"
 ##               THE BRIDGE to the Courier (regions/plaza.gd), which also draws all the railings:
 ##               one run per side round the stub head, the plaza's side and front and the bridge.
 ##   pavilion    the middle PAV_X stands forward to PAV_FRONT and rises above the eaves (the gable
-##               and the globe on it: regions/top.gd): the centre arch in two layers, the sign
+##               on it: regions/top.gd): the centre arch in two layers, the sign
 ##               band with MERIDIAN, above it two broad pylons round a tall dark recessed window.
 ##   string      a string course over the side arches, the soffit's front; on it over each heavy
 ##               pier a plain GARGOYLE (seat block, tapering neck, blunt head) reaching over the
 ##               plaza; two more from the pavilion's shoulders.
 ##   pier front  above, through all storeys to the cornice: slim even stone piers, tower to tower
-##               (behind the pavilion and the sign band left out), dark recessed glass, a few transoms; five bays
-##               lit low (LIT_BAYS).
-##   blade       MERIDIAN once more, stacked on the east tower's front: the quiet second sign.
+##               (behind the pavilion and the sign band left out), dark recessed glass, a few transoms; lit
+##               runs in loose groups of different lengths and heights (LIT_BAYS).
+##   blade       MERIDIAN once more, stacked on the east tower's east (side) face, round the corner
+##               from the front: the quiet second sign.
 ## LIGHT (painted, no engine lights): the inner portal and show windows are tower/light.gd area
 ##   sources (arcade_k): their light falls on the walk's floor (weakly: no lit deck), the soffit,
 ##   the arch wall's inner face, piers and reveals; each arch mouth is a weak source for the plaza
@@ -434,33 +435,39 @@ func _sign() -> void:
 	print("[station store] sign %s: letters %.1f m tall, %.1f m wide" % [S.STORE_NAME, h, w])
 
 
-## The blade: MERIDIAN stacked on the east tower's front, on a slim proud panel.
+## The blade: MERIDIAN stacked on the east tower's EAST face (round the corner from the front, the
+## face toward the side canyon), on a slim proud panel; the body leaves that face plain round it.
 func _blade() -> void:
 	var tb: Array = S.tower_box(1.0)
-	var xc: float = (float(tb[0]) + float(tb[1])) * 0.5
-	var of: float = -float(tb[2])
+	var xf: float = tb[1]                                  # the tower's east face
+	var oc: float = -(float(tb[2]) + float(tb[3])) * 0.5   # the face's middle (o)
 	var h := S.BLADE_H
-	var gap := 1.0
-	var n := S.STORE_NAME.length()
-	var tall := h * n + gap * (n - 1)
-	var y1 := S.pier_y0() + 12.0 + tall
-	var y0 := y1 - tall
+	var gap := S.BLADE_GAP
+	var sp := S.blade_span()
+	var y0 := sp.x
+	var y1 := sp.y
+	var tall := y1 - y0
 	var hw := h * 0.75
-	fbox(xc - hw - 0.8, xc + hw + 0.8, y0 - 2.0, y1 + 2.0, of - 0.1, of + 0.8, Callable(self, "band_col"), 2.0)
-	var z := of + 0.8
-	_halo(Vector3(xc, (y0 + y1) * 0.5, z + 0.04), hw, tall * 0.5 + 0.6, 2.0, 0.3)
-	b.view_origin = Vector3(xc, y0, z + 1000.0)
-	Letters.emit_column(b, S.STORE_NAME, Vector3(xc, y1, z + 0.1), Vector3(0, 0, 1), h, Plan.LIT_HOT, {"wide": 1.0, "gap": gap})
+	var pm: float = S.BLADE_PANEL[0]
+	var pv: float = S.BLADE_PANEL[1]
+	box(xf - 0.1, xf + 0.8, y0 - pv, y1 + pv, -(oc + hw + pm), -(oc - hw - pm), Callable(self, "band_col"))
+	var x := xf + 0.8
+	var n := Vector3(1, 0, 0)
+	_halo(Vector3(x + 0.04, (y0 + y1) * 0.5, oc), hw, tall * 0.5 + 0.6, 2.0, 0.3, n)
+	b.view_origin = Vector3(x + 1000.0, y0, oc)
+	Letters.emit_column(b, S.STORE_NAME, Vector3(x + 0.1, y1, oc), n, h, Plan.LIT_HOT, {"wide": 1.0, "gap": gap})
 
 
-## A soft warm halo on a front plane z round a lit rectangle (centre, half width, half height).
-func _halo(cen: Vector3, hw: float, hv: float, m: float, alpha: float) -> void:
+## A soft warm halo on a plane (outward normal n, vertical) round a lit rectangle (centre, half
+## width, half height).
+func _halo(cen: Vector3, hw: float, hv: float, m: float, alpha: float, n := Vector3(0, 0, 1)) -> void:
 	var warm := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, alpha)
 	var clear := Color(Plan.LIT.r, Plan.LIT.g, Plan.LIT.b, 0.0)
-	var z := cen.z
-	b.view_origin = Vector3(cen.x, cen.y, z + 1000.0)
-	var inner := [Vector3(cen.x - hw, cen.y - hv, z), Vector3(cen.x + hw, cen.y - hv, z), Vector3(cen.x + hw, cen.y + hv, z), Vector3(cen.x - hw, cen.y + hv, z)]
-	var outer := [Vector3(cen.x - hw - m, cen.y - hv - m, z), Vector3(cen.x + hw + m, cen.y - hv - m, z), Vector3(cen.x + hw + m, cen.y + hv + m, z), Vector3(cen.x - hw - m, cen.y + hv + m, z)]
+	var r := Vector3.UP.cross(n).normalized()
+	var u := Vector3.UP
+	b.view_origin = cen + n * 1000.0
+	var inner := [cen - r * hw - u * hv, cen + r * hw - u * hv, cen + r * hw + u * hv, cen - r * hw + u * hv]
+	var outer := [cen - r * (hw + m) - u * (hv + m), cen + r * (hw + m) - u * (hv + m), cen + r * (hw + m) + u * (hv + m), cen - r * (hw + m) + u * (hv + m)]
 	b.overlay_poly(PackedVector3Array(inner), [warm, warm, warm, warm], 1.0, 0.0)
 	for i in 4:
 		var j := (i + 1) % 4
@@ -502,13 +509,16 @@ func _pier_front() -> void:
 		var lit: Array = []
 		for lb in S.LIT_BAYS:
 			if int(lb[0]) == i:
-				lit = [y0 + float(lb[1]), y0 + float(lb[1]) + float(lb[2])]
-		if lit.is_empty():
-			dark_run(1, tc, cc, y0, y1, gw)
-		else:
-			dark_run(1, tc, cc, y0, lit[0], gw)
-			lit_run(1, tc, cc, lit[0], lit[1], gw)
-			dark_run(1, tc, cc, lit[1], y1, gw)
+				lit.append([y0 + float(lb[1]), minf(y0 + float(lb[1]) + float(lb[2]), y1)])
+		lit.sort_custom(func(p1, p2): return float(p1[0]) < float(p2[0]))
+		var y := y0
+		for l in lit:
+			if float(l[0]) > y + 0.01:
+				dark_run(1, tc, cc, y, l[0], gw)
+			lit_run(1, tc, cc, l[0], l[1], gw)
+			y = l[1]
+		if y1 > y + 0.01:
+			dark_run(1, tc, cc, y, y1, gw)
 		for f in S.TRANSOMS:
 			var yt := lerpf(y0, y1, float(f))
 			fbox(ga, gb, yt - 0.4, yt + 0.4, cc - 0.2, cc + 0.5, fsh, 4.0)

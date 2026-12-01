@@ -10,6 +10,8 @@ extends "res://backdrop/base.gd"
 ## The hall light: the glowing glass back wall (a broad area source, tower/light.gd), a weak warm
 ## fill inside the hall, and a painted term on the colonnade's reveals, sills and heads that grows
 ## toward the inside (as press/regions/hall.gd _win_k).
+## The tall front's light (front_k): the tall glowing bays over the colonnade as area sources, with
+## a hot low part, on the stone right round them (reveals, sills, heads, the pylons' sides).
 
 const S = preload("res://station/plan.gd")
 const Light = preload("res://tower/light.gd")
@@ -17,6 +19,7 @@ const Light = preload("res://tower/light.gd")
 const FILL := 0.04           ## warm fill everywhere inside the hall
 
 static var _srcs: Array = []
+static var _fsrcs: Array = []
 
 
 ## Call first in build() (instead of begin()).
@@ -63,8 +66,34 @@ static func hall_k(p: Vector3, n: Vector3) -> float:
 	return k
 
 
+## The tall bays (S.upper_bays()) as sources: the whole pane, and a hot low part (brighter low).
+static func front_srcs() -> Array:
+	if _fsrcs.is_empty():
+		var z := S.core_d() + 0.06
+		for bay in S.upper_bays():
+			var x0: float = bay[0]
+			var x1: float = bay[1]
+			var y0: float = bay[2]
+			var y1: float = bay[3]
+			var xm := (x0 + x1) * 0.5
+			var hu := Vector3((x1 - x0) * 0.5, 0, 0)
+			_fsrcs.append(Light.area(Vector3(xm, (y0 + y1) * 0.5, z), Vector3(0, 0, 1), hu, Vector3(0, (y1 - y0) * 0.5, 0),
+				0.9, 7.0, Vector2(0.5, 0.9), 0.6))
+			_fsrcs.append(Light.area(Vector3(xm, y0 + 4.0, z), Vector3(0, 0, 1), hu, Vector3(0, 4.0, 0),
+				0.8, 6.0, Vector2(0.5, 0.8), 0.6))
+	return _fsrcs
+
+
+## The tall front's light k at p (0 away from it).
+static func front_k(p: Vector3, n: Vector3) -> float:
+	var o := p.z
+	if absf(p.x) > S.PYLON_X + 6.0 or p.y < S.frame_top() - 2.0 or p.y > S.upper_top() + S.upper_crown_h() + 8.0 			or o < S.core_d() - 1.0 or o > -S.FRONT_OUT + 8.0:
+		return 0.0
+	return Light.k_at(front_srcs(), p, n)
+
+
 static func hall_lit(base: Color, p: Vector3, n: Vector3) -> Color:
-	var k := hall_k(p, n)
+	var k := hall_k(p, n) + front_k(p, n)
 	if k <= 0.0005:
 		return base
 	return Light.add(base, k)
@@ -83,6 +112,23 @@ func floor_col(p: Vector3, n: Vector3) -> Color:
 	if n.y > 0.5:
 		return hall_lit(Plan.DEEP.lerp(Plan.WALL, 0.35), p, n)
 	return wall_col(p, n)
+
+
+# -------------------------------------------------------------------------------------------
+# the light budget
+
+## base.gd's lit_run with this building's budget (S.LIT_BUDGET a part, instead of the backdrop's
+## LIT_MAX): the store front and the towers carry more lit glass than a backdrop building.
+func lit_run(face: int, tc: float, o: float, y0: float, y1: float, w := 2.0, hot := false) -> bool:
+	if lit_count >= S.LIT_BUDGET:
+		print("[station] light budget (%d strips) used up: strip left dark" % S.LIT_BUDGET)
+		dark_run(face, tc, o, y0, y1, w)
+		return false
+	var n := lit_count
+	lit_count = 0
+	var ok := super.lit_run(face, tc, o, y0, y1, w, hot)
+	lit_count = n + 1
+	return ok
 
 
 # -------------------------------------------------------------------------------------------

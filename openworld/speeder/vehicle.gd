@@ -76,8 +76,7 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> 
 	_notice_time = maxf(0.0, _notice_time - delta)
 	match state:
 		State.Flight:
-			roll.step(delta, roll_input, brake)
-			_fly(delta, command, brake)
+			_fly(delta, command, brake, roll_input)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
 			if state == State.Docked and is_ground_parked() and not brake and command.length_squared() > 0.0:
@@ -200,6 +199,8 @@ func begin_undock() -> void:
 	_start_route(points, yaws, false)
 
 func _start_route(points: Array[Vector3], yaws: Array[float], landing: bool) -> void:
+	if state == State.Flight:
+		_prepare_berth_attitude()
 	_route = points
 	_route_yaws = yaws
 	_route_index = 0

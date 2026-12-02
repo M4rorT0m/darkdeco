@@ -180,8 +180,12 @@ func _settle_route() -> void:
 func _check_full_roll() -> void:
 	_place_flight(Vector3(0, Plan.top_y() + 100.0, 0), 0.0)
 	await physics_frame
+	vehicle.adjust_speed_limit(100.0)
+	vehicle.velocity = Vector3(0, 0, -Vehicle.MAX_SPEED)
+	await tick(1, Vector3(0, 0, 1))
 	var seated_transform: Transform3D = vehicle.driver.transform
 	var start := vehicle.global_position
+	await key(KEY_W, true)
 	for code in [KEY_D, KEY_A]:
 		vehicle.roll.reset()
 		var turned := 0.0
@@ -193,12 +197,13 @@ func _check_full_roll() -> void:
 			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
 		await key(code, false)
 		check(turned < -TAU if code == KEY_D else turned > TAU, "unrestricted full turn from key " + OS.get_keycode_string(code))
-		check(vehicle.global_position.distance_to(start) < .02, "roll key does not silently strafe")
-	await tick(180)
+		check(Vector2(vehicle.global_position.x - start.x, vehicle.global_position.y - start.y).length() < .02, "roll key does not silently strafe or climb during forward flight")
+	await key(KEY_W, false)
+	await tick(180, Vector3(0, 0, 1))
 	var held: float = vehicle.roll.angle
-	await tick(120)
-	check(absf(wrapf(vehicle.roll.angle - held, -PI, PI)) < .00001, "released roll holds its angle")
-	check(absf(held) > .1, "released roll does not level the ship")
+	await tick(120, Vector3(0, 0, 1))
+	check(absf(wrapf(vehicle.roll.angle - held, -PI, PI)) < .00001, "released roll holds its angle at flying speed")
+	check(absf(held) > .1, "fast flight retains deliberate bank")
 	check(vehicle.driver.transform.is_equal_approx(seated_transform), "driver stays fitted to the rolling assembly")
 	check(vehicle.driver.global_basis.get_scale().is_equal_approx(Vector3.ONE), "rolling does not scale the driver")
 	var camera := root.get_camera_3d()
@@ -207,8 +212,8 @@ func _check_full_roll() -> void:
 	check(vehicle.assembly.basis.is_equal_approx(expected), "visible assembly follows the unrestricted roll angle")
 	check(vehicle.hull_shape.shape is CylinderShape3D, "roll-safe hull envelope is active")
 	vehicle.roll.rate = Roll.MAX_RATE
-	await tick(60, Vector3.ZERO, true)
-	check(vehicle.roll.rate == 0.0, "Space braking stops angular momentum")
+	await tick(360, Vector3.ZERO, true)
+	check(absf(vehicle.roll.rate) < .001 and vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "Space braking stops motion and restores upright hover")
 
 
 func _check_all_approaches() -> void:

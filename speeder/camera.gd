@@ -28,6 +28,7 @@ var _look_yaw := 0.0
 var _look_pitch := 0.0
 var _rmb_blocked := false
 var _chase_roll = RollFollow.new()
+var _was_flying := false
 var orbit_yaw := PI / 2.0
 var orbit_pitch := 0.0
 var _focus := Vector3.ZERO
@@ -147,6 +148,9 @@ func _notification(what: int) -> void:
 func _update_view(delta: float, snap := false) -> void:
 	var walking: bool = vehicle.is_walking()
 	var cockpit := is_cockpit_view()
+	var flying: bool = vehicle.is_flying()
+	var flight_changed := flying != _was_flying
+	_was_flying = flying
 	var mode_changed := cockpit != _cockpit_active or walking != _was_walking
 	if mode_changed:
 		snap = true
@@ -178,9 +182,13 @@ func _update_view(delta: float, snap := false) -> void:
 	# 250 km/h). Seated views share the current ship pose instead of its old path.
 	_focus = _focus.lerp(target, blend) if walking else target
 	var bank: float = vehicle.roll.angle + vehicle._visual_bank
-	if snap or walking or cockpit:
+	if snap or walking or cockpit or flight_changed:
 		_chase_roll.reset(bank)
 	else:
+		# Hover recovery also removes sub-threshold camera bank. Otherwise a 20°
+		# tilt could remain forever after the ship itself has already levelled.
+		if vehicle.hover_stability() > 0.001:
+			_chase_roll.following = true
 		_chase_roll.step(delta, bank)
 	var look_frame := Basis(Vector3.UP, _look_yaw) * Basis(Vector3.RIGHT, _look_pitch)
 	if cockpit:

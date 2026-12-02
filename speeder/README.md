@@ -18,7 +18,7 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
-| A / D | Unlimited roll left / right | Left / right |
+| A / D | Roll left / right; authority increases with speed | Left / right |
 | Left / right arrows | Strafe left / right | Left / right |
 | Q / E | Descend / climb | — |
 | Space | Strong brake to hover; a fresh press while docked undocks | — |
@@ -29,10 +29,16 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | Tab | Release or capture cursor; flight brakes while released | Release or capture cursor |
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
-Releasing movement gives a short coast and then a stable hover. A/D rolls the vehicle freely through 360 degrees with no bank limit. Released roll
-input decelerates the rotation and holds the resulting bank. Mouse steering has no pitch limit and continues through vertical flight and full loops.
-The chase camera follows the mouse aim and begins following vehicle bank beyond
-about 45 degrees of relative roll, settling back above the ship through full turns.
+Releasing movement gives a short coast, then the speeder gently rights itself into
+a horizontal hover. At rest slow mouse yaw remains available for parking; pitch
+and roll require movement. Below **15 km/h** hover assistance is strongest, fading
+smoothly to unrestricted attitude at **60 km/h**. Mouse response and turn/roll rates
+increase along an exponential curve based on actual travel speed, reaching full
+response at **250 km/h** (95 degrees/second roll). The wheel setting alone does not
+grant manoeuvre authority. At flight speed full loops and repeated rolls remain
+possible, with bank held after releasing A/D. Braking restores hover assistance.
+The chase camera begins following bank beyond about 45 degrees; during hover
+recovery it also levels smaller residual tilts. Q/E remains available to lift off.
 The wheel sets the speed limit from **5 to 250 km/h**, starting at **125 km/h**, with
 finer steps at the low end. The HUD shows actual speed and the selected limit. W
 still gives thrust; lowering the limit decelerates smoothly. Parking, re-entry and R
@@ -191,6 +197,9 @@ input guards, both ends of the speed range, deceleration and high-speed collisio
 first-person controls/visibility/transitions and camera clearance.
 `speeder/tools/lookaround_check.gd` passes 83 checks for bank following and held-RMB
 free look, including continuous rolls, untouched flight aim, smooth return, keyboard
-flight during free look and pause/focus/input guards. Six Forward+ views of the
+flight during free look and pause/focus/input guards. `speeder/tools/dynamics_check.gd`
+adds 144 checks for actual-speed angular response, stable upright recovery from
+combined attitudes, wall contact, parking yaw/strafe, free look during recovery and
+the handoff to berth animation. Recoveries are checked at 30/60/144 Hz. Six Forward+ views of the
 berth, flight, walker, underside and original workshop report no script errors or
 visible opaque back faces with `--inside-check`.

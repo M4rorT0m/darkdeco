@@ -73,6 +73,16 @@ func place(cockpit := false, bank := 0.0) -> void:
 	vehicle.reset_attitude()
 	rig._update_view(0.0, true)
 
+# Bank/cockpit steering checks fly at real measured speed; hover has separate
+# stabilisation tests and intentionally no longer supports stationary full rolls.
+func cruise(cockpit := false, bank := 0.0) -> void:
+	place(cockpit)
+	vehicle.velocity = -vehicle.aim_basis().z * Vehicle.MAX_SPEED
+	vehicle.advance(DT, Vector3(0, 0, 1), false)
+	vehicle.roll.reset(bank)
+	vehicle._update_visual(0.0)
+	rig._update_view(0.0, true)
+
 func run() -> void:
 	if DisplayServer.get_name() == "headless":
 		printerr("LOOKAROUND CHECK requires native mouse capture")
@@ -111,7 +121,7 @@ func run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 func _check_bank_follow() -> void:
-	place()
+	cruise()
 	var original: Basis = rig.camera.global_basis
 	vehicle.roll.reset(deg_to_rad(43))
 	vehicle._update_visual(0.0)
@@ -121,11 +131,11 @@ func _check_bank_follow() -> void:
 	vehicle._update_visual(0.0)
 	rig._update_view(DT)
 	check(angle(rig.camera.global_basis, original) > .005, "chase starts following above 45 degrees")
-	await tick(240)
+	await tick(240, Vector3(0, 0, 1))
 	check(rig.camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y) > .999, "held bank settles to ship's upper side")
 	for fps in [30, 60, 144]:
 		for direction in [-1.0, 1.0]:
-			place()
+			cruise()
 			var dt := 1.0 / float(fps)
 			var min_top_dot := 1.0
 			var max_step := 0.0
@@ -135,7 +145,7 @@ func _check_bank_follow() -> void:
 			for i in fps * 9:
 				await physics_frame
 				var before: float = vehicle.roll.angle
-				vehicle.advance(dt, Vector3.ZERO, false, direction)
+				vehicle.advance(dt, Vector3(0, 0, 1), false, direction)
 				swept += wrapf(vehicle.roll.angle - before, -PI, PI)
 				rig._update_view(dt)
 				min_top_dot = minf(min_top_dot, rig.camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y))
@@ -147,11 +157,11 @@ func _check_bank_follow() -> void:
 			check(min_top_dot > .45, label + ": chase never flips to underside")
 			check(max_step < .35, label + ": camera bank remains continuous through angle wrap")
 			check(max_forward_error < .001, label + ": banking preserves forward aim")
-			await tick(240)
+			await tick(240, Vector3(0, 0, 1))
 			check(rig.camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y) > .999, label + ": camera settles after roll stops")
 
 func _check_free_look(cockpit: bool) -> void:
-	place(cockpit)
+	cruise(cockpit)
 	var label := "cockpit" if cockpit else "chase"
 	var aim: Basis = vehicle.aim_basis()
 	var before_view: Transform3D = rig.camera.global_transform
@@ -173,7 +183,6 @@ func _check_free_look(cockpit: bool) -> void:
 		await physics_frame
 		vehicle._physics_process(DT)
 		rig._update_view(DT)
-	await key(KEY_W, false)
 	check(vehicle.global_position.distance_to(start) > 10.0 and vehicle.velocity.length() > 25.0, label + ": W thrust continues while looking around")
 	check(angle(vehicle.aim_basis(), aim) < .001, label + ": flight direction remains unchanged during free look")
 	var bank_before: float = vehicle.roll.angle
@@ -183,6 +192,7 @@ func _check_free_look(cockpit: bool) -> void:
 		vehicle._physics_process(DT)
 		rig._update_view(DT)
 	await key(KEY_D, false)
+	await key(KEY_W, false)
 	check(absf(wrapf(vehicle.roll.angle - bank_before, -PI, PI)) > .5, label + ": keyboard roll continues during free look")
 	check(angle(vehicle.aim_basis(), aim) < .001, label + ": rolling while looking around does not alter flight aim")
 	var view_at_release: Basis = rig.camera.global_basis
@@ -191,7 +201,7 @@ func _check_free_look(cockpit: bool) -> void:
 	check(angle(vehicle.aim_basis(), aim) < .001, label + ": release does not transfer view direction into steering")
 	rig._update_view(DT)
 	check(angle(rig.camera.global_basis, view_at_release) < .35, label + ": return starts smoothly without view snap")
-	await tick(180)
+	await tick(180, Vector3(0, 0, 1))
 	var centered: Basis = vehicle.cockpit_transform().basis if cockpit else vehicle.aim_basis() * Basis(Vector3.BACK, rig._chase_roll.angle)
 	check(angle(rig.camera.global_basis, centered) < .005, label + ": release returns to normal forward view")
 	check(angle(vehicle.aim_basis(), aim) < .001, label + ": recentering never changes aim")
@@ -254,7 +264,7 @@ func _check_input_guards() -> void:
 func _check_rolled_steering() -> void:
 	for bank in [PI / 2.0, PI, -PI / 2.0]:
 		for horizontal in [true, false]:
-			place(false, bank)
+			cruise(false, bank)
 			var view: Basis = rig.camera.global_basis
 			await mouse_move(Vector2(30, 0) if horizontal else Vector2(0, -30))
 			var direction: Vector3 = -vehicle.aim_basis().z

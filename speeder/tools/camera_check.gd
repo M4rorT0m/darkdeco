@@ -52,6 +52,18 @@ func place(pitch := 0.0, roll_angle := 0.0) -> void:
 	vehicle.reset_attitude()
 	rig._update_view(0.0, true)
 
+func cruise(pitch := 0.0, roll_angle := 0.0) -> void:
+	place()
+	vehicle.velocity = -vehicle.aim_basis().z * Vehicle.MAX_SPEED
+	vehicle.advance(1.0 / 60.0, Vector3(0, 0, 1), false)
+	vehicle.aim_pitch = pitch
+	vehicle._visual_pitch = -pitch
+	vehicle._flight_frame = Basis(Vector3.RIGHT, pitch)
+	vehicle.velocity = -vehicle._flight_frame.z * Vehicle.MAX_SPEED
+	vehicle.roll.reset(roll_angle)
+	vehicle._update_visual(0.0)
+	rig._update_view(0.0, true)
+
 func visible_meshes(node: Node) -> int:
 	var count := 1 if node is MeshInstance3D and node.is_visible_in_tree() else 0
 	for child in node.get_children():
@@ -96,7 +108,7 @@ func run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 func _check_chase(fps: int, turning: bool) -> void:
-	place()
+	cruise()
 	var dt := 1.0 / float(fps)
 	vehicle.velocity = Vector3(0, 0, -Vehicle.MAX_SPEED)
 	var max_focus_error := 0.0
@@ -191,7 +203,7 @@ func _check_cockpit_controls() -> void:
 	rig.first_person = true
 	for bank in [0.0, PI / 2.0, PI, -PI / 2.0]:
 		for horizontal in [true, false]:
-			place(0.0, bank)
+			cruise(0.0, bank)
 			var view: Basis = rig.camera.global_basis
 			var mouse := InputEventMouseMotion.new()
 			mouse.relative = Vector2(30, 0) if horizontal else Vector2(0, -30)
@@ -213,7 +225,7 @@ func _check_cockpit_motion() -> void:
 	var max_angle_error := 0.0
 	var max_scale_error := 0.0
 	for fps in [30, 60, 144]:
-		place(PI / 2.0)
+		cruise(PI / 2.0)
 		var dt := 1.0 / float(fps)
 		for i in fps * 4:
 			await physics_frame

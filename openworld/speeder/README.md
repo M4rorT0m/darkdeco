@@ -9,12 +9,12 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 |---|---|---|
 | F | Land / dock / exit when parked | Enter near either side of the speeder |
 | Space | Brake; leave an edge hover berth with a fresh press | — |
-| Mouse | Aim freely in 3D, including vertical flight and loops | Orbit camera |
+| Mouse | Aim; full 3D manoeuvres become available with speed | Orbit camera |
 | Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then slow reverse | Walk |
-| A / D | Unlimited roll about the longitudinal axis | Walk sideways |
+| A / D | Roll; authority increases with travel speed | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
 | Q / E | Descend / climb | — |
 | Shift | — | Run |
@@ -28,14 +28,25 @@ The HUD shows current speed and the chosen limit separately. W still provides th
 scrolling alone does not accelerate. Lowering the limit slows the ship smoothly, and
 the setting survives landing, re-entry and R reset. Reverse retains its 3.2 m/s target,
 sideways thrust and Q/E climb 5 m/s; at very low limits their combined movement is
-capped too, for precise manoeuvring. Mouse steering has no pitch limit:
-you can point straight up, down, and continue through full loops. The camera follows
-the complete mouse orientation. A/D independently rolls the ship through unlimited
-turns, accelerating smoothly to 95 degrees/second; releasing the keys holds the
-reached bank. The chase camera starts following when the relative bank reaches about
-45 degrees, then settles toward the ship’s up direction. This keeps ordinary flight
-views above the rolled ship, continuously through full turns. The seated detective and the collision hull
-follow the ship's full orientation.
+capped too, for precise manoeuvring.
+
+At rest the speeder gently recovers to an **upright, horizontal hover**, including
+its mouse target and both camera views. Slow yaw remains available for parking.
+Below **15 km/h**, pitch and manual roll are suppressed; between **15 and 60 km/h**
+the hover assistance fades smoothly and manoeuvres gain authority. From **60 km/h**
+full loops and continuous rolls are possible. Turn response continues to increase
+along a normalized exponential curve up to **250 km/h** (95 degrees/second roll at
+full speed). Both mouse response and the body's turn rate use actual movement,
+not the wheel setting or thrust held against a wall. Braking and coasting back down
+restore the hover assistance without an abrupt mode switch. Q/E still provides
+vertical thrust for lifting off before accelerating.
+
+At flight speed mouse steering has no pitch limit: point straight up, down, and
+continue through full loops. Released A/D input slows the roll and holds the bank
+while sufficient speed remains. The chase camera starts following when relative
+bank reaches about 45 degrees, then settles toward the ship’s up direction through
+full turns. During hover recovery it also removes smaller residual camera tilts.
+The seated detective and collision hull follow the ship's full orientation.
 
 The third-person camera stays anchored to the current vehicle position, so it keeps
 a constant following distance at full speed and through tight turns. Camera collision
@@ -82,6 +93,8 @@ railings remain solid. Parking direction is chosen from the available clearance.
 ![Held right mouse orbits without changing the flight direction](reference/free_look.png)
 
 ![Held right mouse also looks around from the cockpit](reference/cockpit_look.png)
+
+![Speeder and camera level themselves after braking from a steep rolled flight](reference/hover_level.png)
 
 ## Implementation
 
@@ -143,8 +156,15 @@ view restoration, and direct/grazing camera collisions. `speeder/tools/lookaroun
 passes 83 assertions for thresholded bank follow, continuous rolls, held-RMB input,
 aim isolation, keyboard flight during free look, view return and cancellation on
 pause/focus/boarding transitions. The three bank/free-look city renders contain no
-opaque back-face pixels with the vehicle's inside check enabled. Physics setup copies
+opaque back-face pixels with the vehicle's inside check enabled.
+`speeder/tools/dynamics_check.gd` adds 144 checks for speed-dependent turning,
+hover recovery at 30/60/144 Hz, combined loop/roll poses without camera tipping,
+stable horizontal course, collision-limited authority, mouse axes at intermediate
+speed, parking yaw/strafe and the berth handoff. The city recovery capture brakes
+from 125 km/h, 35 degrees pitch and 140 degrees bank to a stationary upright hover;
+the camera also levels and the subsequent berth handoff preserves that orientation.
+Physics setup copies
 28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
 
 Entry and exit still switch between standing and seated poses; a climbing animation
-is not part of this test. Roll preserves bank without a flight-simulation lift model.
+is not part of this test. Hover assistance and speed-dependent angular control are a game flight model; aerodynamic lift and stall simulation are outside this test.

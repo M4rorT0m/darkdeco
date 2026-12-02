@@ -6,6 +6,7 @@ const Driver = preload("res://speeder/driver.gd")
 const Pilot = preload("res://speeder/pilot.gd")
 const Dock = preload("res://speeder/actors/dock.gd")
 const Roll = preload("res://speeder/roll.gd")
+const Dynamics = preload("res://speeder/flight_dynamics.gd")
 const BODY_PIVOT := Vector3(0.3428, 0.93, 0.0)
 enum State { Flight, Docking, Docked, Undocking, Walking }
 const HOVER_HEIGHT := 0.72 * Model.SCALE
@@ -59,6 +60,10 @@ var _cockpit_view := false
 var _head_was_visible := true
 var _visual_pitch := 0.0
 var _visual_bank := 0.0
+var _motion_speed := 0.0
+var _level_heading := PI / 2.0
+var _hover_heading := PI / 2.0
+var _hover_active := false
 
 
 func setup(world, opts: Dictionary) -> void:
@@ -183,8 +188,7 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> 
 	_notice_time = maxf(0.0, _notice_time - delta)
 	match state:
 		State.Flight:
-			roll.step(delta, roll_input, brake)
-			_fly(delta, command, brake)
+			_fly(delta, command, brake, roll_input)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
 			velocity = Vector3.ZERO
@@ -213,31 +217,72 @@ func adjust_speed_limit(steps: float) -> void:
 		_speed_scroll = 0.0
 
 
-func _fly(delta: float, command: Vector3, brake: bool) -> void:
-	var target := aim_basis()
+func maneuver_speed() -> float:
+	return _motion_speed
+
+
+func maneuver_authority() -> float:
+	return Dynamics.authority(_motion_speed)
+
+
+func hover_stability() -> float:
+	return Dynamics.stability(_motion_speed)
+
+
+func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> void:
 	if not _flight_ready:
 		_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 		_flight_ready = true
+	var authority := maneuver_authority()
+	var stability := hover_stability()
+	var roll_authority := lerpf(0.25, 1.0, authority) * (1.0 - stability)
+	roll.step(delta, roll_input, brake, roll_authority)
+	# Correct the aim as well as the body: a stopped craft must not retain an
+	# inverted mouse target that pulls the ship and chase camera back over again.
+	var new_aim := _aim_dirty
+	var target := aim_basis()
+	if stability > 0.0:
+		# A half loop plus half roll may already be upright. Level their combined
+		# pose, not each component independently (which would tilt the camera again).
+		var bank_frame := Basis(Vector3.BACK, roll.angle)
+		var combined := target * bank_frame
+		if not _hover_active or new_aim:
+			_hover_heading = Dynamics.horizontal_heading(combined, _level_heading)
+		# Keep this recovery course fixed until deliberate mouse input changes it.
+		# Reprojecting every intermediate quaternion would gradually drift the nose.
+		var level := Basis(Vector3.UP, _hover_heading)
+		_aim_frame = (combined.slerp(level, 1.0 - exp(-Dynamics.LEVEL_RESPONSE * stability * delta)) * bank_frame.inverse()).orthonormalized()
+		_store_aim_angles()
+		target = _aim_frame
+	_hover_active = stability > 0.0
 	var previous := _flight_frame
 	var from_q := _flight_frame.get_rotation_quaternion()
 	var target_q := target.get_rotation_quaternion()
 	var angle := from_q.angle_to(target_q)
 	var blend := 1.0 - exp(-4.0 * delta)
 	if angle > 0.001:
-		blend = minf(blend, 2.2 * delta / angle)
+		# Hover recovery has enough authority to right an inverted stationary ship;
+		# deliberate flight turns become faster along the same progressive curve.
+		var turn_rate := lerpf(deg_to_rad(25.0), 2.2, authority)
+		var combined_up := (_flight_frame * Basis(Vector3.BACK, roll.angle)).y
+		var level_error := acos(clampf(combined_up.dot(Vector3.UP), -1.0, 1.0))
+		turn_rate = maxf(turn_rate, minf(deg_to_rad(85.0), level_error * Dynamics.LEVEL_RESPONSE) * stability)
+		blend = minf(blend, turn_rate * delta / angle)
 	var proposed := Basis(from_q.slerp(target_q, blend)).orthonormalized()
 	var pivot_world := to_global(BODY_PIVOT)
-	if _flight_pose_clear(proposed, pivot_world):
+	# Rotation around the cylinder's own longitudinal axis cannot change its hull.
+	# Permit that exact symmetry even while touching a wall's collision margin.
+	if proposed.z.distance_squared_to(_flight_frame.z) < 0.000000000001 or _flight_pose_clear(proposed, pivot_world):
 		_flight_frame = proposed
-	# The public heading remains the projected parking heading. At a pole its Euler
-	# representation can change by PI; preserve the physical pivot so that cannot jump
-	# either the model or collision body in world space.
-	heading = _flight_frame.get_euler().y
+	# Use actual horizontal nose direction for parking, independent of how a loop
+	# and roll are represented internally. At a vertical pole retain the last course.
+	_level_heading = Dynamics.horizontal_heading(_flight_frame, _level_heading)
+	heading = _level_heading
 	rotation = Vector3(0.0, heading - PI / 2.0, 0.0)
 	global_position = pivot_world - global_basis * BODY_PIVOT
 	_update_visual(0.0)
 	var forward := -_flight_frame.z
-	var right := _flight_frame.x
+	var right := (_flight_frame * Basis(Vector3.BACK, roll.angle)).x
 	var limit := speed_limit()
 	var want := forward * command.z * (limit if command.z >= 0.0 else REVERSE_SPEED)
 	want += right * command.x * STRAFE_SPEED + Vector3.UP * command.y * CLIMB_SPEED
@@ -255,21 +300,39 @@ func _fly(delta: float, command: Vector3, brake: bool) -> void:
 	if want == Vector3.ZERO and velocity.length() < 0.06:
 		velocity = Vector3.ZERO
 	move_and_slide()
+	# Floating-body velocity can retain thrust against a wall. Only real movement
+	# grants turn authority; clamp out depenetration impulses and reset/landing speeds.
+	_motion_speed = minf(velocity.length(), get_real_velocity().length())
 	if global_position.y < minimum_height():
 		global_position.y = minimum_height()
 		velocity.y = maxf(0.0, velocity.y)
 	var yaw_rate := (previous.inverse() * _flight_frame).get_euler().y / maxf(delta, 0.001)
 	_visual_pitch = -_flight_frame.get_euler().x
-	_visual_bank = lerpf(_visual_bank, clampf(yaw_rate * velocity.length() * 0.018
-		- command.x * 0.10, -0.24, 0.24), 1.0 - exp(-4.0 * delta))
+	_visual_bank = lerpf(_visual_bank, clampf(yaw_rate * _motion_speed * 0.018
+		- command.x * 0.10, -0.24, 0.24) * (1.0 - hover_stability()), 1.0 - exp(-4.0 * delta))
 
 
 ## Local rotations remain effective even when looking exactly up or down. A/D roll
 ## is deliberately separate, so rolling the model does not roll mouse steering.
 func steer_mouse(relative: Vector2, sensitivity := 0.0022) -> void:
 	var frame := aim_basis()
-	_aim_frame = (frame * Basis(Vector3.UP, -relative.x * sensitivity)
-		* Basis(Vector3.RIGHT, -relative.y * sensitivity)).orthonormalized()
+	var authority := maneuver_authority()
+	var gain := lerpf(0.35, 1.0, authority)
+	# Camera input has already been unbanked into this frame. Filter its world
+	# rotation vector: hover permits yaw about world-up even when an old manoeuvre
+	# leaves compensating roll in the aim frame. Above hover speed both screen
+	# axes share one gain, preserving their directions at intermediate speeds.
+	var turn := (frame.y * -relative.x + frame.x * -relative.y) * sensitivity * gain
+	turn = (Vector3.UP * turn.dot(Vector3.UP)).lerp(turn, 1.0 - hover_stability())
+	if turn.length_squared() < 0.000000000001:
+		return
+	_aim_frame = (Basis(turn.normalized(), turn.length()) * frame).orthonormalized()
+	if _hover_active:
+		_hover_heading = Dynamics.horizontal_heading(_aim_frame, _hover_heading)
+	_store_aim_angles()
+
+
+func _store_aim_angles() -> void:
 	var angles := _aim_frame.get_euler()
 	aim_yaw = angles.y
 	aim_pitch = angles.x
@@ -293,6 +356,10 @@ func aim_basis() -> Basis:
 ## Route state changes also reset this automatically in _update_visual.
 func reset_attitude() -> void:
 	_aim_dirty = true
+	_motion_speed = 0.0
+	_level_heading = heading
+	_hover_heading = heading
+	_hover_active = false
 	_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 	_flight_ready = state == State.Flight
 	if is_instance_valid(assembly):
@@ -312,11 +379,26 @@ func _flight_pose_clear(frame: Basis, pivot_world: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
+func _prepare_berth_attitude() -> void:
+	# Berth animations use yaw/pitch/roll rather than the flight basis. Transfer
+	# the visible combined pose so a compensated hover roll cannot reappear there.
+	var frame := _flight_frame * Basis(Vector3.BACK, roll.angle + _visual_bank)
+	var pitch := asin(clampf(-frame.z.y, -1.0, 1.0))
+	var unbanked := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, pitch)
+	var bank := unbanked.inverse() * frame
+	_visual_pitch = -pitch
+	_visual_bank = 0.0
+	roll.reset(atan2(bank.x.y, bank.x.x))
+	_aim_frame = unbanked
+	_store_aim_angles()
+
+
 func interact() -> void:
 	match state:
 		State.Flight:
 			var reason := docking_obstacle()
 			if reason.is_empty():
+				_prepare_berth_attitude()
 				state = State.Docking
 				_transition_from = global_position
 				_transition_yaw = heading
@@ -488,6 +570,10 @@ func _update_visual(_delta: float) -> void:
 			hull_shape.basis = local_frame * Basis(Vector3.BACK, PI / 2.0)
 	else:
 		_flight_ready = false
+		_motion_speed = 0.0
+		_level_heading = heading
+		_hover_heading = heading
+		_hover_active = false
 		attitude = Basis(Vector3.BACK, _visual_pitch) * Basis(Vector3.RIGHT, roll.angle + _visual_bank)
 		if is_instance_valid(hull_shape):
 			hull_shape.basis = Basis(Vector3.BACK, PI / 2.0 + _visual_pitch)

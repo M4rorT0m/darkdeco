@@ -11,6 +11,7 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 | Space | Brake; leave an edge hover berth with a fresh press | — |
 | Mouse | Aim freely in 3D, including vertical flight and loops | Orbit camera |
 | Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
+| V | Switch chase / first-person cockpit camera | — |
 | W / S | Forward / brake then slow reverse | Walk |
 | A / D | Unlimited roll about the longitudinal axis | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
@@ -33,6 +34,15 @@ turns, accelerating smoothly to 95 degrees/second; releasing the keys holds the
 reached bank without rolling the camera. The seated detective and the collision hull
 follow the ship's full orientation.
 
+The third-person camera stays anchored to the current vehicle position, so it keeps
+a constant following distance at full speed and through tight turns. Camera collision
+uses a 0.30 m swept sphere to protect the lens from wall and railing edges. **V**
+switches to a 78-degree perspective view from the existing seated detective's eyes.
+The cockpit camera follows the actual vehicle pitch and roll, with mouse axes adjusted
+for bank. Only the driver's head/hat are hidden; the body, hands, controls and approved
+seat fit remain intact. HUD hints move above the windshield to leave the gauges clear.
+Exiting returns to the walking camera; re-entering restores the selected flight view.
+
 Land on **any actual terrace, roof or jetty with enough clear space**, including
 unmarked generated surfaces and the city's architectural viaducts. Approach from
 any direction, within about 14 m horizontally and 6 m vertically, and slow below
@@ -54,6 +64,10 @@ railings remain solid. Parking direction is chosen from the available clearance.
 ![Ground parking, direct W/E takeoff and selected speed limit](reference/direct_start.png)
 
 ![Full-pitch camera past vertical in the city](reference/vertical_flight.png)
+
+![Stable third-person framing in a 248 km/h curve](reference/chase_curve.png)
+
+![First-person cockpit flight in the same curve](reference/cockpit_flight.png)
 
 ## Implementation
 
@@ -109,7 +123,9 @@ workshop regression remains in `speeder/tools/flight_check.gd` (59 assertions); 
 pitch check passes 84 assertions including continuous loop sweeps.
 `speeder/tools/speed_check.gd` passes 34 assertions for captured wheel input, range
 limits, precise low-speed control, smooth deceleration, high-speed collision and
-actual HUD speed while blocked. Physics setup copies
+actual HUD speed while blocked. `speeder/tools/camera_check.gd` passes 72 assertions
+for 250 km/h tracking and curves at 30/60/144 Hz, cockpit eye/roll alignment, input,
+view restoration, and direct/grazing camera collisions. Physics setup copies
 28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
 
 Entry and exit still switch between standing and seated poses; a climbing animation

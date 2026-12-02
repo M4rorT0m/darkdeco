@@ -4,6 +4,14 @@ const PersonRig = preload("res://scripts/actors/person_rig.gd")
 const Seated = preload("res://casino/actors/players.gd")
 const Cockpit = preload("res://speeder/cockpit.gd")
 const GRIPS := [Vector3(0.98, 1.52, 0.27), Vector3(0.98, 1.52, 0.83)]
+# The faceless detective's eye line sits just below his brow/hat brim. This point is
+# neck-local, so the existing seated pose determines the view without moving the rig.
+const EYE_LOCAL := Vector3(0.0, 0.13, 0.13)
+const HEAD_PATH := NodePath("pelvis/torso/neck")
+
+
+static func eye_position(rig: Node3D) -> Vector3:
+	return (rig.get_node(HEAD_PATH) as Node3D).to_global(EYE_LOCAL)
 
 
 static func build(world, vehicle: Node3D, geometry: Node3D, fog_weight := 0.0) -> Node3D:

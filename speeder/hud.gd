@@ -9,6 +9,8 @@ var _telemetry: Label
 var _prompt: Label
 var _keys: Label
 var _marker: Label
+var _keys_panel: PanelContainer
+var _prompt_panel: PanelContainer
 
 
 func _init() -> void:
@@ -27,12 +29,14 @@ func _init() -> void:
 	_status = _label(info, "ANGELEGT", 21, INK)
 	_telemetry = _label(info, "", 15, MUTED)
 	var keys_panel := _panel(root)
+	_keys_panel = keys_panel
 	keys_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	keys_panel.position = Vector2(22, -124)
 	_keys = _label(keys_panel, "", 14, INK)
 	_keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_keys.custom_minimum_size.x = 880.0
 	var prompt_panel := _panel(root)
+	_prompt_panel = prompt_panel
 	prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	prompt_panel.offset_left = -370
 	prompt_panel.offset_right = 370
@@ -47,15 +51,41 @@ func _init() -> void:
 	_marker.add_theme_constant_override("shadow_outline_size", 4)
 
 
-func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool, limit_kmh: float) -> void:
+func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool, limit_kmh: float, cockpit := false) -> void:
 	_keys.custom_minimum_size.x = minf(880.0, get_viewport().get_visible_rect().size.x - 74.0)
 	_status.text = status
 	_telemetry.text = "ZU FUSS" if walking else "%.0f km/h   ·   Limit %.0f km/h   ·   Höhe %.1f m" % [speed * 3.6, limit_kmh, height]
 	_prompt.text = prompt if captured else "TAB oder rechte Maustaste · Steuerung fortsetzen"
+	# Keep the real instruments and yoke clear in the driver's view.
+	var width := get_viewport().get_visible_rect().size.x
+	if cockpit:
+		_keys.custom_minimum_size.x = minf(384.0, width - 74.0)
+		_keys_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_keys_panel.offset_left = -_keys.custom_minimum_size.x - 54.0
+		_keys_panel.offset_right = -22.0
+		_keys_panel.offset_top = 22.0
+		_keys_panel.offset_bottom = 130.0
+		_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_prompt_panel.offset_top = 144.0
+		_prompt_panel.offset_bottom = 188.0
+	else:
+		_keys_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_keys_panel.offset_left = 22.0
+		_keys_panel.offset_right = _keys.custom_minimum_size.x + 54.0
+		_keys_panel.offset_top = -124.0
+		_keys_panel.offset_bottom = -22.0
+		_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		_prompt_panel.offset_top = -188.0
+		_prompt_panel.offset_bottom = -144.0
+	var prompt_width := minf(740.0, width - 44.0)
+	_prompt_panel.offset_left = -prompt_width * 0.5
+	_prompt_panel.offset_right = prompt_width * 0.5
 	if walking:
 		_keys.text = "WASD gehen · Shift laufen · Maus umsehen · F einsteigen\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+	elif cockpit:
+		_keys.text = "W/S Schub · A/D Rollen · Q/E Höhe\nMaus steuern · Mausrad Tempolimit\nV Außenansicht · F Anlegen · Leertaste Bremse\nTab Maus lösen · F3 Hinweise · M Szenen"
 	else:
-		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Mausrad Tempolimit · Leertaste anhalten · F landen / anlegen · L Licht\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Mausrad Tempolimit · Leertaste anhalten · F landen / anlegen\nV %s · L Licht · R Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen" % ("Außenansicht" if cockpit else "Cockpit")
 
 
 func waypoint(screen: Vector2, text: String, show: bool) -> void:

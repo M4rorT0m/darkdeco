@@ -55,6 +55,8 @@ var _transition_yaw := 0.0
 var _notice := ""
 var _notice_time := 0.0
 var _show_driver := true
+var _cockpit_view := false
+var _head_was_visible := true
 var _visual_pitch := 0.0
 var _visual_bank := 0.0
 
@@ -274,6 +276,12 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022) -> void:
 	_aim_dirty = false
 
 
+## The cockpit rolls with the body. Map its screen axes back into the unrolled aim
+## frame so mouse-right still turns toward the right-hand side of the windscreen.
+func steer_cockpit_mouse(relative: Vector2, sensitivity := 0.0022) -> void:
+	steer_mouse(relative.rotated(-(roll.angle + _visual_bank)), sensitivity)
+
+
 func aim_basis() -> Basis:
 	if _aim_dirty:
 		_aim_frame = (Basis(Vector3.UP, aim_yaw) * Basis(Vector3.RIGHT, aim_pitch)).orthonormalized()
@@ -415,6 +423,26 @@ func focus_position() -> Vector3:
 	if is_walking():
 		return pilot.get_focus()
 	return to_global(BODY_PIVOT) if state == State.Flight else global_position + Vector3.UP * 1.0
+
+
+## The existing seated detective provides the eye position. Camera -Z points down
+## the vehicle's -X nose, with the assembly's complete pitch and roll.
+func cockpit_transform() -> Transform3D:
+	return Transform3D(assembly.global_basis.orthonormalized() * Basis(Vector3.UP, PI / 2.0),
+		Driver.eye_position(driver))
+
+
+func set_cockpit_view(active: bool) -> void:
+	active = active and not is_walking() and not inspection
+	if active == _cockpit_view or not is_instance_valid(driver):
+		return
+	var head := driver.get_node(Driver.HEAD_PATH) as Node3D
+	if active:
+		_head_was_visible = head.visible
+		head.visible = false  # Includes face, hair and hat; hands, arms and coat stay visible.
+	else:
+		head.visible = _head_was_visible
+	_cockpit_view = active
 
 
 func status_text() -> String:

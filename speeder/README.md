@@ -15,6 +15,7 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 |---|---|---|
 | Mouse | Aim heading and climb angle; the nose follows smoothly | Orbit the character |
 | Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
+| V | Switch chase / first-person cockpit camera | — |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
 | A / D | Unlimited roll left / right | Left / right |
 | Left / right arrows | Strafe left / right | Left / right |
@@ -35,6 +36,15 @@ finer steps at the low end. The HUD shows actual speed and the selected limit. W
 still gives thrust; lowering the limit decelerates smoothly. Parking, re-entry and R
 keep the selected limit. Reverse remains 3.2 m/s, lateral/vertical 5 m/s; the selected
 limit also caps combined movement at low settings for precise manoeuvring.
+
+The chase view shares the current vehicle position, keeping the ship centred and at
+a steady distance even at 250 km/h and through curves. A sphere sweep protects the
+camera's near plane around obstacles. **V** switches to the existing driver's eye
+point, using a 78-degree perspective lens and a 4 cm near plane. The cockpit follows
+full pitch and bank; mouse steering stays relative to the rolled view. Head/hat are
+hidden only in this view, with hands and controls retained. HUD hints sit above the
+windshield. Exiting returns to the walking camera and re-entry restores the chosen
+flight view. V retains its original lens-switch function in `--inspect` mode.
 
 Approach **in the direction of the amber arrow**, from behind the berth (world +X),
 alongside the platform. Slow below 2.5 m/s, match its height within 0.7 m and its
@@ -170,6 +180,8 @@ input. On Windows use the existing hidden-desktop runner, per `AGENTS.md`.
 `speeder/tools/pitch_check.gd` additionally checks unrestricted mouse steering,
 vertical flight at 250 km/h, continuous loops, centred framing, full-orientation hull
 collision and independent walking orbit. `speeder/tools/speed_check.gd` checks wheel
-input guards, both ends of the speed range, deceleration and high-speed collisions. Six Forward+ views of the
+input guards, both ends of the speed range, deceleration and high-speed collisions.
+`speeder/tools/camera_check.gd` adds 72 checks for high-speed following at 30/60/144 Hz,
+first-person controls/visibility/transitions and camera clearance. Six Forward+ views of the
 berth, flight, walker, underside and original workshop report no script errors or
 visible opaque back faces with `--inside-check`.

@@ -1,0 +1,90 @@
+extends CanvasLayer
+## Readable flight information; context actions stay separate from the key reference.
+
+const INK := Color("#c5d0cf")
+const MUTED := Color("#8da6ad")
+const AMBER := Color("#f6c27a")
+var _status: Label
+var _telemetry: Label
+var _prompt: Label
+var _keys: Label
+var _marker: Label
+
+
+func _init() -> void:
+	name = "FlightHud"
+	layer = 105
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	var status_panel := _panel(root)
+	status_panel.position = Vector2(22, 22)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 5)
+	status_panel.add_child(info)
+	_label(info, "SPEEDER / PROBEFLUG", 12, MUTED)
+	_status = _label(info, "ANGELEGT", 21, INK)
+	_telemetry = _label(info, "", 15, MUTED)
+	var keys_panel := _panel(root)
+	keys_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	keys_panel.position = Vector2(22, -124)
+	_keys = _label(keys_panel, "", 14, INK)
+	var prompt_panel := _panel(root)
+	prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	prompt_panel.offset_left = -370
+	prompt_panel.offset_right = 370
+	prompt_panel.offset_top = -188
+	prompt_panel.offset_bottom = -144
+	_prompt = _label(prompt_panel, "", 18, AMBER)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_marker = _label(root, "", 15, AMBER)
+	_marker.size = Vector2(200, 30)
+	_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_marker.add_theme_color_override("font_shadow_color", Color("#10181d"))
+	_marker.add_theme_constant_override("shadow_outline_size", 4)
+
+
+func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool) -> void:
+	_status.text = status
+	_telemetry.text = "ZU FUSS" if walking else "%.0f km/h   ·   Höhe %.1f m" % [speed * 3.6, height]
+	_prompt.text = prompt if captured else "TAB oder rechte Maustaste · Steuerung fortsetzen"
+	if walking:
+		_keys.text = "WASD gehen · Shift laufen · Maus umsehen · F einsteigen\nR zurück zum Steg · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+	else:
+		_keys.text = "W Schub · S bremsen / zurück · A/D seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Leertaste anhalten · F anlegen / aussteigen · L Licht\nR zurück zum Steg · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+
+
+func waypoint(screen: Vector2, text: String, show: bool) -> void:
+	_marker.visible = show
+	_marker.text = text
+	_marker.position = screen - Vector2(100, 15)
+
+
+func _panel(parent: Control) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.025, 0.04, 0.05, 0.88)
+	box.content_margin_left = 15
+	box.content_margin_right = 15
+	box.content_margin_top = 10
+	box.content_margin_bottom = 10
+	box.border_width_left = 2
+	box.border_color = Color("#526b72")
+	p.add_theme_stylebox_override("panel", box)
+	parent.add_child(p)
+	return p
+
+
+func _label(parent: Node, text: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Avenir Next", "Arial", "DejaVu Sans", "sans-serif"])
+	label.add_theme_font_override("font", font)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.text = text
+	parent.add_child(label)
+	return label

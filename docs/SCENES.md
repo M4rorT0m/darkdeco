@@ -6,7 +6,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | name | config | what |
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
-| `speeder` | `speeder/scene.gd` | reference-based hovering roadster (key 1): two exposed front turbines, curved windscreen and open two-seat cockpit, L toggles rear lights. Plain floor, no walls or ceiling, standard free camera at vehicle scale (WASD, E/Q, mouse, wheel speed, H home, V style/perspective). Entry and flight physics follow later (`speeder/README.md`); City remains in the scene menu. |
+| `speeder` | `speeder/scene.gd` | playable twin-turbine speeder (key 1): mouse-led flight, WASD thrust/strafe, Q/E height, Space brake/undock, F dock/exit/enter at one floating test jetty, R reset. Existing detective walks on the jetty; level chase camera and contextual hints. `--inspect` (or `--pose` / `--free`) preserves the empty workshop and free camera. Controls and scope: `speeder/README.md`. City remains in the scene menu. |
 | `rooftops` | `rooftops/scene.gd` | the snowy high levels: rooftops, a skywalk, a super-red sky |
 | `undercity` | `undercity/scene.gd` | the snowy street at the canyon bottom: black foundations, mist, a thin sun shaft, a kiosk (key 3) |
 | `interior` | `interior/scene.gd` | first time inside: a Hopper-style room seen through a doorway, the murder scene (key 4) |

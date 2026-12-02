@@ -1,14 +1,55 @@
-# Speeder workshop
+# Speeder flight prototype
 
-Open with **1**, **M → Speeder workshop**, or `--scene=speeder`.
+Open with **1**, **M → Speeder · Flugtest**, or `--scene=speeder`.
 The original city remains available through **M → City** and `--scene=city`.
 
-An empty, untextured slate floor with no walls, ceiling or fog surrounds one hovering
-speeder. The design combines the broad roadster silhouette and exposed
+The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
+untextured slate floor. There are no walls, ceiling or fog. **Space** releases the berth
+and moves the speeder clear of the platform; **F** exits onto the jetty instead.
+
+## Playtest controls
+
+| Input | Flying | On the jetty |
+|---|---|---|
+| Mouse | Aim heading and climb angle; the nose follows smoothly | Orbit the character |
+| W / S | Forward thrust / brake, then slow reverse | Forward / back |
+| A / D | Strafe left / right | Left / right |
+| Q / E | Descend / climb | — |
+| Space | Strong brake to hover; a fresh press while docked undocks | — |
+| F | Dock when the prompt appears; exit when parked | Enter near the boarding opening |
+| Shift | — | Run |
+| R | Reset to the berth, seated | Reset to the berth, seated |
+| L | Toggle rear light | Toggle rear light |
+| Tab / right mouse | Release or capture cursor; flight brakes while released | Release or capture cursor |
+| F3 / M | Hints / scene menu | Hints / scene menu |
+
+Releasing movement gives a short coast and then a stable hover. The vehicle banks
+and pitches under steering and acceleration, while the camera remains level.
+Maximum forward speed is 18 m/s (65 km/h), reverse 3.2 m/s, lateral/vertical 5 m/s.
+
+Approach **in the direction of the amber arrow**, from behind the berth (world +X),
+alongside the platform. Slow below 2.5 m/s, match its height within 0.7 m and its
+heading within 25 degrees, and move close to the berth centreline. The context hint
+explains which adjustment remains. **F** accepts a clear approach within 8 m;
+the speeder aligns and glides into place over 1.8 seconds. The gate opens only after
+arrival. A held brake cannot trigger undocking: release Space and press it again.
+The waypoint keeps the test jetty findable after flying away; **R** restarts the trial.
+
+Entry/exit currently switches between the seated pose and the same detective's
+normal walking rig with a camera transition. A climbing-in animation, damage,
+city traffic and connections to the open world are outside this first playtest.
+
+![Parked beside the practice jetty](reference/flight_docked.png)
+
+![The detective on the jetty after exiting](reference/flight_walking.png)
+
+## Vehicle design
+
+The design combines the broad roadster silhouette and exposed
 front turbines of the user's yellow XJ6 images with the curved windscreen of the red
 landspeeder. It uses the game's painted slate/teal palette and small amber lamps.
 
-One NPC now occupies the driver's seat: the existing detective rig, at normal scale
+The driver uses the existing detective rig, at normal scale
 with the established player outfit, both hands on the yoke and feet in the footwell.
 The vehicle and all its controls are uniformly 20% smaller than the first occupied
 pass; the NPC keeps his original size. Both seats sit 8 cm farther back and 3.2 cm
@@ -16,7 +57,7 @@ lower, with backrests reclined about 19 degrees. The driver's hips sit 9 cm abov
 the cushion; his 18-degree recline lowers his head by about 4.7 cm while adding room
 between his torso and the yoke. Leg IK keeps his feet on the existing heel pads.
 The pedals sit farther
-forward to leave space for full-size shoes. The fixed seated pose follows the vehicle's hover. The
+forward to leave space for full-size shoes. The seated pose follows the vehicle’s flight and hover. The
 passenger seat stays empty. `--no-driver` shows the vehicle alone for comparison;
 the unoccupied cockpit detail images below use that arrangement.
 
@@ -60,7 +101,10 @@ grips, supported soles and knee clearance after resizing.
 
 ![Cockpit, windscreen and exposed turbine arrangement](reference/top.png)
 
-## Camera
+## Inspection camera
+
+Start with `--inspect` for the original empty workshop and free camera.
+`--pose` or `--free` also selects inspection mode, with no jetty or gameplay physics.
 
 **WASD** move, **E/Q** up/down, **mouse** look, **Shift** faster,
 **wheel** change speed, **Tab/right mouse** release/capture the cursor,
@@ -75,19 +119,46 @@ the underside. `--pose=x,y,z,yaw[,pitch]` and `--free` work for review shots.
 
 `model.gd` assembles reusable geometry, authored in model coordinates. Its `SCALE = 0.80`
 is applied to a `Model` node beneath the unscaled hovering assembly; the driver is
-its sibling, so he retains his normal size. The shadow and camera framing use the same
+its sibling, so he retains his normal size. The shadow and inspection framing use the same
 scale. `body.gd` supplies the curved shell and closed
 cockpit well; `cockpit.gd` builds the seats as a separate offset assembly, plus footwells and controls, with the swept
 steering assembly in `yoke.gd`. `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
-closed glass shell; `rear_lights.gd` fits the lamps to the tail. The actor adds a gentle
-±3.2 cm hover and handles the rear light switch. `driver.gd` attaches the existing rig
-and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` is available to
-future controls. Camera changes stay inside this scene's `camera.gd`.
+closed glass shell; `rear_lights.gd` fits the lamps to the tail. The vehicle actor is a `CharacterBody3D` with a conservative hull collider and five
+states: flight, docking, docked, undocking and walking. Its unscaled `Speeder` child
+provides the visual bank, pitch and ±3.2 cm free-flight hover. `dock.gd` owns the
+closed platform, rails and matching gate collider. `pilot.gd` reuses the established
+player controller without changing the shared actor scripts. `camera.gd` supplies
+the chase/walking camera; `inspection_camera.gd` preserves the old review camera. `driver.gd` attaches the existing rig
+and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` remains available to other controls. Camera changes stay inside this scene's `camera.gd`.
 
-This is a shape study for further refinement together. Entry/exit, vehicle
-flight controls and city traffic follow after the form is agreed.
+The prototype stays inside `speeder/`. The shared registry and scene documentation
+only identify the new scene and its controls. Collision layers: world/rails 1,
+walker 2, vehicle 4. The vehicle collides with the world; the walker with world and
+vehicle. Flight input uses physics ticks and exponential damping.
+
+`--start-flight` starts on the approach, `--start-walking` starts on the jetty,
+and `--hud` includes the controls in a screenshot. A normal shot keeps gameplay
+still; the seated and walking screenshots therefore reproduce the starting states.
 
 Review options: `--no-speeder`, `--no-driver`, `--no-rear-light`, `--shot-time=T`,
 `--inside-check` (magenta back-face twins on opaque vehicle meshes). Check front,
 rear, both sides, top and underside. The workshop's open background is intentional;
 whole-frame background differences are not a hole test for this scene.
+
+## Validation
+
+`speeder/tools/flight_check.gd` instantiates the real scene and runs 59 checks:
+entry/exit and input guards, all movement axes, coasting/braking, docking eligibility
+and interpolation, scale preservation, and actual hull/player/rail/gate collisions.
+Run it with the project’s Godot 4.7.2 executable on macOS:
+
+```sh
+"$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/flight_check.gd -- --scene=speeder --cam=0,8,15,0,-15 --no-hud
+```
+
+It needs a native display: Godot’s headless display does not support captured mouse
+input. On Windows use the existing hidden-desktop runner, per `AGENTS.md`.
+The camera has additionally been checked for mouse steering, pitch limits, a level
+horizon, centred framing and independent walking orbit. Six Forward+ views of the
+berth, flight, walker, underside and original workshop report no script errors or
+visible opaque back faces with `--inside-check`.

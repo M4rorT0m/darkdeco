@@ -1,13 +1,13 @@
 extends RefCounted
-## Open design workshop, key 1. Reference-based twin-turbine speeder study.
+## Playable speeder and one practice berth, key 1. --inspect keeps the empty workshop.
 
-const TITLE := "Speeder workshop"
+const TITLE := "Speeder · Flugtest"
 const REGION_DIR := "res://speeder/regions/"
 const REGIONS := ["floor"]
 const OPTIONAL_REGIONS := []
 const LOOK := "res://tower/look_params.gd"   ## flat colours, no fog, grain or texture
 const ACTOR_DIR := "res://speeder/actors/"
-const ACTORS := ["vehicle"]
+const ACTORS := ["dock", "vehicle"]
 const CONCEPT := ""
 
 const CAMERA_RIG := "res://speeder/camera.gd"

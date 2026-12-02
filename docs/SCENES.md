@@ -6,7 +6,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | name | config | what |
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
-| `speeder` | `speeder/scene.gd` | empty speeder design workshop (key 1): plain solid-colour floor and walls, fixed style lens; the original city is still in the scene menu. Build the vehicle from the user's sketch first, discuss entry and flight physics afterwards (`speeder/README.md`). |
+| `speeder` | `speeder/scene.gd` | open speeder design workshop (key 1): plain solid-colour floor, no walls or ceiling, standard free camera at vehicle scale (WASD, E/Q, mouse, wheel speed, H home, V style/perspective); the original city is still in the scene menu. Build the vehicle from the user's sketch first, discuss entry and flight physics afterwards (`speeder/README.md`). |
 | `rooftops` | `rooftops/scene.gd` | the snowy high levels: rooftops, a skywalk, a super-red sky |
 | `undercity` | `undercity/scene.gd` | the snowy street at the canyon bottom: black foundations, mist, a thin sun shaft, a kiosk (key 3) |
 | `interior` | `interior/scene.gd` | first time inside: a Hopper-style room seen through a doorway, the murder scene (key 4) |

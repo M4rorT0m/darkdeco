@@ -1,9 +1,9 @@
 extends RefCounted
-## Design workshop, key 1. Start with an empty room; build the speeder from the user's sketch.
+## Open design workshop, key 1. Build the speeder from the user's sketch on a plain floor.
 
 const TITLE := "Speeder workshop"
 const REGION_DIR := "res://speeder/regions/"
-const REGIONS := ["room"]
+const REGIONS := ["floor"]
 const OPTIONAL_REGIONS := []
 const LOOK := "res://tower/look_params.gd"   ## flat colours, no fog, grain or texture
 const ACTOR_DIR := "res://speeder/actors/"

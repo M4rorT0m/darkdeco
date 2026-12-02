@@ -7,9 +7,9 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 
 | Input | Flying | Walking |
 |---|---|---|
-| F | Dock / exit when parked | Enter near either side of the speeder |
-| Space | Undock with a fresh press / brake and stop rotation | — |
-| Mouse | Aim heading and climb angle | Orbit camera |
+| F | Land / dock / exit when parked | Enter near either side of the speeder |
+| Space | Brake; leave an edge hover berth with a fresh press | — |
+| Mouse | Aim freely in 3D, including vertical flight and loops | Orbit camera |
 | W / S | Forward / brake then slow reverse | Walk |
 | A / D | Unlimited roll about the longitudinal axis | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
@@ -19,24 +19,35 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 | Tab / right mouse | Release/capture mouse; brakes while released | Release/capture mouse |
 | F3 / M | Hints / scene menu | Same |
 
-Roll accelerates smoothly to 95 degrees/second and can continue through any number
-of full turns. Releasing A/D stops rotation while retaining the reached bank. The
-camera keeps a level horizon. The normal-size detective follows the same body
-transform; a measured longitudinal cylinder encloses the vehicle at every roll angle.
+Forward speed is **27 m/s (97 km/h)**, up from 18 m/s. Reverse remains 3.2 m/s;
+sideways thrust and Q/E climb remain 5 m/s. Mouse steering has no pitch limit:
+you can point straight up, down, and continue through full loops. The camera follows
+the complete mouse orientation. A/D independently rolls the ship through unlimited
+turns, accelerating smoothly to 95 degrees/second; releasing the keys holds the
+reached bank without rolling the camera. The seated detective and the collision hull
+follow the ship's full orientation.
 
-The waypoint marks the nearest existing landing area. There are **16** in the default
-city: MERIDIAN's forecourt, the casino and Courier loading decks, and all 13 generated
-district docks. Approach from any heading, come within 14 m horizontally and 6 m
-vertically, and slow below 2.5 m/s. **F** starts a collision-checked lift, alignment
-and descent onto the deck. Wide decks retain a fitting heading; narrow decks turn
-the hull parallel to the edge. Existing rails stay intact. The exit is checked for
-floor support and room to stand. Space must be released and pressed again to depart.
-A wall or railing that blocks the approach gives a context hint instead of allowing
-the assisted route through the geometry.
+Land on **any actual terrace, roof or jetty with enough clear space**, including
+unmarked generated surfaces and the city's architectural viaducts. Approach from
+any direction, within about 14 m horizontally and 6 m vertically, and slow below
+2.5 m/s. The marker and F hint appear for a nearby usable surface. The detector
+checks real floor support, the vehicle footprint, obstacles and a safe standing exit;
+it does not treat bridge holes, railing tops or empty bounding boxes as floors.
+
+On broad surfaces **F** lands the ship; when already hovering low and still over the
+floor, **F** exits directly. Enter with **F**, then use **E** to rise or **W** to fly
+forward immediately. There is no automatic undocking sequence on supported ground.
+Narrow ledges use an adjacent hover berth: **F** assists docking, another **F** exits,
+and a fresh **Space** press departs. A blocked approach produces a hint. Existing
+railings remain solid. Parking direction is chosen from the available clearance.
 
 ![Start beside the parked speeder at MERIDIAN](reference/meridian_start.png)
 
-![Full roll in the city, with a level camera horizon](reference/roll_in_city.png)
+![Landed beside an unregistered narrow walkway](reference/free_landing.png)
+
+![Ground parking offers direct W/E takeoff](reference/direct_start.png)
+
+![Full-pitch camera past vertical in the city](reference/vertical_flight.png)
 
 ## Implementation
 
@@ -45,19 +56,24 @@ disables the former Kreuzung player. There is one active walking detective. The
 vehicle/pilot reuse the existing rig and walker; the city's established 66-degree
 stair tolerance is retained. The walking fall guard tracks the last supported floor.
 
-`berths.gd` derives destinations from the installed building transforms, source plans
-and `EmitDecks.layout`, including changes to the layer stack. `collisions.gd` supplies
-exact triangle collision copies of existing city surfaces, excluding distant skyline,
-clouds, people and moving trains. Generated architecture and service docks use layer9
-(world + flight); handbuilt flight shells use layer8, preserving the existing walking
-navigation. The ship and chase camera query layer8. Building replacements and city
-rebuilds remove stale collision copies.
+`berths.gd` preserves the MERIDIAN start and named platform references. `landing.gd`
+discovers usable positions from nearby physics surfaces. Searches run at approach
+speed, cached for 250 ms, and stop early on a suitable close surface. Typical broad
+roof queries take about 0.2 ms on the test Mac; an irregular walkway took 3.1 ms.
 
-`vehicle.gd` adapts the workshop controller to those destinations. `rig.gd` uses the
-shared speeder chase/walking camera. `--no-speeder`, `--pose`, `--free`, `--fly`,
-`--fly-selftest`, `--walk-at` and `--walk-selftest` preserve the legacy world camera and
-walking tools, including their original F toggle. `--start-docked` and `--start-flight`
-are capture helpers; a normal scene starts on foot.
+`collisions.gd` supplies exact triangle copies of existing opaque city architecture,
+including decorative viaducts and roofs; clouds and sky remain non-solid. Generated
+architecture and service docks use layer9 (world + flight). Handbuilt/decor shells
+use layer8. Walking uses those shells where no nearby authored floor exists, keeping
+the established smooth navigation ramps elsewhere. Building replacements and city
+rebuilds remove stale collision copies. The shared player's fall-reset height remains
+-30 m by default; the world speeder pilot overrides it below the city's lowest floor.
+
+`vehicle.gd` adapts the workshop controller to surface landing and direct ground
+starts. `rig.gd` uses the shared speeder chase/walking camera. `--no-speeder`, `--pose`,
+`--free`, `--fly`, `--fly-selftest`, `--walk-at` and `--walk-selftest` preserve the legacy
+world camera and walking tools, including their original F toggle. `--start-docked`
+and `--start-flight` are capture helpers; a normal scene starts on foot.
 
 ## Verification
 
@@ -71,12 +87,21 @@ collision, boarding, assisted docking and safe exits. On macOS:
 A native display is needed for captured-input tests. Windows must use the existing
 hidden-desktop runner as required by `AGENTS.md`.
 
-The integration check passes **460 assertions**, including all 16 destinations from
-four incoming headings, actual A/D full rotations, held bank, scale/seat preservation,
-and a level camera. Separate route checks cover eight headings per destination
-(128 cases); all 16 departure routes and 64 standing exits are clear. The existing
-workshop suite still passes its 59 assertions. On the test Mac the physics service
-builds 27 mesh bodies (~602k triangles) in about one second, after the city build.
+`check.gd` passes 595 assertions covering the original 16 platform locations from four incoming headings,
+input, full A/D rotations, seat/scale preservation and safe exits. The separate
+`free_landing_check.gd` exercises previously unregistered generated roofs, casino
+roofs and low-city decor, narrow hover berths, direct W/E takeoff, supported walking,
+visibility/rebuild changes and full-pitch world collisions (81 assertions):
+
+```sh
+"$GODOT" --headless --path . --script res://openworld/speeder/free_landing_check.gd -- --scene=openworld --no-hud --buildings-watch=0 --dropin-actors=0
+```
+
+The native `speeder/tools/pitch_check.gd` checks unrestricted steering, vertical
+speed, continuous loops, camera framing and full-orientation hull collision. The
+workshop regression remains in `speeder/tools/flight_check.gd` (59 assertions); the
+pitch check passes 84 assertions including continuous loop sweeps. Physics setup copies
+28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
 
 Entry and exit still switch between standing and seated poses; a climbing animation
 is not part of this test. Roll preserves bank without a flight-simulation lift model.

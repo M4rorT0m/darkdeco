@@ -1,12 +1,18 @@
 extends "res://speeder/actors/vehicle.gd"
-## Dock destinations come from the actual installed city's platforms. There is no approach
-## heading requirement: a checked lift / align / lower manoeuvre fits the available deck.
+## Land on real nearby surfaces instead of a fixed whitelist. Deck parking takes off
+## directly; only a hover berth alongside an edge uses a departure manoeuvre.
 const Plan = preload("res://openworld/plan.gd")
 const Collisions = preload("res://openworld/speeder/collisions.gd")
-const APPROACH_DISTANCE := 14.0
+const Landing = preload("res://openworld/speeder/landing.gd")
 const CLEARANCE := 3.2
 
 var registry: Node
+var landing = Landing.new()
+var collision_service: Node
+var _candidate: Dictionary = {}
+var _candidate_until := 0
+var _candidate_origin := Vector3.INF
+var _candidate_heading := 0.0
 var berth: Dictionary = {}
 var _last_floor := Vector3.ZERO
 var _route: Array[Vector3] = []
@@ -20,6 +26,8 @@ var _landing := false
 
 func setup(world, opts: Dictionary) -> void:
 	world_mode = true
+	landing.setup(self)
+	collision_service = get_tree().get_first_node_in_group("speeder_world_collision")
 	var base_opts := opts.duplicate()
 	base_opts.erase("start-flight")
 	base_opts.erase("start-walking")
@@ -27,6 +35,7 @@ func setup(world, opts: Dictionary) -> void:
 	collision_mask = Collisions.FLIGHT_LAYER
 	# Same stair slope tolerance as the established open-world detective.
 	pilot.walker.floor_max_angle = deg_to_rad(66.0)
+	pilot.walker.fall_reset_y = Plan.ground_y() - 30.0
 	registry.rebuilt.connect(_on_berths_rebuilt)
 	if opts.has("start-flight"):
 		pilot.hide_pilot()
@@ -42,6 +51,8 @@ func setup(world, opts: Dictionary) -> void:
 
 func reset_at_dock() -> void:
 	berth = registry.home().duplicate()
+	berth["ground"] = true
+	_invalidate_candidate()
 	global_position = berth["position"]
 	heading = float(berth["heading"])
 	aim_yaw = heading
@@ -55,6 +66,7 @@ func reset_at_dock() -> void:
 	_route.clear()
 	_notice_time = 0.0
 	state = State.Docked
+	reset_attitude()
 	if is_instance_valid(pilot):
 		pilot.hide_pilot()
 		driver.visible = _show_driver
@@ -68,10 +80,16 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> 
 			_fly(delta, command, brake)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
+			if state == State.Docked and is_ground_parked() and not brake and command.length_squared() > 0.0:
+				_start_ground_flight()
+				_fly(delta, command, false)
+				_update_visual(delta)
+				return
 			velocity = Vector3.ZERO
 			global_position = berth["position"]
 			rotation.y = heading - PI / 2.0
 			if is_walking():
+				pilot.walker.collision_mask = collision_service.walker_mask_at(pilot.walker.global_position)
 				if pilot.walker.is_on_floor():
 					_last_floor = pilot.walker.global_position
 				elif pilot.walker.global_position.y < _last_floor.y - 15.0:
@@ -84,13 +102,31 @@ func minimum_height() -> float:
 func interact() -> void:
 	match state:
 		State.Flight:
+			_refresh_candidate(true)
 			var reason := docking_obstacle()
 			if not reason.is_empty():
 				_note(reason)
 				return
-			var candidate: Dictionary = registry.nearest(global_position).duplicate()
-			var parking_yaw: float = registry.fit_heading(candidate, heading)
+			var candidate: Dictionary = _candidate.duplicate()
+			var parking_yaw: float = candidate["heading"]
 			var target: Vector3 = candidate["position"]
+			# Already resting over a floor: F gets out without a docking lift or glide.
+			if bool(candidate.get("ground", false)) and global_position.distance_to(target) < 0.65 and velocity.length() < 0.4:
+				if _pose_clear(target, parking_yaw):
+					berth = candidate
+					global_position = target
+					heading = parking_yaw
+					rotation.y = heading - PI / 2.0
+					_visual_pitch = 0.0
+					_visual_bank = 0.0
+					roll.reset()
+					velocity = Vector3.ZERO
+					state = State.Docked
+					aim_yaw = heading
+					aim_pitch = 0.0
+					reset_attitude()
+					_exit_vehicle()
+					return
 			var high := maxf(global_position.y, target.y + CLEARANCE)
 			var points: Array[Vector3] = [Vector3(global_position.x, high, global_position.z),
 				Vector3(target.x, high, target.z), target]
@@ -112,20 +148,48 @@ func interact() -> void:
 				_space_armed = false
 
 func docking_obstacle() -> String:
-	var candidate: Dictionary = registry.nearest(global_position)
-	if candidate.is_empty():
-		return "Kein Anlegesteg in der Nähe"
-	var delta: Vector3 = global_position - Vector3(candidate["position"])
-	if Vector2(delta.x, delta.z).length() > APPROACH_DISTANCE:
-		return "Zum markierten Anlegesteg fliegen"
-	if absf(delta.y) > 6.0:
-		return "Auf Höhe des Stegs gehen · Q / E"
 	if velocity.length() > DOCK_SPEED:
-		return "Zum Anlegen abbremsen · Leertaste"
+		return "Zum Landen abbremsen · Leertaste"
+	_refresh_candidate()
+	if _candidate.is_empty():
+		return "Langsam über oder neben eine Terrasse fliegen"
 	return ""
 
+func is_ground_parked() -> bool:
+	return bool(berth.get("ground", false))
+
+func _start_ground_flight() -> void:
+	state = State.Flight
+	velocity = Vector3.ZERO
+	_route.clear()
+	_space_armed = false
+	_invalidate_candidate()
+	reset_attitude()
+
+func _invalidate_candidate() -> void:
+	_candidate.clear()
+	_candidate_until = 0
+	_candidate_origin = Vector3.INF
+
+func _refresh_candidate(force := false) -> void:
+	var now := Time.get_ticks_msec()
+	# A landing search is useful only at approach speed; avoid expensive queries in transit.
+	if not force and velocity.length() > DOCK_SPEED + 1.0:
+		_candidate.clear()
+		_candidate_until = now + 250
+		return
+	if not force and now < _candidate_until and global_position.distance_to(_candidate_origin) < 1.0 and absf(wrapf(heading - _candidate_heading, -PI, PI)) < 0.15:
+		return
+	_candidate = landing.find(global_position, heading)
+	_candidate_origin = global_position
+	_candidate_heading = heading
+	_candidate_until = now + 250
+
+func _exit_points() -> Array[Vector3]:
+	return landing.exits(berth, heading) if bool(berth.get("dynamic", false)) else registry.exit_points(berth, heading)
+
 func begin_undock() -> void:
-	if state != State.Docked:
+	if state != State.Docked or is_ground_parked():
 		return
 	var at: Vector3 = berth["position"]
 	var points: Array[Vector3] = [at + Vector3.UP * CLEARANCE, at + Vector3(berth["depart"])]
@@ -144,10 +208,9 @@ func _start_route(points: Array[Vector3], yaws: Array[float], landing: bool) -> 
 	velocity = Vector3.ZERO
 	_visual_pitch = 0.0
 	_visual_bank = 0.0
-	if hull_shape != null:
-		hull_shape.rotation.z = PI / 2.0
 	aim_yaw = heading
 	aim_pitch = 0.0
+	reset_attitude()
 	_space_armed = false
 	_begin_segment()
 
@@ -219,7 +282,7 @@ func _abort_route() -> void:
 
 func _exit_vehicle() -> void:
 	var exit_at := Vector3.INF
-	for point: Vector3 in registry.exit_points(berth, heading):
+	for point: Vector3 in _exit_points():
 		if _exit_clear(point):
 			exit_at = point
 			break
@@ -230,6 +293,7 @@ func _exit_vehicle() -> void:
 	state = State.Walking
 	driver.visible = false
 	pilot.show_at(exit_at + Vector3.UP * 0.02, heading)
+	pilot.walker.collision_mask = collision_service.walker_mask_at(exit_at)
 	_last_floor = exit_at
 	var driver_side := Basis(Vector3.UP, heading - PI / 2.0) * Vector3.BACK
 	var side := 1.0 if (exit_at - global_position).dot(driver_side) >= 0.0 else -1.0
@@ -237,7 +301,7 @@ func _exit_vehicle() -> void:
 	aim_pitch = 0.0
 
 func _exit_clear(at: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP, at - Vector3.UP * 0.3, 1)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP, at - Vector3.UP * 0.3, 9)
 	var floor_hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if floor_hit.is_empty() or floor_hit.normal.y < 0.65:
 		return false
@@ -247,19 +311,21 @@ func _exit_clear(at: Vector3) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = capsule
 	query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.94)
-	query.collision_mask = 5
+	query.collision_mask = 13
 	query.exclude = [pilot.walker.get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 func _near_entry() -> bool:
-	for point: Vector3 in registry.exit_points(berth, heading):
+	for point: Vector3 in _exit_points():
 		if pilot.walker.global_position.distance_to(point) < 1.5:
 			return true
 	return false
 
 func waypoint() -> Dictionary:
-	var candidate: Dictionary = registry.nearest(global_position) if state == State.Flight else berth
-	return candidate if not candidate.is_empty() else berth
+	if state != State.Flight:
+		return berth
+	_refresh_candidate()
+	return _candidate if not _candidate.is_empty() else {"position": global_position, "label": ""}
 
 func status_text() -> String:
 	if _notice_time > 0.0:
@@ -267,17 +333,22 @@ func status_text() -> String:
 	match state:
 		State.Walking: return "ZU FUSS · " + String(berth.get("label", "MERIDIAN"))
 		State.Docked: return "GEPARKT · " + String(berth["label"])
-		State.Docking: return "ANLEGEN · " + String(berth["label"])
+		State.Docking: return ("LANDEN · " if is_ground_parked() else "ANLEGEN · ") + String(berth["label"])
 		State.Undocking: return "ABLEGEN"
 	return "FREIER FLUG" if velocity.length() > 0.3 else "SCHWEBEN"
 
 func prompt_text() -> String:
 	match state:
 		State.Walking: return "F · Einsteigen" if _near_entry() else "Zum Speeder gehen, um einzusteigen"
-		State.Docked: return "Leertaste · Ablegen     F · Aussteigen"
+		State.Docked:
+			return "W / E · Direkt losfliegen     F · Aussteigen" if is_ground_parked() else "Leertaste · Ablegen     F · Aussteigen"
 		State.Flight:
 			var reason := docking_obstacle()
-			return "F · Anlegen" if reason.is_empty() else reason
+			if not reason.is_empty():
+				return reason
+			if bool(_candidate.get("ground", false)):
+				return "F · Aussteigen" if global_position.distance_to(_candidate["position"]) < 0.65 and velocity.length() < 0.4 else "F · Landen"
+			return "F · Anlegen"
 	return ""
 
 func _note(message: String) -> void:
@@ -294,6 +365,14 @@ func _update_visual(delta: float) -> void:
 func _on_berths_rebuilt() -> void:
 	if berth.is_empty():
 		return
+	_invalidate_candidate()
+	if bool(berth.get("dynamic", false)):
+		collision_service.refresh()
+		if state in [State.Docking, State.Undocking]:
+			_abort_route()
+		elif state in [State.Docked, State.Walking] and not landing.validate(berth):
+			reset_at_dock()
+		return
 	var replacement: Dictionary = registry.by_id(String(berth["id"]))
 	if replacement.is_empty():
 		reset_at_dock()
@@ -302,6 +381,7 @@ func _on_berths_rebuilt() -> void:
 		var shift: Vector3 = Vector3(replacement["position"]) - Vector3(berth["position"])
 		berth = replacement.duplicate()
 		berth["heading"] = heading
+		berth["ground"] = true
 		global_position += shift
 		if is_walking():
 			pilot.walker.global_position += shift

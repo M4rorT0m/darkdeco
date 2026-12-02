@@ -3,7 +3,7 @@
 Open with **1**, **M → Speeder · Flugtest**, or `--scene=speeder`.
 The original city remains available through **M → City** and `--scene=city`.
 **Scene 7** now starts beside this speeder on the MERIDIAN forecourt, with the city’s
-16 existing loading/landing platforms available; see `openworld/speeder/README.md`.
+terraces, roofs and loading platforms available; see `openworld/speeder/README.md`.
 
 The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
 untextured slate floor. There are no walls, ceiling or fog. **Space** releases the berth
@@ -27,9 +27,9 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
 Releasing movement gives a short coast and then a stable hover. A/D rolls the vehicle freely through 360 degrees with no bank limit. Released roll
-input decelerates the rotation and holds the resulting bank. The vehicle also banks
-and pitches under steering and acceleration, while the camera remains level.
-Maximum forward speed is 18 m/s (65 km/h), reverse 3.2 m/s, lateral/vertical 5 m/s.
+input decelerates the rotation and holds the resulting bank. Mouse steering has no pitch limit and continues through vertical flight and full loops.
+The camera follows the complete mouse orientation, independently of A/D roll.
+Maximum forward speed is 27 m/s (97 km/h), reverse 3.2 m/s, lateral/vertical 5 m/s.
 
 Approach **in the direction of the amber arrow**, from behind the berth (world +X),
 alongside the platform. Slow below 2.5 m/s, match its height within 0.7 m and its
@@ -41,7 +41,7 @@ The waypoint keeps the test jetty findable after flying away; **R** restarts the
 
 Entry/exit currently switches between the seated pose and the same detective's
 normal walking rig with a camera transition. A climbing-in animation, damage,
-city traffic and connections to the open world are outside this first playtest.
+and city traffic are outside this playtest. Scene 7 provides the open-world test.
 
 ![Parked beside the practice jetty](reference/flight_docked.png)
 
@@ -162,7 +162,8 @@ Run it with the project’s Godot 4.7.2 executable on macOS:
 
 It needs a native display: Godot’s headless display does not support captured mouse
 input. On Windows use the existing hidden-desktop runner, per `AGENTS.md`.
-The camera has additionally been checked for mouse steering, pitch limits, a level
-horizon, centred framing and independent walking orbit. Six Forward+ views of the
+`speeder/tools/pitch_check.gd` additionally checks unrestricted mouse steering,
+vertical flight at 27 m/s, continuous loops, centred framing, full-orientation hull
+collision and independent walking orbit. Six Forward+ views of the
 berth, flight, walker, underside and original workshop report no script errors or
 visible opaque back faces with `--inside-check`.

@@ -86,11 +86,9 @@ func run() -> void:
 	check(vehicle.state == Vehicle.State.Docked, "F enters the parked world speeder")
 	await key(KEY_SPACE, false)
 	await key(KEY_SPACE, true)
-	check(vehicle.state == Vehicle.State.Undocking, "fresh Space starts world departure")
-	await _settle_route()
-	check(vehicle.state == Vehicle.State.Flight, "departure reaches free flight")
-	check(vehicle.global_position.distance_to(registry.home().position) > 8.0, "departure clears the platform")
+	check(vehicle.state == Vehicle.State.Docked, "Space keeps a ground-parked speeder parked")
 	await key(KEY_SPACE, false)
+	await _check_ground_departure()
 	await _check_full_roll()
 	await _check_all_approaches()
 	vehicle.reset_at_dock()
@@ -150,7 +148,26 @@ func _place_flight(at: Vector3, yaw: float) -> void:
 	vehicle._visual_pitch = 0.0
 	vehicle._visual_bank = 0.0
 	vehicle.roll.reset()
-	vehicle._update_visual(0.0)
+	vehicle.reset_attitude()
+	vehicle._invalidate_candidate()
+
+
+func _check_ground_departure() -> void:
+	for code in [KEY_W, KEY_E]:
+		vehicle.reset_at_dock()
+		await key(KEY_F, true)
+		await key(KEY_F, false)
+		check(vehicle.state == Vehicle.State.Docked and vehicle.is_ground_parked(), "ground parking before " + OS.get_keycode_string(code))
+		var start := vehicle.global_position
+		await key(code, true)
+		await physics_frame
+		vehicle._physics_process(DT)
+		await key(code, false)
+		check(vehicle.state == Vehicle.State.Flight, "direct ground departure with " + OS.get_keycode_string(code))
+		check(vehicle._route.is_empty(), "ground departure does not start an assisted route")
+		check(vehicle.velocity.length() > 0.05, "ground departure responds immediately with " + OS.get_keycode_string(code))
+		if code == KEY_E:
+			check(vehicle.global_position.y > start.y, "E rises directly from the parking surface")
 
 
 func _settle_route() -> void:
@@ -195,8 +212,8 @@ func _check_full_roll() -> void:
 
 
 func _check_all_approaches() -> void:
-	# Four incoming headings at every actual dock. Narrow docks may align the hull
-	# during assistance; no heading is rejected merely for pointing the wrong way.
+	# Keep all original destinations and four incoming headings as real-world probes.
+	# The selected pose/exit is now discovered from the nearby physical surface.
 	for berth: Dictionary in registry.berths:
 		for yaw in [0.0, PI / 2.0, PI, -PI / 2.0]:
 			_place_flight(berth.position + Vector3.UP * 4.0, yaw)
@@ -207,16 +224,21 @@ func _check_all_approaches() -> void:
 			if vehicle.state != Vehicle.State.Docking:
 				print("ROUTE REJECTED ", berth.id, " yaw=", yaw, " reason=", vehicle.status_text())
 				continue
+			var selected: Dictionary = vehicle.berth.duplicate()
+			var offset: Vector3 = selected.position - berth.position
+			check(Vector2(offset.x, offset.z).length() <= 14.0, "nearby surface selected at " + berth.id)
+			check(bool(selected.get("dynamic", false)), "physical surface discovery at " + berth.id)
 			await _settle_route()
 			check(vehicle.state == Vehicle.State.Docked, "dock completes at %s / %.0f" % [berth.id, rad_to_deg(yaw)])
-			check(vehicle.global_position.distance_to(berth.position) < .02, "exact parking pose at " + berth.id)
-			check(vehicle.berth.id == berth.id, "correct destination identity at " + berth.id)
+			check(vehicle.global_position.distance_to(selected.position) < .02, "discovered parking pose at " + berth.id)
+			check(vehicle.landing.validate(vehicle.berth), "supported clear landing and exit at " + berth.id)
 		if vehicle.state == Vehicle.State.Docked:
+			var deck_y: float = vehicle.berth.deck_y
 			vehicle.interact()
 			check(vehicle.is_walking(), "safe exit from " + berth.id)
 			await tick(30)
 			check(vehicle.pilot.walker.is_on_floor(), "walker stands on actual dock at " + berth.id)
-			check(absf(vehicle.pilot.walker.global_position.y - float(berth.deck_y)) < .06, "walker deck height at " + berth.id)
+			check(absf(vehicle.pilot.walker.global_position.y - deck_y) < .06, "walker deck height at " + berth.id)
 			vehicle.interact()
 			check(vehicle.state == Vehicle.State.Docked, "re-enter from " + berth.id)
 		print("CHECKED PLATFORM ", berth.id)

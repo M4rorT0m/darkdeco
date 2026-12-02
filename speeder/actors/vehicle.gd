@@ -9,7 +9,7 @@ const Roll = preload("res://speeder/roll.gd")
 const BODY_PIVOT := Vector3(0.3428, 0.93, 0.0)
 enum State { Flight, Docking, Docked, Undocking, Walking }
 const HOVER_HEIGHT := 0.72 * Model.SCALE
-const MAX_SPEED := 18.0
+const MAX_SPEED := 27.0
 const REVERSE_SPEED := 3.2
 const STRAFE_SPEED := 5.0
 const CLIMB_SPEED := 5.0
@@ -25,8 +25,20 @@ var rear_lights: Node3D
 var rear_light_on := true
 var state := State.Docked
 var heading := PI / 2.0
-var aim_yaw := PI / 2.0
-var aim_pitch := 0.0
+# Assigning the public angles resets the aim frame for parking / test poses. Mouse
+# steering itself composes local rotations on a full basis, including through poles.
+var aim_yaw := PI / 2.0:
+	set(value):
+		aim_yaw = value
+		_aim_dirty = true
+var aim_pitch := 0.0:
+	set(value):
+		aim_pitch = value
+		_aim_dirty = true
+var _aim_frame := Basis.IDENTITY
+var _aim_dirty := true
+var _flight_frame := Basis.IDENTITY
+var _flight_ready := false
 var inspection := false
 var world_mode := false
 var roll = Roll.new()
@@ -179,24 +191,35 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> 
 
 
 func _fly(delta: float, command: Vector3, brake: bool) -> void:
-	var old_heading := heading
-	var turn := clampf(wrapf(aim_yaw - heading, -PI, PI) * 4.0, -1.65, 1.65) * delta
-	var proposed := global_transform
-	proposed.basis = Basis(Vector3.UP, heading + turn - PI / 2.0)
-	# Rotating a long hull beside the jetty must not sweep its tail through a rail.
-	if not test_move(proposed, Vector3.ZERO, null, safe_margin, true):
-		heading = wrapf(heading + turn, -PI, PI)
-	rotation.y = heading - PI / 2.0
-	var forward := Vector3(-sin(heading), 0.0, -cos(heading))
-	var right := Vector3(cos(heading), 0.0, -sin(heading))
-	var old_velocity := velocity
-	var pitched_forward := forward * cos(aim_pitch) + Vector3.UP * sin(aim_pitch)
-	var want := pitched_forward * command.z * (MAX_SPEED if command.z >= 0.0 else REVERSE_SPEED)
+	var target := aim_basis()
+	if not _flight_ready:
+		_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
+		_flight_ready = true
+	var previous := _flight_frame
+	var from_q := _flight_frame.get_rotation_quaternion()
+	var target_q := target.get_rotation_quaternion()
+	var angle := from_q.angle_to(target_q)
+	var blend := 1.0 - exp(-4.0 * delta)
+	if angle > 0.001:
+		blend = minf(blend, 2.2 * delta / angle)
+	var proposed := Basis(from_q.slerp(target_q, blend)).orthonormalized()
+	var pivot_world := to_global(BODY_PIVOT)
+	if _flight_pose_clear(proposed, pivot_world):
+		_flight_frame = proposed
+	# The public heading remains the projected parking heading. At a pole its Euler
+	# representation can change by PI; preserve the physical pivot so that cannot jump
+	# either the model or collision body in world space.
+	heading = _flight_frame.get_euler().y
+	rotation = Vector3(0.0, heading - PI / 2.0, 0.0)
+	global_position = pivot_world - global_basis * BODY_PIVOT
+	_update_visual(0.0)
+	var forward := -_flight_frame.z
+	var right := _flight_frame.x
+	var want := forward * command.z * (MAX_SPEED if command.z >= 0.0 else REVERSE_SPEED)
 	want += right * command.x * STRAFE_SPEED + Vector3.UP * command.y * CLIMB_SPEED
 	want = want.limit_length(MAX_SPEED)
 	var rate := 1.15 if command.length_squared() > 0.0 else 0.85
 	if command.z < 0.0 and velocity.dot(forward) > 0.1:
-		# S first opposes forward travel, then reaches a deliberately slow reverse.
 		rate = 2.0
 	if brake:
 		want = Vector3.ZERO
@@ -208,14 +231,52 @@ func _fly(delta: float, command: Vector3, brake: bool) -> void:
 	if global_position.y < minimum_height():
 		global_position.y = minimum_height()
 		velocity.y = maxf(0.0, velocity.y)
-	var acceleration := (velocity - old_velocity) / maxf(delta, 0.001)
-	var yaw_rate := wrapf(heading - old_heading, -PI, PI) / maxf(delta, 0.001)
-	var next_pitch := lerpf(_visual_pitch, -aim_pitch * minf(1.0, velocity.length() / 4.0)
-		+ clampf(acceleration.dot(forward) * 0.008, -0.10, 0.10), 1.0 - exp(-4.0 * delta))
-	if _pitch_clear(next_pitch):
-		_visual_pitch = next_pitch
+	var yaw_rate := (previous.inverse() * _flight_frame).get_euler().y / maxf(delta, 0.001)
+	_visual_pitch = -_flight_frame.get_euler().x
 	_visual_bank = lerpf(_visual_bank, clampf(yaw_rate * velocity.length() * 0.018
 		- command.x * 0.10, -0.24, 0.24), 1.0 - exp(-4.0 * delta))
+
+
+## Local rotations remain effective even when looking exactly up or down. A/D roll
+## is deliberately separate, so rolling the model does not roll mouse steering.
+func steer_mouse(relative: Vector2, sensitivity := 0.0022) -> void:
+	var frame := aim_basis()
+	_aim_frame = (frame * Basis(Vector3.UP, -relative.x * sensitivity)
+		* Basis(Vector3.RIGHT, -relative.y * sensitivity)).orthonormalized()
+	var angles := _aim_frame.get_euler()
+	aim_yaw = angles.y
+	aim_pitch = angles.x
+	_aim_dirty = false
+
+
+func aim_basis() -> Basis:
+	if _aim_dirty:
+		_aim_frame = (Basis(Vector3.UP, aim_yaw) * Basis(Vector3.RIGHT, aim_pitch)).orthonormalized()
+		_aim_dirty = false
+	return _aim_frame
+
+
+## Call after an external parking/reset placement has assigned heading and aim angles.
+## Route state changes also reset this automatically in _update_visual.
+func reset_attitude() -> void:
+	_aim_dirty = true
+	_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
+	_flight_ready = state == State.Flight
+	if is_instance_valid(assembly):
+		_update_visual(0.0)
+
+
+func _flight_pose_clear(frame: Basis, pivot_world: Vector3) -> bool:
+	if hull_shape == null:
+		return true
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = hull_shape.shape
+	query.transform = Transform3D(frame * Basis(Vector3.UP, -PI / 2.0)
+		* Basis(Vector3.BACK, PI / 2.0), pivot_world)
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	query.margin = safe_margin
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func interact() -> void:
@@ -328,7 +389,7 @@ func is_flying() -> bool:
 func focus_position() -> Vector3:
 	if is_walking():
 		return pilot.get_focus()
-	return global_position + Vector3.UP * 1.0
+	return to_global(BODY_PIVOT) if state == State.Flight else global_position + Vector3.UP * 1.0
 
 
 func status_text() -> String:
@@ -361,13 +422,25 @@ func _process(_delta: float) -> void:
 
 
 func _update_visual(_delta: float) -> void:
-	# The body and occupant share the same small visual hover; berth coordinates stay fixed.
-	var attitude := Basis(Vector3.BACK, _visual_pitch) * Basis(Vector3.RIGHT, roll.angle + _visual_bank)
+	# Full flight attitude is expressed in world space, independently of its public
+	# projected yaw. Model and collision share one pivot and one pitched frame.
+	var attitude: Basis
+	if state == State.Flight and not inspection:
+		if not _flight_ready:
+			_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
+			_flight_ready = true
+		var local_frame := global_basis.inverse() * _flight_frame * Basis(Vector3.UP, -PI / 2.0)
+		attitude = local_frame * Basis(Vector3.RIGHT, roll.angle + _visual_bank)
+		if is_instance_valid(hull_shape):
+			hull_shape.basis = local_frame * Basis(Vector3.BACK, PI / 2.0)
+	else:
+		_flight_ready = false
+		attitude = Basis(Vector3.BACK, _visual_pitch) * Basis(Vector3.RIGHT, roll.angle + _visual_bank)
+		if is_instance_valid(hull_shape):
+			hull_shape.basis = Basis(Vector3.BACK, PI / 2.0 + _visual_pitch)
 	assembly.basis = attitude
 	assembly.position = BODY_PIVOT - attitude * BODY_PIVOT
 	assembly.position.y += 0.032 * sin(Sim.t * 1.1) if inspection or state == State.Flight else 0.0
-	if is_instance_valid(hull_shape):
-		hull_shape.rotation.z = PI / 2.0 + _visual_pitch
 	if is_instance_valid(_shadow_node):
 		_shadow_node.global_position = Vector3(global_position.x, 0.008, global_position.z)
 		_shadow_node.rotation.y = rotation.y
@@ -407,15 +480,3 @@ func minimum_height() -> float:
 
 func waypoint() -> Dictionary:
 	return {"position": Dock.BERTH, "label": "STEG 01"}
-
-
-func _pitch_clear(pitch_angle: float) -> bool:
-	if hull_shape == null:
-		return true
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = hull_shape.shape
-	query.transform = global_transform * Transform3D(Basis(Vector3.BACK, pitch_angle + PI / 2.0), BODY_PIVOT)
-	query.collision_mask = collision_mask
-	query.exclude = [get_rid()]
-	query.margin = safe_margin
-	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()

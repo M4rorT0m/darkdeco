@@ -1,6 +1,7 @@
 extends Node
-## Chase camera for the flight test. The painted game's lens remains level; a vertical
-## frustum shift frames the speeder instead of tilting the horizon or the city's verticals.
+## Chase camera for the flight test. Walking retains the painted level shift lens.
+## Flight follows the complete mouse frame, including vertical flight and loops;
+## the shifted frustum keeps the subject centred without inheriting A/D vehicle roll.
 ## The old workshop camera is still available with --inspect / --pose / --free.
 
 const Sim = preload("res://scripts/sim.gd")
@@ -8,7 +9,6 @@ const Builder = preload("res://scripts/builder.gd")
 const Inspection = preload("res://speeder/inspection_camera.gd")
 const FlightHud = preload("res://speeder/hud.gd")
 const SENS := 0.0022
-const PITCH_LIMIT := PI / 6.0
 const FLIGHT_DISTANCE := 10.8
 const WALK_DISTANCE := 5.5
 
@@ -57,8 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbit_yaw = wrapf(orbit_yaw - event.relative.x * SENS, -PI, PI)
 			orbit_pitch = clampf(orbit_pitch - event.relative.y * SENS, -0.35, 0.45)
 		else:
-			vehicle.aim_yaw = wrapf(vehicle.aim_yaw - event.relative.x * SENS, -PI, PI)
-			vehicle.aim_pitch = clampf(vehicle.aim_pitch - event.relative.y * SENS, -PITCH_LIMIT, PITCH_LIMIT)
+			vehicle.steer_mouse(event.relative, SENS)
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		_toggle_mouse()
@@ -100,18 +99,23 @@ func _update_view(delta: float, snap := false) -> void:
 	var target: Vector3 = vehicle.focus_position()
 	_focus = _focus.lerp(target, blend)
 	_distance = lerpf(_distance, WALK_DISTANCE if walking else FLIGHT_DISTANCE, blend)
-	var backward := Vector3(sin(orbit_yaw), 0.0, cos(orbit_yaw))
-	var height := 1.75 if walking else 3.1
-	# Pitch swings the boom vertically; the lens shift still keeps the model in frame.
-	# Do not bank the camera with the model: turning feedback comes from the body alone.
-	var desired := _focus + backward * (_distance * cos(orbit_pitch))
-	desired.y += height - sin(orbit_pitch) * _distance
+	var view_frame: Basis = Basis(Vector3.UP, orbit_yaw) if walking else vehicle.aim_basis()
+	var desired: Vector3
+	if walking:
+		desired = _focus + view_frame.z * (_distance * cos(orbit_pitch))
+		desired.y += 1.75 - sin(orbit_pitch) * _distance
+	else:
+		# The boom is constant in the complete aim frame: at +/-90 degrees it never
+		# collapses into the model, and continued mouse motion carries it over the pole.
+		# A/D rolls only the ship. The camera follows mouse attitude, not ship bank.
+		desired = _focus + view_frame.z * _distance + view_frame.y * 3.1
 	desired.y = maxf(desired.y, vehicle.minimum_height() - 0.126)
 	desired = _clear_camera(_focus, desired)
 	camera.global_position = desired
-	camera.global_rotation = Vector3(0.0, orbit_yaw, 0.0)
-	var depth := maxf((_focus - desired).dot(-backward), 0.3)
-	camera.frustum_offset = Vector2(0.0, (_focus.y - desired.y) * camera.near / depth)
+	camera.global_basis = view_frame
+	var local_target := view_frame.inverse() * (_focus - desired)
+	var depth := maxf(-local_target.z, 0.3)
+	camera.frustum_offset = Vector2(local_target.x, local_target.y) * camera.near / depth
 	_ready_view = true
 
 

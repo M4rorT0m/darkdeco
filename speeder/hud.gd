@@ -55,7 +55,7 @@ func refresh(status: String, prompt: String, speed: float, height: float, walkin
 	if walking:
 		_keys.text = "WASD gehen · Shift laufen · Maus umsehen · F einsteigen\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
 	else:
-		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Leertaste anhalten · F anlegen / aussteigen · L Licht\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Leertaste anhalten · F landen / anlegen · L Licht\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
 
 
 func waypoint(screen: Vector2, text: String, show: bool) -> void:

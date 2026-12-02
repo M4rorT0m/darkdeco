@@ -2,6 +2,7 @@ extends Node3D
 ## Display actor only. The model is separate so entry / player flight can be added later.
 const Sim = preload("res://scripts/sim.gd")
 const Model = preload("res://speeder/model.gd")
+const Driver = preload("res://speeder/driver.gd")
 const HOVER_HEIGHT := 0.72
 var assembly: Node3D
 var rear_lights: Node3D
@@ -14,6 +15,8 @@ func setup(world, opts: Dictionary) -> void:
 	assembly.name = "Speeder"
 	add_child(assembly)
 	rear_lights = Model.build(world, assembly)
+	if not opts.has("no-driver"):
+		Driver.build(world, assembly)
 	set_rear_light(not opts.has("no-rear-light"))
 	_shadow(world)
 	_process(0.0)

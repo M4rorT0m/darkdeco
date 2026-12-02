@@ -8,6 +8,16 @@ speeder. The design combines the broad roadster silhouette and exposed
 front turbines of the user's yellow XJ6 images with the curved windscreen of the red
 landspeeder. It uses the game's painted slate/teal palette and small amber lamps.
 
+One NPC now occupies the driver's seat: the existing detective rig, at normal scale
+with the established player outfit, both hands on the yoke and feet in the footwell.
+The fixed seated pose is a visual preview and follows the vehicle's hover. The
+passenger seat stays empty. `--no-driver` shows the vehicle alone for comparison;
+the unoccupied cockpit detail images below use that arrangement.
+
+![Existing detective seated at the controls](reference/npc.png)
+
+![Driver pose inside the cockpit](reference/npc_cockpit.png)
+
 The front is **−X**, the rear **+X**. The vehicle is about **8.3 × 3.1 m** in plan.
 Two large forward turbines hang between narrow side strips and a low bumper.
 The strips sit close to the intake envelope and blend into the body flanks.
@@ -60,14 +70,14 @@ the underside. `--pose=x,y,z,yaw[,pitch]` and `--free` work for review shots.
 cockpit well; `cockpit.gd` builds the seats, footwells and controls, with the swept
 steering assembly in `yoke.gd`. `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
 closed glass shell; `rear_lights.gd` fits the lamps to the tail. The actor adds a gentle
-±4 cm hover and handles the rear light switch. `set_rear_light(on)` is available to
+±4 cm hover and handles the rear light switch. `driver.gd` attaches the existing rig
+and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` is available to
 future controls. Camera changes stay inside this scene's `camera.gd`.
 
 This is a shape study for further refinement together. Entry/exit, vehicle
-flight controls and city traffic follow after the form is agreed. Future occupants
-must reuse the game's detective/person rig.
+flight controls and city traffic follow after the form is agreed.
 
-Review options: `--no-speeder`, `--no-rear-light`, `--shot-time=T`,
+Review options: `--no-speeder`, `--no-driver`, `--no-rear-light`, `--shot-time=T`,
 `--inside-check` (magenta back-face twins on opaque vehicle meshes). Check front,
 rear, both sides, top and underside. The workshop's open background is intentional;
 whole-frame background differences are not a hole test for this scene.

@@ -61,7 +61,7 @@ const SCENE_INFO := {
 	"interior": ["game", "A Hopper-style room through a doorway: the murder"],
 	"casino": ["game", "The grand hall and the poker table, a rail camera"],
 	"station_hall": ["game", "Inside STATION WEST: platforms, trains, a rail camera"],
-	"openworld": ["world", "The whole city at true scale, walked as the detective (F flies)"],
+	"openworld": ["world", "Start beside the speeder at MERIDIAN; fly, dock and explore on foot"],
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],

@@ -2,6 +2,8 @@
 
 Open with **1**, **M → Speeder · Flugtest**, or `--scene=speeder`.
 The original city remains available through **M → City** and `--scene=city`.
+**Scene 7** now starts beside this speeder on the MERIDIAN forecourt, with the city’s
+16 existing loading/landing platforms available; see `openworld/speeder/README.md`.
 
 The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
 untextured slate floor. There are no walls, ceiling or fog. **Space** releases the berth
@@ -13,7 +15,8 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 |---|---|---|
 | Mouse | Aim heading and climb angle; the nose follows smoothly | Orbit the character |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
-| A / D | Strafe left / right | Left / right |
+| A / D | Unlimited roll left / right | Left / right |
+| Left / right arrows | Strafe left / right | Left / right |
 | Q / E | Descend / climb | — |
 | Space | Strong brake to hover; a fresh press while docked undocks | — |
 | F | Dock when the prompt appears; exit when parked | Enter near the boarding opening |
@@ -23,7 +26,8 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | Tab / right mouse | Release or capture cursor; flight brakes while released | Release or capture cursor |
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
-Releasing movement gives a short coast and then a stable hover. The vehicle banks
+Releasing movement gives a short coast and then a stable hover. A/D rolls the vehicle freely through 360 degrees with no bank limit. Released roll
+input decelerates the rotation and holds the resulting bank. The vehicle also banks
 and pitches under steering and acceleration, while the camera remains level.
 Maximum forward speed is 18 m/s (65 km/h), reverse 3.2 m/s, lateral/vertical 5 m/s.
 
@@ -123,7 +127,7 @@ its sibling, so he retains his normal size. The shadow and inspection framing us
 scale. `body.gd` supplies the curved shell and closed
 cockpit well; `cockpit.gd` builds the seats as a separate offset assembly, plus footwells and controls, with the swept
 steering assembly in `yoke.gd`. `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
-closed glass shell; `rear_lights.gd` fits the lamps to the tail. The vehicle actor is a `CharacterBody3D` with a conservative hull collider and five
+closed glass shell; `rear_lights.gd` fits the lamps to the tail. The vehicle actor is a `CharacterBody3D` with a longitudinal cylinder covering all roll angles and five
 states: flight, docking, docked, undocking and walking. Its unscaled `Speeder` child
 provides the visual bank, pitch and ±3.2 cm free-flight hover. `dock.gd` owns the
 closed platform, rails and matching gate collider. `pilot.gd` reuses the established

@@ -173,7 +173,7 @@ func run() -> void:
 	check(vehicle.velocity.x > 2.5 and vehicle.velocity.length() <= Vehicle.REVERSE_SPEED + .01, "S reverses slowly")
 	await tick(90, Vector3.ZERO, true)
 	await tick(60, Vector3(1,0,0))
-	check(vehicle.velocity.z < -3.0 and absf(vehicle.velocity.x) < .01, "D strafes right relative to nose")
+	check(vehicle.velocity.z < -3.0 and absf(vehicle.velocity.x) < .01, "right arrow strafes relative to nose")
 	check(absf(vehicle.assembly.rotation.x) > .05, "strafe visibly banks vehicle")
 	await tick(90, Vector3.ZERO, true)
 	await tick(60, Vector3(0,1,0))

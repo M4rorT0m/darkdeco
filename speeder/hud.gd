@@ -30,6 +30,8 @@ func _init() -> void:
 	keys_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	keys_panel.position = Vector2(22, -124)
 	_keys = _label(keys_panel, "", 14, INK)
+	_keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_keys.custom_minimum_size.x = 880.0
 	var prompt_panel := _panel(root)
 	prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	prompt_panel.offset_left = -370
@@ -39,26 +41,29 @@ func _init() -> void:
 	_prompt = _label(prompt_panel, "", 18, AMBER)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_marker = _label(root, "", 15, AMBER)
-	_marker.size = Vector2(200, 30)
+	_marker.size = Vector2(360, 30)
 	_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_marker.add_theme_color_override("font_shadow_color", Color("#10181d"))
 	_marker.add_theme_constant_override("shadow_outline_size", 4)
 
 
 func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool) -> void:
+	_keys.custom_minimum_size.x = minf(880.0, get_viewport().get_visible_rect().size.x - 74.0)
 	_status.text = status
 	_telemetry.text = "ZU FUSS" if walking else "%.0f km/h   ·   Höhe %.1f m" % [speed * 3.6, height]
 	_prompt.text = prompt if captured else "TAB oder rechte Maustaste · Steuerung fortsetzen"
 	if walking:
-		_keys.text = "WASD gehen · Shift laufen · Maus umsehen · F einsteigen\nR zurück zum Steg · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+		_keys.text = "WASD gehen · Shift laufen · Maus umsehen · F einsteigen\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
 	else:
-		_keys.text = "W Schub · S bremsen / zurück · A/D seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Leertaste anhalten · F anlegen / aussteigen · L Licht\nR zurück zum Steg · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Leertaste anhalten · F anlegen / aussteigen · L Licht\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
 
 
 func waypoint(screen: Vector2, text: String, show: bool) -> void:
 	_marker.visible = show
 	_marker.text = text
-	_marker.position = screen - Vector2(100, 15)
+	var half_width := _marker.size.x * 0.5
+	var x := clampf(screen.x, half_width + 20.0, get_viewport().get_visible_rect().size.x - half_width - 20.0)
+	_marker.position = Vector2(x, screen.y) - Vector2(half_width, 15)
 
 
 func _panel(parent: Control) -> PanelContainer:

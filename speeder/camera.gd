@@ -9,7 +9,6 @@ const Inspection = preload("res://speeder/inspection_camera.gd")
 const FlightHud = preload("res://speeder/hud.gd")
 const SENS := 0.0022
 const PITCH_LIMIT := PI / 6.0
-const BERTH := Vector3(0, 4, 0)
 const FLIGHT_DISTANCE := 10.8
 const WALK_DISTANCE := 5.5
 
@@ -94,7 +93,7 @@ func _update_view(delta: float, snap := false) -> void:
 		orbit_pitch = vehicle.aim_pitch
 	elif not _was_walking:
 		# Preserve the direction of the previous view through the exit transition.
-		orbit_yaw = camera.global_rotation.y if _ready_view else vehicle.aim_yaw
+		orbit_yaw = vehicle.aim_yaw if snap or vehicle.world_mode else (camera.global_rotation.y if _ready_view else vehicle.aim_yaw)
 		orbit_pitch = 0.0
 	_was_walking = walking
 	var blend := 1.0 if snap else 1.0 - exp(-5.0 * delta)
@@ -107,7 +106,7 @@ func _update_view(delta: float, snap := false) -> void:
 	# Do not bank the camera with the model: turning feedback comes from the body alone.
 	var desired := _focus + backward * (_distance * cos(orbit_pitch))
 	desired.y += height - sin(orbit_pitch) * _distance
-	desired.y = maxf(desired.y, 0.45)
+	desired.y = maxf(desired.y, vehicle.minimum_height() - 0.126)
 	desired = _clear_camera(_focus, desired)
 	camera.global_position = desired
 	camera.global_rotation = Vector3(0.0, orbit_yaw, 0.0)
@@ -118,9 +117,10 @@ func _update_view(delta: float, snap := false) -> void:
 
 func _clear_camera(from: Vector3, to: Vector3) -> Vector3:
 	# Keep the camera in front of the pier's rails/deck rather than inside their solids.
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var mask: int = vehicle.collision_mask | (4 if vehicle.is_walking() else 0)
+	var query := PhysicsRayQueryParameters3D.create(from, to, mask)
 	var exclusions: Array[RID] = []
-	if vehicle is CollisionObject3D:
+	if vehicle is CollisionObject3D and not vehicle.is_walking():
 		exclusions.append(vehicle.get_rid())
 	if is_instance_valid(vehicle.pilot) and is_instance_valid(vehicle.pilot.walker):
 		exclusions.append(vehicle.pilot.walker.get_rid())
@@ -135,10 +135,12 @@ func _update_hud() -> void:
 	if hud == null or not hud.visible:
 		return
 	var walking: bool = vehicle.is_walking()
-	var distance: float = vehicle.global_position.distance_to(BERTH)
+	var berth: Dictionary = vehicle.waypoint()
+	var berth_position: Vector3 = berth["position"]
+	var distance: float = vehicle.global_position.distance_to(berth_position)
 	hud.refresh(vehicle.status_text(), vehicle.prompt_text(), vehicle.velocity.length(),
 		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
-	var target := BERTH + Vector3(0, 1.5, 0)
+	var target := berth_position + Vector3(0, 1.5, 0)
 	var screen_size := get_viewport().get_visible_rect().size
 	var screen := camera.unproject_position(target)
 	var behind := camera.is_position_behind(target)
@@ -153,7 +155,7 @@ func _update_hud() -> void:
 			screen = Vector2(100.0 if angle < 0 else screen_size.x - 100.0, screen_size.y * 0.45)
 		screen.x = clampf(screen.x, 100.0, screen_size.x - 100.0)
 		screen.y = clampf(screen.y, 105.0, screen_size.y - 200.0)
-	hud.waypoint(screen, direction + "STEG 01 · %.0f m" % distance,
+	hud.waypoint(screen, direction + String(berth["label"]) + " · %.0f m" % distance,
 		not walking and distance > 4.0)
 
 

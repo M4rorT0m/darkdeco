@@ -6,7 +6,7 @@ const Cockpit = preload("res://speeder/cockpit.gd")
 const GRIPS := [Vector3(0.98, 1.52, 0.27), Vector3(0.98, 1.52, 0.83)]
 
 
-static func build(world, vehicle: Node3D, geometry: Node3D) -> Node3D:
+static func build(world, vehicle: Node3D, geometry: Node3D, fog_weight := 0.0) -> Node3D:
 	var rig := PersonRig.new()
 	rig.name = "Driver"
 	vehicle.add_child(rig)
@@ -28,7 +28,7 @@ static func build(world, vehicle: Node3D, geometry: Node3D) -> Node3D:
 		"coat": "#16191c", "hat": "#18140f", "skin": "#8a8076", "hand": "#4b4140",
 		"hair": "#16120e", "sweater": "#35242a", "shirt": "#7d7a74", "tie": "#4d1b1d",
 		"trousers": "#1a1512", "shoes": "#120d0a",
-		"fog": 0.0, "rx_coat": 0.0, "rx_hat": 0.0, "rx_skin": 0.0, "rx_legs": 0.0,
+		"fog": fog_weight, "rx_coat": 0.0, "rx_hat": 0.0, "rx_skin": 0.0, "rx_legs": 0.0,
 		"key": Vector3(-0.4, 0.8, 0.4),
 	})
 	rig.setup(world, cfg)

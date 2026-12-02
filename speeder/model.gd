@@ -49,16 +49,23 @@ static func _cockpit(b) -> void:
 
 
 static func _fender(b, side: float) -> void:
-	# Thin swept outriggers frame the hanging engines; they do not cover the turbines.
-	var sections := [Vector4(-3.48, 0.69, 0.025, 0.035), Vector4(-3.10, 0.77, 0.065, 0.11),
-		Vector4(-2.50, 0.88, 0.08, 0.13), Vector4(-1.75, 0.96, 0.10, 0.17),
-		Vector4(-1.00, 0.88, 0.18, 0.23), Vector4(0.80, 0.70, 0.18, 0.18),
-		Vector4(2.40, 0.73, 0.12, 0.09), Vector4(2.85, 0.78, 0.01, 0.01)]
-	_pod(b, sections, side * 1.43, Body.paint)
-	# Three broad streamlining grooves under the cockpit, laid into the flank.
+	# Slim side strips hug the turbine envelope and merge into the body shoulders.
+	var sections := [Vector4(-3.48, 0.69, 0.025, 0.020), Vector4(-3.10, 0.77, 0.065, 0.045),
+		Vector4(-2.50, 0.88, 0.08, 0.055), Vector4(-1.75, 0.96, 0.10, 0.070),
+		Vector4(-1.00, 0.88, 0.18, 0.12), Vector4(0.80, 0.70, 0.18, 0.10),
+		Vector4(2.40, 0.73, 0.12, 0.05), Vector4(2.62, 0.78, 0.01, 0.01)]
+	_pod(b, sections, side * 1.38, Body.paint)
+	# Thin connected grooves follow the actual curved flank, partly embedded in its skin.
 	for y: float in [0.61, 0.70, 0.79]:
-		b.beam(Vector3(-0.15, y, side * 1.506), Vector3(1.70, y + 0.015, side * 1.506),
-			0.022, 0.027, "#1c3038")
+		for i in 32:
+			var t0 := float(i) / 32.0
+			var t1 := float(i + 1) / 32.0
+			var a := _flank_point(lerpf(-0.15, 1.70, t0), y + 0.015 * t0, side)
+			var c := _flank_point(lerpf(-0.15, 1.70, t1), y + 0.015 * t1, side)
+			# Tiny overlaps close the mitres as the path turns with the body.
+			var overlap := (c - a).normalized() * 0.003
+			b.beam(a - overlap if i > 0 else a, c + overlap if i < 31 else c,
+				0.020, 0.027, "#1c3038")
 	# A small lamp at each cowl shoulder, with a warm painted bezel.
 	b.beam(Vector3(-1.48, 0.95, side * 1.35), Vector3(-1.48, 1.23, side * 1.35), 0.055, 0.055, DEEP)
 	_pod(b, [Vector4(-1.65, 1.23, 0.155, 0.155), Vector4(-1.39, 1.23, 0.145, 0.145)], side * 1.35, "#243740")
@@ -66,10 +73,18 @@ static func _fender(b, side: float) -> void:
 	_pod(b, [Vector4(-1.677, 1.23, 0.103, 0.103), Vector4(-1.673, 1.23, 0.103, 0.103)], side * 1.35, "#f6c27a")
 
 
+static func _flank_point(x: float, y: float, side: float) -> Vector3:
+	var s := Body.section(x)
+	var vertical := absf((y - s.x) / s.y)
+	var z := s.z * pow(maxf(0.0, 1.0 - pow(vertical, 3.0)), 1.0 / 3.0)
+	# A 3 mm outset keeps the core of the 20 mm beam embedded in the body.
+	return Vector3(x, y, side * (z + 0.003))
+
+
 static func _bumper(b) -> void:
-	var points := [Vector3(-3.28, 0.77, -1.48), Vector3(-3.51, 0.65, -1.28),
+	var points := [Vector3(-3.28, 0.77, -1.39), Vector3(-3.51, 0.65, -1.28),
 		Vector3(-3.54, 0.65, -0.35), Vector3(-3.62, 0.69, 0.0),
-		Vector3(-3.54, 0.65, 0.35), Vector3(-3.51, 0.65, 1.28), Vector3(-3.28, 0.77, 1.48)]
+		Vector3(-3.54, 0.65, 0.35), Vector3(-3.51, 0.65, 1.28), Vector3(-3.28, 0.77, 1.39)]
 	for i in points.size() - 1:
 		b.beam(points[i], points[i + 1], 0.13, 0.085, "#263b45")
 	_pod(b, [Vector4(-3.71, 0.72, 0.03, 0.22), Vector4(-3.60, 0.74, 0.11, 0.29),

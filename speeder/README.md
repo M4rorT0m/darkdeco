@@ -8,20 +8,22 @@ speeder. The design combines the broad roadster silhouette and exposed
 front turbines of the user's yellow XJ6 images with the curved windscreen of the red
 landspeeder. It uses the game's painted slate/teal palette and small amber lamps.
 
-The front is **−X**, the rear **+X**. The vehicle is about **8.3 × 3.3 m** in plan.
-Two large forward turbines hang between thin swept side fenders and a low bumper.
+The front is **−X**, the rear **+X**. The vehicle is about **8.3 × 3.1 m** in plan.
+Two large forward turbines hang between narrow side strips and a low bumper.
+The strips sit close to the intake envelope and blend into the body flanks.
 Their recessed mouths contain broad fan vanes, dark center bullets and three casing
 bands. Behind them are a low curved cowl, a deep two-seat cockpit, a wraparound
-windscreen and two raised headrest fairings integrated into the body. The main shell
-is 1.35 m longer toward the rear; the fairings sweep smoothly into a gently narrowing
-Speedster-style tail. The rear lamps wrap
-around both corners; **L** switches their amber faces and painted bezel spill.
+windscreen and a high rear deck that begins at roughly windscreen height behind the
+cabin. It stays almost level for about a metre before rolling softly into the round
+tail. Two shallow headrest ridges follow that same gentle profile. The main shell
+extends 1.35 m farther aft than the initial reference pass. Rear lamps follow both
+raised corners; **L** switches their amber faces and painted bezel spill.
 
 ![Reference-based speeder, front quarter](reference/three_quarter.png)
 
-![Longer side profile and sweeping rear fairings](reference/side.png)
+![Raised rear deck and slim turbine-side strips](reference/side.png)
 
-![Integrated twin fairings and rounded tail](reference/rear.png)
+![High rear body rolling into the rounded tail](reference/rear.png)
 
 ![Cockpit, windscreen and exposed turbine arrangement](reference/top.png)
 

@@ -1,5 +1,5 @@
 extends RefCounted
-## Elongated speedster shell with two integral headrest humps sweeping into the tail.
+## Raised speedster rear deck: level behind the cabin, then a soft roll into the tail.
 ## Nose -X, tail +X. Smooth normals also drive the painted colour (no engine lighting).
 const Light = preload("res://tower/light.gd")
 const DEEP := Color("#10181d")
@@ -7,21 +7,22 @@ const FRONT := -1.85
 const TAIL_START := 3.95
 const TAIL_RADIUS := 0.60
 const TAIL_WIDTH := 1.18
-const TAIL_CENTER := 0.93
-const TAIL_HEIGHT := 0.37
+const TAIL_CENTER := 1.15
+const TAIL_HEIGHT := 0.51
 const REAR := TAIL_START + TAIL_RADIUS
 const TOP := [[-1.35, 1.04], [-0.85, 1.32], [-0.25, 1.43], [0.5, 1.36],
-	[1.9, 1.45], [2.2, 1.50], [2.8, 1.47], [3.4, 1.38], [TAIL_START, 1.30]]
+	[1.45, 1.42], [1.85, 1.86], [2.08, 1.98], [2.70, 1.98],
+	[3.15, 1.96], [3.55, 1.83], [TAIL_START, TAIL_CENTER + TAIL_HEIGHT]]
 const BOTTOM := [[-1.35, 0.64], [-0.8, 0.40], [0.1, 0.30], [1.7, 0.32],
-	[2.5, 0.35], [3.3, 0.44], [TAIL_START, 0.56]]
+	[2.5, 0.35], [3.3, 0.48], [TAIL_START, TAIL_CENTER - TAIL_HEIGHT]]
 const WIDTH := [[-1.35, 1.38], [-0.6, 1.48], [0.6, 1.52], [1.9, 1.50], [2.7, 1.47], [3.3, 1.36], [TAIL_START, TAIL_WIDTH]]
 ## x start/end, half-width, floor height. Front boundary follows the lower glass arc.
 const WELLS := [Vector4(-0.43, 2.08, 1.00, 0.76)]
 const CENTRE_WIDTH := 1.00
-## Peak directly behind each seat, then a long, tangent-smooth fall into the rear deck.
+## Low twin ridges sit on the high continuous deck and stay almost level before the roll-down.
 ## Both lateral and longitudinal supports end before the body seams and rounded cap.
-const HUMP_RISE := [[1.50, 0.0], [1.95, 0.58], [2.20, 0.65], [2.55, 0.55],
-	[3.00, 0.34], [3.45, 0.13], [3.75, 0.025], [3.90, 0.0]]
+const HUMP_RISE := [[1.50, 0.0], [1.95, 0.14], [2.20, 0.17], [2.90, 0.17],
+	[3.25, 0.13], [3.55, 0.055], [3.75, 0.012], [3.90, 0.0]]
 const HUMP_WIDTH := [[1.50, 0.43], [2.20, 0.48], [2.7, 0.47], [3.3, 0.37], [3.90, 0.20]]
 
 

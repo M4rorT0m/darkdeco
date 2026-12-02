@@ -1,32 +1,42 @@
 extends RefCounted
-## Broad low roadster shell: rounded closed skins around one curved cockpit well.
+## Elongated speedster shell with two integral headrest humps sweeping into the tail.
 ## Nose -X, tail +X. Smooth normals also drive the painted colour (no engine lighting).
 const Light = preload("res://tower/light.gd")
 const DEEP := Color("#10181d")
 const FRONT := -1.85
-const REAR := 3.20
+const TAIL_START := 3.95
+const TAIL_RADIUS := 0.60
+const TAIL_WIDTH := 1.18
+const TAIL_CENTER := 0.93
+const TAIL_HEIGHT := 0.37
+const REAR := TAIL_START + TAIL_RADIUS
 const TOP := [[-1.35, 1.04], [-0.85, 1.32], [-0.25, 1.43], [0.5, 1.36],
-	[1.9, 1.38], [2.4, 1.43], [2.7, 1.30]]
+	[1.9, 1.45], [2.2, 1.50], [2.8, 1.47], [3.4, 1.38], [TAIL_START, 1.30]]
 const BOTTOM := [[-1.35, 0.64], [-0.8, 0.40], [0.1, 0.30], [1.7, 0.32],
-	[2.3, 0.45], [2.7, 0.56]]
-const WIDTH := [[-1.35, 1.38], [-0.6, 1.48], [0.6, 1.52], [1.9, 1.50], [2.7, 1.35]]
+	[2.5, 0.35], [3.3, 0.44], [TAIL_START, 0.56]]
+const WIDTH := [[-1.35, 1.38], [-0.6, 1.48], [0.6, 1.52], [1.9, 1.50], [2.7, 1.47], [3.3, 1.36], [TAIL_START, TAIL_WIDTH]]
 ## x start/end, half-width, floor height. Front boundary follows the lower glass arc.
 const WELLS := [Vector4(-0.43, 2.08, 1.00, 0.76)]
 const CENTRE_WIDTH := 1.00
+## Peak directly behind each seat, then a long, tangent-smooth fall into the rear deck.
+## Both lateral and longitudinal supports end before the body seams and rounded cap.
+const HUMP_RISE := [[1.50, 0.0], [1.95, 0.58], [2.20, 0.65], [2.55, 0.55],
+	[3.00, 0.34], [3.45, 0.13], [3.75, 0.025], [3.90, 0.0]]
+const HUMP_WIDTH := [[1.50, 0.43], [2.20, 0.48], [2.7, 0.47], [3.3, 0.37], [3.90, 0.20]]
 
 
 static func build(b) -> void:
 	var xs: Array[float] = []
-	for i in 102:
-		xs.append(lerpf(FRONT, REAR, float(i) / 101.0))
+	for i in 129:
+		xs.append(lerpf(FRONT, REAR, float(i) / 128.0))
 	for i in 25:
 		var angle := float(i) * PI * 0.5 / 24.0
 		xs.append(-1.35 - 0.50 * cos(angle))
-		xs.append(2.7 + 0.5 * cos(angle))
+		xs.append(TAIL_START + TAIL_RADIUS * cos(angle))
 	for well: Vector4 in WELLS:
 		xs.append(well.x)
 		xs.append(well.y)
-	for stops: Array in [TOP, BOTTOM, WIDTH]:
+	for stops: Array in [TOP, BOTTOM, WIDTH, HUMP_RISE, HUMP_WIDTH]:
 		for p in stops:
 			xs.append(float(p[0]))
 	xs = _unique(xs)
@@ -115,10 +125,10 @@ static func section(x: float) -> Vector3:
 		var q := clampf((-1.35 - x) / 0.50, 0.0, 1.0)
 		var k := sqrt(maxf(0.0, 1.0 - q * q))
 		return Vector3(0.84, 0.20 * k, 1.38 * k)
-	if x > 2.7:
-		var q := clampf((x - 2.7) / 0.5, 0.0, 1.0)
+	if x > TAIL_START:
+		var q := clampf((x - TAIL_START) / TAIL_RADIUS, 0.0, 1.0)
 		var k := sqrt(maxf(0.0, 1.0 - q * q))
-		return Vector3(0.93, 0.37 * k, 1.35 * k)
+		return Vector3(TAIL_CENTER, TAIL_HEIGHT * k, TAIL_WIDTH * k)
 	var high := _sample(TOP, x)
 	var low := _sample(BOTTOM, x)
 	return Vector3((high + low) * 0.5, (high - low) * 0.5, _sample(WIDTH, x))
@@ -127,7 +137,21 @@ static func section(x: float) -> Vector3:
 static func point(x: float, t: float, upper: bool) -> Vector3:
 	var s := section(x)
 	var bulge := pow(maxf(0.0, 1.0 - pow(absf(t), 3.0)), 1.0 / 3.0)
-	return Vector3(x, s.x + s.y * bulge * (1.0 if upper else -1.0), s.z * t)
+	var p := Vector3(x, s.x + s.y * bulge * (1.0 if upper else -1.0), s.z * t)
+	if upper:
+		p.y += _headrest_rise(x, p.z)
+	return p
+
+
+static func _headrest_rise(x: float, z: float) -> float:
+	if x <= 1.50 or x >= 3.90:
+		return 0.0
+	var width := _sample(HUMP_WIDTH, x)
+	var q := absf(absf(z) - 0.55) / width
+	if q >= 1.0:
+		return 0.0
+	# Broad rounded shoulders; height and slope reach zero at each flank.
+	return _sample(HUMP_RISE, x) * pow(1.0 - pow(q, 4.0), 2.0)
 
 
 static func normal(x: float, t: float, upper: bool) -> Vector3:
@@ -181,8 +205,8 @@ static func _well(b, w: Vector4, xs: Array[float], zs: Array[float]) -> void:
 
 ## The curved rear cap at a chosen (height, width); used to seat the rear lenses on the skin.
 static func tail_x(y: float, z: float) -> float:
-	var r := pow(absf((y - 0.93) / 0.37), 3.0) + pow(absf(z / 1.35), 3.0)
-	return 2.7 + 0.5 * sqrt(maxf(0.0, 1.0 - pow(r, 2.0 / 3.0)))
+	var r := pow(absf((y - TAIL_CENTER) / TAIL_HEIGHT), 3.0) + pow(absf(z / TAIL_WIDTH), 3.0)
+	return TAIL_START + TAIL_RADIUS * sqrt(maxf(0.0, 1.0 - pow(r, 2.0 / 3.0)))
 
 
 ## Continuous vertex normals / vertex paint, with Godot's clockwise winding.

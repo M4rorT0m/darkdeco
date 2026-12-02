@@ -47,12 +47,13 @@ func _shadow(world) -> void:
 	# A soft painted footprint remains on the ground while the speeder hovers above it.
 	var centre := Color("#10181d", 0.28)
 	var edge := Color("#10181d", 0.0)
+	var origin := Vector3(0.40, 0.008, 0.0)
 	for i in 32:
 		var a := TAU * float(i) / 32.0
 		var c := TAU * float(i + 1) / 32.0
-		var p := Vector3(cos(a) * 3.0, 0.008, sin(a) * 1.12)
-		var q := Vector3(cos(c) * 3.0, 0.008, sin(c) * 1.12)
-		b.overlay_poly(PackedVector3Array([Vector3(0, 0.008, 0), p, q]), [centre, centre, centre])
-		b.overlay_poly(PackedVector3Array([p, Vector3(p.x * 1.25, 0.008, p.z * 1.5),
-			Vector3(q.x * 1.25, 0.008, q.z * 1.5), q]), [centre, edge, edge, centre])
+		var p := origin + Vector3(cos(a) * 3.65, 0.0, sin(a) * 1.12)
+		var q := origin + Vector3(cos(c) * 3.65, 0.0, sin(c) * 1.12)
+		b.overlay_poly(PackedVector3Array([origin, p, q]), [centre, centre, centre])
+		b.overlay_poly(PackedVector3Array([p, origin + (p - origin) * Vector3(1.25, 1.0, 1.5),
+			origin + (q - origin) * Vector3(1.25, 1.0, 1.5), q]), [centre, edge, edge, centre])
 	b.commit()

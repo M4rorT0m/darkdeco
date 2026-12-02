@@ -25,10 +25,7 @@ static func build(world, vehicle: Node3D) -> Node3D:
 
 static func _cockpit(b) -> void:
 	for z: float in [-0.55, 0.55]:
-		# Broad, rounded seat backs and headrest fairings keep the cockpit legible.
-		_pod(b, [Vector4(1.70, 1.40, 0.015, 0.015), Vector4(1.90, 1.45, 0.32, 0.33),
-			Vector4(2.12, 1.45, 0.34, 0.35), Vector4(2.45, 1.38, 0.21, 0.29),
-			Vector4(2.78, 1.26, 0.015, 0.015)], z, Body.paint)
+		# The body itself rises behind these seat backs into the long headrest fairings.
 		b.prism_z(PackedVector2Array([Vector2(0.65, 0.75), Vector2(1.64, 0.75),
 			Vector2(1.64, 0.98), Vector2(0.76, 1.02), Vector2(0.65, 0.95)]),
 			-z - 0.38, -z + 0.38, "#17262d")
@@ -46,8 +43,8 @@ static func _cockpit(b) -> void:
 	b.box(Vector3(0.54, 0.75, -0.10), Vector3(1.63, 1.05, 0.10), "#233740")
 	# Two fine rear aerials, kept well below the scale of the surrounding city.
 	for z: float in [-0.24, 0.24]:
-		var shell_y := Body.point(2.55, z / Body.section(2.55).z, true).y
-		var base := Vector3(2.55, shell_y - 0.01, z)
+		var shell_y := Body.point(3.55, z / Body.section(3.55).z, true).y
+		var base := Vector3(3.55, shell_y - 0.01, z)
 		b.beam(base, base + Vector3(0.15, 0.92 if z > 0 else 0.72, 0), 0.018, 0.018, "#263b45")
 
 
@@ -56,7 +53,7 @@ static func _fender(b, side: float) -> void:
 	var sections := [Vector4(-3.48, 0.69, 0.025, 0.035), Vector4(-3.10, 0.77, 0.065, 0.11),
 		Vector4(-2.50, 0.88, 0.08, 0.13), Vector4(-1.75, 0.96, 0.10, 0.17),
 		Vector4(-1.00, 0.88, 0.18, 0.23), Vector4(0.80, 0.70, 0.18, 0.18),
-		Vector4(2.25, 0.75, 0.13, 0.10), Vector4(2.72, 0.79, 0.01, 0.01)]
+		Vector4(2.40, 0.73, 0.12, 0.09), Vector4(2.85, 0.78, 0.01, 0.01)]
 	_pod(b, sections, side * 1.43, Body.paint)
 	# Three broad streamlining grooves under the cockpit, laid into the flank.
 	for y: float in [0.61, 0.70, 0.79]:

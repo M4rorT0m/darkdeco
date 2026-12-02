@@ -4,18 +4,24 @@ Open with **1**, **M → Speeder workshop**, or `--scene=speeder`.
 The original city remains available through **M → City** and `--scene=city`.
 
 An empty, untextured slate floor with no walls, ceiling or fog surrounds one hovering
-speeder. The first reference pass combines the broad roadster silhouette and exposed
+speeder. The design combines the broad roadster silhouette and exposed
 front turbines of the user's yellow XJ6 images with the curved windscreen of the red
 landspeeder. It uses the game's painted slate/teal palette and small amber lamps.
 
-The front is **−X**, the rear **+X**. The vehicle is about **6.9 × 3.3 m** in plan.
+The front is **−X**, the rear **+X**. The vehicle is about **8.3 × 3.3 m** in plan.
 Two large forward turbines hang between thin swept side fenders and a low bumper.
 Their recessed mouths contain broad fan vanes, dark center bullets and three casing
 bands. Behind them are a low curved cowl, a deep two-seat cockpit, a wraparound
-windscreen, two small headrest fairings and a rounded tail. The rear lamps wrap
+windscreen and two raised headrest fairings integrated into the body. The main shell
+is 1.35 m longer toward the rear; the fairings sweep smoothly into a gently narrowing
+Speedster-style tail. The rear lamps wrap
 around both corners; **L** switches their amber faces and painted bezel spill.
 
 ![Reference-based speeder, front quarter](reference/three_quarter.png)
+
+![Longer side profile and sweeping rear fairings](reference/side.png)
+
+![Integrated twin fairings and rounded tail](reference/rear.png)
 
 ![Cockpit, windscreen and exposed turbine arrangement](reference/top.png)
 
@@ -38,7 +44,7 @@ closed glass shell; `rear_lights.gd` fits the lamps to the tail. The actor adds 
 ±4 cm hover and handles the rear light switch. `set_rear_light(on)` is available to
 future controls. Camera changes stay inside this scene's `camera.gd`.
 
-This is the first shape pass for further refinement together. Entry/exit, vehicle
+This is a shape study for further refinement together. Entry/exit, vehicle
 flight controls and city traffic follow after the form is agreed. Future occupants
 must reuse the game's detective/person rig.
 

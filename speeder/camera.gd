@@ -49,13 +49,13 @@ func _process(delta: float) -> void:
 func home() -> void:
 	# Front quarter shows both intakes, the cowl and the open two-seat cockpit.
 	yaw = -deg_to_rad(43.0)
-	var distance := 9.5
+	var distance := 10.5
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var backward := Vector3(sin(yaw), 0.0, cos(yaw))
 	var side := (Builder.W * 0.5 - Builder.U0) * distance / Builder.F if style else 0.0
-	pos = Vector3(0.0, 3.7, 0.0) + backward * distance - right * side
-	pitch = 0.0 if style else -atan(2.1 / distance)
-	lens_shift = _pitch_to_shift(-atan(2.1 / distance)) if style else 0.0
+	pos = Vector3(0.40, 3.9, 0.0) + backward * distance - right * side
+	pitch = 0.0 if style else -atan(2.3 / distance)
+	lens_shift = _pitch_to_shift(-atan(2.3 / distance)) if style else 0.0
 	_apply()
 
 

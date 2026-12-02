@@ -19,6 +19,18 @@ tail. Two shallow headrest ridges follow that same gentle profile. The main shel
 extends 1.35 m farther aft than the initial reference pass. Rear lamps follow both
 raised corners; **L** switches their amber faces and painted bezel spill.
 
+The cockpit floor is 30 cm lower than the first pass. Shorter seat cushions leave
+separate footwells in front of both seats, with clear space under the suspended dash.
+Contoured backrests, head pads, seat rails, buckles and side armrests define the seats.
+An aircraft-style two-horn yoke has curved grips, thumb controls and a stepped column.
+Three analog instruments, two pedals, a central throttle and a passenger grab handle
+complete the cabin. Full-size existing detective rigs were used temporarily to check
+knee clearance, shoe placement and reach to both grips.
+
+![Two-seat cabin with recessed footwells](reference/cockpit.png)
+
+![Aircraft-style yoke and analog instruments](reference/driver.png)
+
 ![Reference-based speeder, front quarter](reference/three_quarter.png)
 
 ![Raised rear deck and slim turbine-side strips](reference/side.png)
@@ -41,7 +53,8 @@ the underside. `--pose=x,y,z,yaw[,pitch]` and `--free` work for review shots.
 ## Implementation and scope
 
 `model.gd` assembles reusable geometry. `body.gd` supplies the curved shell and closed
-cockpit well; `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
+cockpit well; `cockpit.gd` builds the seats, footwells and controls, with the swept
+steering assembly in `yoke.gd`. `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
 closed glass shell; `rear_lights.gd` fits the lamps to the tail. The actor adds a gentle
 ±4 cm hover and handles the rear light switch. `set_rear_light(on)` is available to
 future controls. Camera changes stay inside this scene's `camera.gd`.

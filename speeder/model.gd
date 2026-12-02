@@ -2,10 +2,10 @@ extends RefCounted
 ## Twin-turbine roadster study. Nose -X, tail +X; a reusable assembly for later flight.
 const Body = preload("res://speeder/body.gd")
 const Nacelle = preload("res://speeder/engine.gd")
+const Cockpit = preload("res://speeder/cockpit.gd")
 const Windscreen = preload("res://speeder/windscreen.gd")
 const RearLights = preload("res://speeder/rear_lights.gd")
 const DEEP := Color("#10181d")
-const TRIM := Color("#6f8b93")
 
 
 static func build(world, vehicle: Node3D) -> Node3D:
@@ -15,7 +15,8 @@ static func build(world, vehicle: Node3D) -> Node3D:
 	for side: float in [-1.0, 1.0]:
 		Nacelle.build(b, side)
 		_fender(b, side)
-	_cockpit(b)
+	Cockpit.build(b)
+	_aerials(b)
 	_bumper(b)
 	RearLights.housings(b)
 	b.commit()
@@ -23,24 +24,7 @@ static func build(world, vehicle: Node3D) -> Node3D:
 	return RearLights.build(world, vehicle)
 
 
-static func _cockpit(b) -> void:
-	for z: float in [-0.55, 0.55]:
-		# The body itself rises behind these seat backs into the long headrest fairings.
-		b.prism_z(PackedVector2Array([Vector2(0.65, 0.75), Vector2(1.64, 0.75),
-			Vector2(1.64, 0.98), Vector2(0.76, 1.02), Vector2(0.65, 0.95)]),
-			-z - 0.38, -z + 0.38, "#17262d")
-		var back := PackedVector2Array([Vector2(1.48, 0.95), Vector2(1.55, 1.62),
-			Vector2(1.66, 1.76), Vector2(1.82, 1.76), Vector2(1.91, 1.65), Vector2(1.83, 0.95)])
-		b.prism_z(back, -z - 0.38, -z + 0.38, "#17262d")
-		b.prism_z(PackedVector2Array([Vector2(1.476, 1.09), Vector2(1.54, 1.59),
-			Vector2(1.62, 1.66), Vector2(1.65, 1.60), Vector2(1.58, 1.08)]),
-			-z - 0.29, -z + 0.29, "#2c424a")
-	# Recessed dash under the glass; one restrained instrument strip and a steering yoke.
-	b.box(Vector3(0.12, 1.03, -0.94), Vector3(0.38, 1.27, 0.94), "#233740")
-	b.box(Vector3(0.381, 1.16, 0.27), Vector3(0.39, 1.20, 0.75), "#8a633e")
-	b.beam(Vector3(0.35, 1.16, 0.55), Vector3(0.64, 1.34, 0.55), 0.055, 0.055, DEEP)
-	b.beam(Vector3(0.64, 1.34, 0.30), Vector3(0.64, 1.34, 0.80), 0.055, 0.055, TRIM)
-	b.box(Vector3(0.54, 0.75, -0.10), Vector3(1.63, 1.05, 0.10), "#233740")
+static func _aerials(b) -> void:
 	# Two fine rear aerials, kept well below the scale of the surrounding city.
 	for z: float in [-0.24, 0.24]:
 		var shell_y := Body.point(3.55, z / Body.section(3.55).z, true).y

@@ -17,7 +17,7 @@ const BOTTOM := [[-1.35, 0.64], [-0.8, 0.40], [0.1, 0.30], [1.7, 0.32],
 	[2.5, 0.35], [3.3, 0.48], [TAIL_START, TAIL_CENTER - TAIL_HEIGHT]]
 const WIDTH := [[-1.35, 1.38], [-0.6, 1.48], [0.6, 1.52], [1.9, 1.50], [2.7, 1.47], [3.3, 1.36], [TAIL_START, TAIL_WIDTH]]
 ## x start/end, half-width, floor height. Front boundary follows the lower glass arc.
-const WELLS := [Vector4(-0.43, 2.08, 1.00, 0.76)]
+const WELLS := [Vector4(-0.43, 2.08, 1.00, 0.46)]
 const CENTRE_WIDTH := 1.00
 ## Low twin ridges sit on the high continuous deck and stay almost level before the roll-down.
 ## Both lateral and longitudinal supports end before the body seams and rounded cap.

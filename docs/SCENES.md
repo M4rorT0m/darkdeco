@@ -6,6 +6,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | name | config | what |
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
+| `speeder` | `speeder/scene.gd` | empty speeder design workshop (key 1): plain solid-colour floor and walls, fixed style lens; the original city is still in the scene menu. Build the vehicle from the user's sketch first, discuss entry and flight physics afterwards (`speeder/README.md`). |
 | `rooftops` | `rooftops/scene.gd` | the snowy high levels: rooftops, a skywalk, a super-red sky |
 | `undercity` | `undercity/scene.gd` | the snowy street at the canyon bottom: black foundations, mist, a thin sun shaft, a kiosk (key 3) |
 | `interior` | `interior/scene.gd` | first time inside: a Hopper-style room seen through a doorway, the murder scene (key 4) |
@@ -55,7 +56,7 @@ After a switch, main.gd moves it to `SPAWNS[spawn]` and sets its `yaw`.
 
 ## Switching
 - In game: the **scene menu** (key **M** in every scene), the digit keys **1-7** (`SCENE_KEYS`:
-  city, rooftops, undercity, interior, casino, cornertest, openworld), or walk into a portal.
+  speeder, rooftops, undercity, interior, casino, cornertest, openworld), or walk into a portal.
   The screen fades, `Sim.scene` / `Sim.spawn` change, and main.tscn reloads. `Sim.t` keeps running.
 - The scene menu (`scripts/scene_menu.gd`) lists every scene of `SCENES` with its `TITLE`, a
   one-line description and its key, grouped by `SCENE_GROUPS` / `SCENE_INFO` next to `SCENES` in

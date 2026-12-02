@@ -47,17 +47,17 @@ func _process(delta: float) -> void:
 
 
 func home() -> void:
-	var distance := 20.0
+	var distance := 9.5
 	var side := (Builder.W * 0.5 - Builder.U0) * distance / Builder.F if style else 0.0
-	pos = Vector3(-side, 4.0, distance)
+	pos = Vector3(-side, 3.5, distance)
 	yaw = 0.0
-	pitch = 0.0 if style else -atan(3.0 / distance)
-	lens_shift = 0.0
+	pitch = 0.0 if style else -atan(1.8 / distance)
+	lens_shift = -0.14 if style else 0.0
 	_apply()
 
 
 func _refresh_hud() -> void:
 	if hud == null or not hud.visible:
 		return
-	hud.show_hint("WASD move  E/Q up/down  mouse look  Shift faster  wheel speed\nH home  V style/perspective  Tab/RMB mouse  F3 hints  M scenes  |  %.1f m/s  %s" % [
+	hud.show_hint("WASD move  E/Q up/down  mouse look  Shift faster  wheel speed\nH home  V style/perspective  L rear light  Tab/RMB mouse  F3 hints  M scenes  |  %.1f m/s  %s" % [
 		_speed(), "STYLE" if style else "PERSPECTIVE"])

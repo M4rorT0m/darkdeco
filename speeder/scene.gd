@@ -1,5 +1,5 @@
 extends RefCounted
-## Open design workshop, key 1. Build the speeder from the user's sketch on a plain floor.
+## Open design workshop, key 1. First hovering speeder study from the user's side sketch.
 
 const TITLE := "Speeder workshop"
 const REGION_DIR := "res://speeder/regions/"
@@ -7,7 +7,7 @@ const REGIONS := ["floor"]
 const OPTIONAL_REGIONS := []
 const LOOK := "res://tower/look_params.gd"   ## flat colours, no fog, grain or texture
 const ACTOR_DIR := "res://speeder/actors/"
-const ACTORS := []
+const ACTORS := ["vehicle"]
 const CONCEPT := ""
 
 const CAMERA_RIG := "res://speeder/camera.gd"

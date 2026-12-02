@@ -2,17 +2,26 @@ extends RefCounted
 ## Human-scale two-seat cabin. Nose -X; controls face the occupants along +X.
 const Yoke = preload("res://speeder/yoke.gd")
 const FLOOR := 0.46
+const SEAT_SHIFT := Vector3(0.10, -0.04, 0.0)
+const BACK_SLOPE := 0.34
 const DEEP := Color("#10181d")
 const SEAT := Color("#21343d")
 const PAD := Color("#2d4650")
 const EDGE := Color("#526d77")
 
 
-static func build(b) -> void:
+static func build(b, world, vehicle: Node3D) -> void:
+	var seats := Node3D.new()
+	seats.name = "Seats"
+	seats.position = SEAT_SHIFT
+	vehicle.add_child(seats)
+	var seat_builder = world.new_builder(seats, "speeder_seats")
+	seat_builder.light = 0.0
 	for z: float in [-0.55, 0.55]:
-		_seat(b, z)
+		_seat(seat_builder, z)
 		_footwell(b, z)
 		_side_trim(b, signf(z))
+	seat_builder.commit()
 	_dashboard(b)
 	_console(b)
 	_pedals(b)
@@ -22,8 +31,9 @@ static func build(b) -> void:
 static func _seat(b, z: float) -> void:
 	# Rails and a short pedestal support the cushion; the knees extend beyond its front.
 	for dz: float in [-0.23, 0.23]:
-		b.box(Vector3(1.13, FLOOR, z + dz - 0.027), Vector3(1.68, 0.54, z + dz + 0.027), "#364d57")
-	b.box(Vector3(1.19, 0.52, z - 0.28), Vector3(1.64, 0.79, z + 0.28), DEEP)
+		b.box(Vector3(1.13, FLOOR - SEAT_SHIFT.y, z + dz - 0.027),
+			Vector3(1.68, 0.54 - SEAT_SHIFT.y, z + dz + 0.027), "#364d57")
+	b.box(Vector3(1.19, 0.52 - SEAT_SHIFT.y, z - 0.28), Vector3(1.64, 0.79, z + 0.28), DEEP)
 	b.prism_z(PackedVector2Array([Vector2(1.10, 0.78), Vector2(1.66, 0.78),
 		Vector2(1.68, 0.93), Vector2(1.60, 0.96), Vector2(1.18, 0.94), Vector2(1.10, 0.89)]),
 		-z - 0.36, -z + 0.36, SEAT)
@@ -38,17 +48,29 @@ static func _seat(b, z: float) -> void:
 	for dz: float in [-0.13, 0.13]:
 		b.beam(Vector3(1.20, 0.949, z + dz), Vector3(1.59, 0.970, z + dz), 0.008, 0.006, "#20343d")
 	# Rounded shoulders, a reclined back and a separate inset head pad.
-	_panel(b, 1.52, 0.12, z, 0.86, 1.78, 0.37, 0.10, 0.19, SEAT)
-	_panel(b, 1.527, 0.035, z, 1.02, 1.59, 0.29, 0.06, 0.19, PAD)
-	_panel(b, 1.655, 0.045, z, 1.62, 1.77, 0.23, 0.04, 0.19, "#314b55")
+	_seat_back(b, 1.52, 0.12, z, 0.86, 1.78, 0.37, 0.10, SEAT)
+	_seat_back(b, 1.527, 0.035, z, 1.02, 1.59, 0.29, 0.06, PAD)
+	_seat_back(b, 1.655, 0.045, z, 1.62, 1.77, 0.23, 0.04, "#314b55")
 	for dz: float in [-0.135, 0.135]:
-		b.beam(Vector3(1.535, 1.08, z + dz), Vector3(1.624, 1.55, z + dz), 0.008, 0.008, "#20343d")
+		b.beam(_back_point(Vector3(1.535, 1.08, z + dz)),
+			_back_point(Vector3(1.624, 1.55, z + dz)), 0.008, 0.008, "#20343d")
 	# A buckle lies beside each cushion; belts stay tucked along the seat sides.
 	var inward := -signf(z)
 	b.box(Vector3(1.42, 0.83, z + inward * 0.36 - 0.028),
 		Vector3(1.55, 0.96, z + inward * 0.36 + 0.028), DEEP)
 	b.box(Vector3(1.44, 0.96, z + inward * 0.36 - 0.035),
 		Vector3(1.52, 0.98, z + inward * 0.36 + 0.035), EDGE)
+
+
+static func _back_point(p: Vector3) -> Vector3:
+	# Preserve the inset depths while all backrest parts acquire the same extra recline.
+	return p + Vector3((p.y - 0.86) * (BACK_SLOPE - 0.19), 0, 0)
+
+
+static func _seat_back(b, x: float, depth: float, z: float, low: float, high: float,
+		half_width: float, corner: float, colour) -> void:
+	_panel(b, _back_point(Vector3(x, low, z)).x, depth, z, low, high,
+		half_width, corner, BACK_SLOPE, colour)
 
 
 static func _footwell(b, z: float) -> void:

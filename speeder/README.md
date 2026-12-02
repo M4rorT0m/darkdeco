@@ -11,8 +11,11 @@ landspeeder. It uses the game's painted slate/teal palette and small amber lamps
 One NPC now occupies the driver's seat: the existing detective rig, at normal scale
 with the established player outfit, both hands on the yoke and feet in the footwell.
 The vehicle and all its controls are uniformly 20% smaller than the first occupied
-pass; the NPC keeps his original size. His hips sit 9 cm above the cushion, with a
-slight recline, bent knees and feet on the scaled heel pads. The pedals sit farther
+pass; the NPC keeps his original size. Both seats sit 8 cm farther back and 3.2 cm
+lower, with backrests reclined about 19 degrees. The driver's hips sit 9 cm above
+the cushion; his 18-degree recline lowers his head by about 4.7 cm while adding room
+between his torso and the yoke. Leg IK keeps his feet on the existing heel pads.
+The pedals sit farther
 forward to leave space for full-size shoes. The fixed seated pose follows the vehicle's hover. The
 passenger seat stays empty. `--no-driver` shows the vehicle alone for comparison;
 the unoccupied cockpit detail images below use that arrangement.
@@ -20,6 +23,8 @@ the unoccupied cockpit detail images below use that arrangement.
 ![Existing detective seated at the controls](reference/npc.png)
 
 ![Driver pose inside the cockpit](reference/npc_cockpit.png)
+
+![Lower, slightly reclined driving position](reference/npc_profile.png)
 
 The front is **−X**, the rear **+X**. The vehicle is about **6.6 × 2.5 m** in plan.
 Two large forward turbines hang between narrow side strips and a low bumper.
@@ -72,7 +77,7 @@ the underside. `--pose=x,y,z,yaw[,pitch]` and `--free` work for review shots.
 is applied to a `Model` node beneath the unscaled hovering assembly; the driver is
 its sibling, so he retains his normal size. The shadow and camera framing use the same
 scale. `body.gd` supplies the curved shell and closed
-cockpit well; `cockpit.gd` builds the seats, footwells and controls, with the swept
+cockpit well; `cockpit.gd` builds the seats as a separate offset assembly, plus footwells and controls, with the swept
 steering assembly in `yoke.gd`. `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
 closed glass shell; `rear_lights.gd` fits the lamps to the tail. The actor adds a gentle
 ±3.2 cm hover and handles the rear light switch. `driver.gd` attaches the existing rig

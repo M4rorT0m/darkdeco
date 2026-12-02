@@ -2,6 +2,7 @@ extends RefCounted
 ## One static occupant preview, using the game's detective at his normal scale.
 const PersonRig = preload("res://scripts/actors/person_rig.gd")
 const Seated = preload("res://casino/actors/players.gd")
+const Cockpit = preload("res://speeder/cockpit.gd")
 const GRIPS := [Vector3(0.98, 1.52, 0.27), Vector3(0.98, 1.52, 0.83)]
 
 
@@ -9,12 +10,19 @@ static func build(world, vehicle: Node3D, geometry: Node3D) -> Node3D:
 	var rig := PersonRig.new()
 	rig.name = "Driver"
 	vehicle.add_child(rig)
-	rig.position = Vector3(1.06, 0.46 * geometry.scale.y, 0.55 * geometry.scale.z)
+	# A small extra hip setback follows the more reclined back pad.
+	rig.position = Vector3(1.09 + Cockpit.SEAT_SHIFT.x * geometry.scale.x,
+		Cockpit.FLOOR * geometry.scale.y, 0.55 * geometry.scale.z)
 	rig.rotation.y = -PI * 0.5  # rig +Z faces the vehicle's nose (-X)
+	var seat_h := (0.50 + Cockpit.SEAT_SHIFT.y) * geometry.scale.y + 0.02
+	var hip_y := rig.position.y + seat_h + 0.07
+	# Keep flat feet on the heel pads while the hip moves down and back.
+	var legs := PersonRig.leg_ik(0.484 * geometry.scale.y + PersonRig.ANKLE_H - hip_y,
+		rig.position.x - 0.87 * geometry.scale.x)
 	var cfg := PersonRig.detective_look({
 		# Hip stays 9 cm above the scaled cushion; limbs retain their real dimensions.
-		"seat_h": 0.50 * geometry.scale.y + 0.02, "thigh_fwd": 90.0, "knee_flex": 102.0,
-		"lean": -10.0, "head_pitch": 4.0, "head_yaw": 0.0,
+		"seat_h": seat_h, "thigh_fwd": rad_to_deg(legs.x), "knee_flex": rad_to_deg(legs.y),
+		"lean": -18.0, "head_pitch": 8.0, "head_yaw": 0.0,
 		"hem_front": 0.40, "hem_back": 0.17, "hem_side": 0.235,
 		# The established player palette from scripts/actors/people.gd.
 		"coat": "#16191c", "hat": "#18140f", "skin": "#8a8076", "hand": "#4b4140",

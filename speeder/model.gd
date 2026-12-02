@@ -16,7 +16,7 @@ static func build(world, vehicle: Node3D) -> Node3D:
 	for side: float in [-1.0, 1.0]:
 		Nacelle.build(b, side)
 		_fender(b, side)
-	Cockpit.build(b)
+	Cockpit.build(b, world, vehicle)
 	_aerials(b)
 	_bumper(b)
 	RearLights.housings(b)

@@ -14,6 +14,7 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | Input | Flying | On the jetty |
 |---|---|---|
 | Mouse | Aim heading and climb angle; the nose follows smoothly | Orbit the character |
+| Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
 | A / D | Unlimited roll left / right | Left / right |
 | Left / right arrows | Strafe left / right | Left / right |
@@ -29,7 +30,11 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 Releasing movement gives a short coast and then a stable hover. A/D rolls the vehicle freely through 360 degrees with no bank limit. Released roll
 input decelerates the rotation and holds the resulting bank. Mouse steering has no pitch limit and continues through vertical flight and full loops.
 The camera follows the complete mouse orientation, independently of A/D roll.
-Maximum forward speed is 27 m/s (97 km/h), reverse 3.2 m/s, lateral/vertical 5 m/s.
+The wheel sets the speed limit from **5 to 250 km/h**, starting at **125 km/h**, with
+finer steps at the low end. The HUD shows actual speed and the selected limit. W
+still gives thrust; lowering the limit decelerates smoothly. Parking, re-entry and R
+keep the selected limit. Reverse remains 3.2 m/s, lateral/vertical 5 m/s; the selected
+limit also caps combined movement at low settings for precise manoeuvring.
 
 Approach **in the direction of the amber arrow**, from behind the berth (world +X),
 alongside the platform. Slow below 2.5 m/s, match its height within 0.7 m and its
@@ -163,7 +168,8 @@ Run it with the project’s Godot 4.7.2 executable on macOS:
 It needs a native display: Godot’s headless display does not support captured mouse
 input. On Windows use the existing hidden-desktop runner, per `AGENTS.md`.
 `speeder/tools/pitch_check.gd` additionally checks unrestricted mouse steering,
-vertical flight at 27 m/s, continuous loops, centred framing, full-orientation hull
-collision and independent walking orbit. Six Forward+ views of the
+vertical flight at 250 km/h, continuous loops, centred framing, full-orientation hull
+collision and independent walking orbit. `speeder/tools/speed_check.gd` checks wheel
+input guards, both ends of the speed range, deceleration and high-speed collisions. Six Forward+ views of the
 berth, flight, walker, underside and original workshop report no script errors or
 visible opaque back faces with `--inside-check`.

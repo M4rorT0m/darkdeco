@@ -10,6 +10,7 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 | F | Land / dock / exit when parked | Enter near either side of the speeder |
 | Space | Brake; leave an edge hover berth with a fresh press | — |
 | Mouse | Aim freely in 3D, including vertical flight and loops | Orbit camera |
+| Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
 | W / S | Forward / brake then slow reverse | Walk |
 | A / D | Unlimited roll about the longitudinal axis | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
@@ -19,8 +20,13 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 | Tab / right mouse | Release/capture mouse; brakes while released | Release/capture mouse |
 | F3 / M | Hints / scene menu | Same |
 
-Forward speed is **27 m/s (97 km/h)**, up from 18 m/s. Reverse remains 3.2 m/s;
-sideways thrust and Q/E climb remain 5 m/s. Mouse steering has no pitch limit:
+The mouse wheel selects a **5–250 km/h** speed limit, starting at **125 km/h**.
+Wheel up raises the limit; wheel down lowers it, with finer steps near landing speed.
+The HUD shows current speed and the chosen limit separately. W still provides thrust;
+scrolling alone does not accelerate. Lowering the limit slows the ship smoothly, and
+the setting survives landing, re-entry and R reset. Reverse retains its 3.2 m/s target,
+sideways thrust and Q/E climb 5 m/s; at very low limits their combined movement is
+capped too, for precise manoeuvring. Mouse steering has no pitch limit:
 you can point straight up, down, and continue through full loops. The camera follows
 the complete mouse orientation. A/D independently rolls the ship through unlimited
 turns, accelerating smoothly to 95 degrees/second; releasing the keys holds the
@@ -45,7 +51,7 @@ railings remain solid. Parking direction is chosen from the available clearance.
 
 ![Landed beside an unregistered narrow walkway](reference/free_landing.png)
 
-![Ground parking offers direct W/E takeoff](reference/direct_start.png)
+![Ground parking, direct W/E takeoff and selected speed limit](reference/direct_start.png)
 
 ![Full-pitch camera past vertical in the city](reference/vertical_flight.png)
 
@@ -98,9 +104,12 @@ visibility/rebuild changes and full-pitch world collisions (81 assertions):
 ```
 
 The native `speeder/tools/pitch_check.gd` checks unrestricted steering, vertical
-speed, continuous loops, camera framing and full-orientation hull collision. The
+speed at the full 250 km/h setting, continuous loops, camera framing and full-orientation hull collision. The
 workshop regression remains in `speeder/tools/flight_check.gd` (59 assertions); the
-pitch check passes 84 assertions including continuous loop sweeps. Physics setup copies
+pitch check passes 84 assertions including continuous loop sweeps.
+`speeder/tools/speed_check.gd` passes 34 assertions for captured wheel input, range
+limits, precise low-speed control, smooth deceleration, high-speed collision and
+actual HUD speed while blocked. Physics setup copies
 28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
 
 Entry and exit still switch between standing and seated poses; a climbing animation

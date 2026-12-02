@@ -50,7 +50,7 @@ func setup(look, cfg, opts: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Sim.shot_mode or vehicle == null:
+	if Sim.shot_mode or vehicle == null or get_tree().paused:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if vehicle.is_walking():
@@ -58,6 +58,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbit_pitch = clampf(orbit_pitch - event.relative.y * SENS, -0.35, 0.45)
 		else:
 			vehicle.steer_mouse(event.relative, SENS)
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not vehicle.is_walking() and not vehicle.inspection:
+			var direction := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+			vehicle.adjust_speed_limit(direction * (event.factor if event.factor > 0.0 else 1.0))
+			_update_hud()
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		_toggle_mouse()
@@ -142,8 +149,10 @@ func _update_hud() -> void:
 	var berth: Dictionary = vehicle.waypoint()
 	var berth_position: Vector3 = berth["position"]
 	var distance: float = vehicle.global_position.distance_to(berth_position)
-	hud.refresh(vehicle.status_text(), vehicle.prompt_text(), vehicle.velocity.length(),
-		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	# Floating-body thrust can remain nonzero against a wall; show measured travel speed.
+	var actual_speed: float = vehicle.get_real_velocity().length() if vehicle.is_flying() else 0.0
+	hud.refresh(vehicle.status_text(), vehicle.prompt_text(), actual_speed,
+		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, vehicle.speed_limit_kmh())
 	var target := berth_position + Vector3(0, 1.5, 0)
 	var screen_size := get_viewport().get_visible_rect().size
 	var screen := camera.unproject_position(target)

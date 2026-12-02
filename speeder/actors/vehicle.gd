@@ -9,7 +9,8 @@ const Roll = preload("res://speeder/roll.gd")
 const BODY_PIVOT := Vector3(0.3428, 0.93, 0.0)
 enum State { Flight, Docking, Docked, Undocking, Walking }
 const HOVER_HEIGHT := 0.72 * Model.SCALE
-const MAX_SPEED := 27.0
+const MAX_SPEED := 250.0 / 3.6
+const SPEED_LIMITS_KMH := [5, 10, 20, 35, 50, 75, 100, 125, 150, 175, 200, 225, 250]
 const REVERSE_SPEED := 3.2
 const STRAFE_SPEED := 5.0
 const CLIMB_SPEED := 5.0
@@ -23,6 +24,8 @@ var pilot: Node3D
 var dock: Node3D
 var rear_lights: Node3D
 var rear_light_on := true
+var speed_limit_index := 7  # Start at 125 km/h; fine steps near walking speed for landing.
+var _speed_scroll := 0.0
 var state := State.Docked
 var heading := PI / 2.0
 # Assigning the public angles resets the aim frame for parking / test poses. Mouse
@@ -190,6 +193,24 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> 
 	_update_visual(delta)
 
 
+func speed_limit_kmh() -> float:
+	return float(SPEED_LIMITS_KMH[speed_limit_index])
+
+
+func speed_limit() -> float:
+	return speed_limit_kmh() / 3.6
+
+
+func adjust_speed_limit(steps: float) -> void:
+	# Preserve partial high-resolution wheel steps, but never accumulate beyond an end stop.
+	_speed_scroll += steps
+	var whole := int(_speed_scroll)
+	_speed_scroll -= whole
+	speed_limit_index = clampi(speed_limit_index + whole, 0, SPEED_LIMITS_KMH.size() - 1)
+	if (speed_limit_index == 0 and _speed_scroll < 0.0) or (speed_limit_index == SPEED_LIMITS_KMH.size() - 1 and _speed_scroll > 0.0):
+		_speed_scroll = 0.0
+
+
 func _fly(delta: float, command: Vector3, brake: bool) -> void:
 	var target := aim_basis()
 	if not _flight_ready:
@@ -215,10 +236,14 @@ func _fly(delta: float, command: Vector3, brake: bool) -> void:
 	_update_visual(0.0)
 	var forward := -_flight_frame.z
 	var right := _flight_frame.x
-	var want := forward * command.z * (MAX_SPEED if command.z >= 0.0 else REVERSE_SPEED)
+	var limit := speed_limit()
+	var want := forward * command.z * (limit if command.z >= 0.0 else REVERSE_SPEED)
 	want += right * command.x * STRAFE_SPEED + Vector3.UP * command.y * CLIMB_SPEED
-	want = want.limit_length(MAX_SPEED)
+	want = want.limit_length(limit)
 	var rate := 1.15 if command.length_squared() > 0.0 else 0.85
+	# A lower wheel setting brakes toward its target instead of snapping velocity.
+	if velocity.length() > limit + 0.1:
+		rate = maxf(rate, 2.4)
 	if command.z < 0.0 and velocity.dot(forward) > 0.1:
 		rate = 2.0
 	if brake:

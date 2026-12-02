@@ -64,6 +64,7 @@ func run() -> void:
 	rig.set_process(false)
 	vehicle.dock.set_berthed(false)
 	vehicle.pilot.hide_pilot()
+	vehicle.adjust_speed_limit(100.0)
 	# Accelerate simulated thrust without changing the 60 Hz integration step. All
 	# poses are in clear air; periodically sync physics for actual move_and_slide.
 	for pitch in [0.0, PI / 2.0, -PI / 2.0, PI, -PI, PI * 1.5, -PI * 1.5, TAU, -TAU]:
@@ -73,7 +74,7 @@ func run() -> void:
 			vehicle.advance(DT, Vector3(0, 0, 1), false)
 			if i % 30 == 0:
 				await physics_frame
-		check(vehicle.velocity.distance_to(expected * 27.0) < .02, "27 m/s at pitch %s" % pitch)
+		check(vehicle.velocity.distance_to(expected * Vehicle.MAX_SPEED) < .03, "250 km/h at pitch %s" % pitch)
 		check((-vehicle._flight_frame.z).distance_to(expected) < .001, "body nose follows pitch %s" % pitch)
 		var hull_axis: Vector3 = vehicle.hull_shape.global_basis.y.normalized()
 		var nose: Vector3 = (vehicle.assembly.global_basis * Vector3.LEFT).normalized()

@@ -47,15 +47,15 @@ func _init() -> void:
 	_marker.add_theme_constant_override("shadow_outline_size", 4)
 
 
-func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool) -> void:
+func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool, limit_kmh: float) -> void:
 	_keys.custom_minimum_size.x = minf(880.0, get_viewport().get_visible_rect().size.x - 74.0)
 	_status.text = status
-	_telemetry.text = "ZU FUSS" if walking else "%.0f km/h   ·   Höhe %.1f m" % [speed * 3.6, height]
+	_telemetry.text = "ZU FUSS" if walking else "%.0f km/h   ·   Limit %.0f km/h   ·   Höhe %.1f m" % [speed * 3.6, limit_kmh, height]
 	_prompt.text = prompt if captured else "TAB oder rechte Maustaste · Steuerung fortsetzen"
 	if walking:
 		_keys.text = "WASD gehen · Shift laufen · Maus umsehen · F einsteigen\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
 	else:
-		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Leertaste anhalten · F landen / anlegen · L Licht\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
+		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nMaus Flugrichtung · Mausrad Tempolimit · Leertaste anhalten · F landen / anlegen · L Licht\nR zurück zum Start · Tab / rechte Maustaste Maus lösen · F3 Hinweise · M Szenen"
 
 
 func waypoint(screen: Vector2, text: String, show: bool) -> void:

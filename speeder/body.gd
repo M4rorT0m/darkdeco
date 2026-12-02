@@ -63,7 +63,7 @@ static func build(b) -> void:
 				if upper and _in_well(mid):
 					continue
 				quad(b, PackedVector3Array([rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]]),
-					PackedVector3Array([normals[i][j], normals[i + 1][j], normals[i + 1][j + 1], normals[i][j + 1]]), paint)
+					PackedVector3Array([normals[i][j], normals[i + 1][j], normals[i + 1][j + 1], normals[i][j + 1]]), paint, upper)
 	for well: Vector4 in WELLS:
 		_well(b, well, xs, zs)
 
@@ -115,14 +115,20 @@ static func section(x: float) -> Vector3:
 	if x < -2.95:
 		var q := clampf((-2.95 - x) / 0.55, 0.0, 1.0)
 		var k := sqrt(maxf(0.0, 1.0 - q * q))
-		return Vector3(1.04, 0.14 * k, 1.02 * k)
+		return Vector3(1.04, 0.14 * k, _bonnet_width(x, 1.02 * k))
 	if x > 3.0:
 		var q := clampf((x - 3.0) / 0.5, 0.0, 1.0)
 		var k := sqrt(maxf(0.0, 1.0 - q * q))
 		return Vector3(1.32, 0.36 * k, 1.06 * k)
 	var high := _sample(TOP, x)
 	var low := _sample(BOTTOM, x)
-	return Vector3((high + low) * 0.5, (high - low) * 0.5, _sample(WIDTH, x))
+	return Vector3((high + low) * 0.5, (high - low) * 0.5, _bonnet_width(x, _sample(WIDTH, x)))
+
+
+static func _bonnet_width(x: float, width: float) -> float:
+	# Small open notches at both front corners reveal just the intake mouths from
+	# above. The bonnet curves back to full width behind them; engines stay below it.
+	return width * lerpf(0.34, 1.0, smoothstep(-3.23, -2.93, x))
 
 
 static func point(x: float, t: float, upper: bool) -> Vector3:
@@ -187,20 +193,24 @@ static func tail_x(y: float, z: float) -> float:
 
 
 ## Continuous vertex normals / vertex paint, with Godot's clockwise winding.
-static func quad(b, ps: PackedVector3Array, ns: PackedVector3Array, shade: Callable) -> void:
-	_tri(b, [ps[0], ps[1], ps[2]], [ns[0], ns[1], ns[2]], shade)
-	_tri(b, [ps[0], ps[2], ps[3]], [ns[0], ns[2], ns[3]], shade)
+static func quad(b, ps: PackedVector3Array, ns: PackedVector3Array, shade: Callable, upper: bool) -> void:
+	_tri(b, [ps[0], ps[1], ps[2]], [ns[0], ns[1], ns[2]], shade, upper)
+	_tri(b, [ps[0], ps[2], ps[3]], [ns[0], ns[2], ns[3]], shade, upper)
 
 
-static func _tri(b, ps: Array, ns: Array, shade: Callable) -> void:
+static func _tri(b, ps: Array, ns: Array, shade: Callable, upper: bool) -> void:
 	var cross: Vector3 = (ps[1] - ps[0]).cross(ps[2] - ps[0])
 	if cross.length_squared() < 1e-16:
 		return
-	var order := [0, 2, 1] if cross.dot(ns[0] + ns[1] + ns[2]) > 0.0 else [0, 1, 2]
+	# The X/Z surface grid has a known orientation even at tight scoop bends, where
+	# an averaged shading normal can point across a chord and must not flip a face.
+	var order := [0, 1, 2] if upper else [0, 2, 1]
+	var face_normal := cross.normalized() * (-1.0 if upper else 1.0)
 	for i in order:
-		var col: Color = shade.call(ps[i], ns[i])
+		var n: Vector3 = ns[i] if ns[i].dot(face_normal) > 0.0 else face_normal
+		var col: Color = shade.call(ps[i], n)
 		col.a = 1.0
-		b.target.add_vertex(ps[i], ns[i], col, Vector2.ZERO, Vector2.ZERO)
+		b.target.add_vertex(ps[i], n, col, Vector2.ZERO, Vector2.ZERO)
 
 
 static func _sample(stops: Array, x: float) -> float:

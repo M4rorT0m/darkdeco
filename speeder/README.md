@@ -8,13 +8,16 @@ no walls or ceiling. The floor is a closed slab with a matching collider at y=0.
 At the origin sits the first speeder shape study from the user's side sketch:
 approximately 7 × 2.3 × 2.1 m, hovering about 0.7 m above the floor.
 
-The front is -X, the rear +X. Two continuous side engines sit under the body;
-its deep middle and arched cutaways expose their ends. The outer body is a
+The front is -X, the rear +X. Two slim continuous side engines sit under the body;
+small rounded notches at the front of the bonnet reveal their intake mouths
+from above. Their axes sit only 10 cm higher than the original prototype,
+clear of the cockpit and cargo floors. The outer body is a
 continuous rounded shell, with bulged flanks and rounded nose and tail in plan.
-A curved windscreen wraps around both sides of the open two-seat cockpit.
+A low curved windscreen wraps around both sides of the open two-seat cockpit,
+with a continuous rim and rounded side returns.
 Behind it, the cargo recess stays rectangular inside the rounded rear body.
-The rectangular rear lights glow amber with painted bezel spill, following
-the game's palette. **L** switches them on/off; their unlit fixtures remain.
+The rear lights wrap around both rear corners onto the sides, glowing amber
+with painted bezel spill. **L** switches them on/off; their unlit fixtures remain.
 
 Standard free camera: **WASD** move, **E/Q** up/down, **mouse** look,
 **Shift** faster, **wheel** change speed, **Tab/right mouse** release/capture
@@ -39,7 +42,8 @@ keeps verticals parallel; V allows full pitch for looking down onto the speeder.
 
 Entry/exit, flight physics and city traffic are future steps. `model.gd` assembles
 the reusable geometry, with the curved shell in `body.gd` and wraparound glass in
-`windscreen.gd`. `actors/vehicle.gd` only displays it, adds a gentle ±4 cm
+`windscreen.gd`, nacelles in `engine.gd` and lamps in `rear_lights.gd`.
+`actors/vehicle.gd` only displays it, adds a gentle ±4 cm
 hover and handles the rear light. `set_rear_light(on)` is available to future
 vehicle controls. No player or vehicle flight controls have been added.
 

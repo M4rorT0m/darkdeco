@@ -12,13 +12,14 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 | Mouse | Aim freely in 3D, including vertical flight and loops | Orbit camera |
 | Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
+| Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then slow reverse | Walk |
 | A / D | Unlimited roll about the longitudinal axis | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
 | Q / E | Descend / climb | — |
 | Shift | — | Run |
 | R | Return to MERIDIAN, standing beside the speeder | Same |
-| Tab / right mouse | Release/capture mouse; brakes while released | Release/capture mouse |
+| Tab | Release/capture mouse; brakes while released | Release/capture mouse |
 | F3 / M | Hints / scene menu | Same |
 
 The mouse wheel selects a **5–250 km/h** speed limit, starting at **125 km/h**.
@@ -31,7 +32,9 @@ capped too, for precise manoeuvring. Mouse steering has no pitch limit:
 you can point straight up, down, and continue through full loops. The camera follows
 the complete mouse orientation. A/D independently rolls the ship through unlimited
 turns, accelerating smoothly to 95 degrees/second; releasing the keys holds the
-reached bank without rolling the camera. The seated detective and the collision hull
+reached bank. The chase camera starts following when the relative bank reaches about
+45 degrees, then settles toward the ship’s up direction. This keeps ordinary flight
+views above the rolled ship, continuously through full turns. The seated detective and the collision hull
 follow the ship's full orientation.
 
 The third-person camera stays anchored to the current vehicle position, so it keeps
@@ -41,7 +44,12 @@ switches to a 78-degree perspective view from the existing seated detective's ey
 The cockpit camera follows the actual vehicle pitch and roll, with mouse axes adjusted
 for bank. Only the driver's head/hat are hidden; the body, hands, controls and approved
 seat fit remain intact. HUD hints move above the windshield to leave the gauges clear.
-Exiting returns to the walking camera; re-entering restores the selected flight view.
+Hold **right mouse** to orbit the ship or look around from the cockpit. Mouse motion
+then changes only the view; thrust, keyboard movement and flight continue. Releasing
+right mouse smoothly returns the view without changing the ship’s aim. Normal mouse
+steering compensates for the camera’s bank. Tab releases the cursor. Menus, focus
+loss, view changes and exits cancel free look safely. Exiting returns to the walking
+camera; re-entering restores the selected flight view.
 
 Land on **any actual terrace, roof or jetty with enough clear space**, including
 unmarked generated surfaces and the city's architectural viaducts. Approach from
@@ -68,6 +76,12 @@ railings remain solid. Parking direction is chosen from the available clearance.
 ![Stable third-person framing in a 248 km/h curve](reference/chase_curve.png)
 
 ![First-person cockpit flight in the same curve](reference/cockpit_flight.png)
+
+![Chase view follows the speeder through a nearly inverted roll](reference/bank_follow.png)
+
+![Held right mouse orbits without changing the flight direction](reference/free_look.png)
+
+![Held right mouse also looks around from the cockpit](reference/cockpit_look.png)
 
 ## Implementation
 
@@ -125,7 +139,11 @@ pitch check passes 84 assertions including continuous loop sweeps.
 limits, precise low-speed control, smooth deceleration, high-speed collision and
 actual HUD speed while blocked. `speeder/tools/camera_check.gd` passes 72 assertions
 for 250 km/h tracking and curves at 30/60/144 Hz, cockpit eye/roll alignment, input,
-view restoration, and direct/grazing camera collisions. Physics setup copies
+view restoration, and direct/grazing camera collisions. `speeder/tools/lookaround_check.gd`
+passes 83 assertions for thresholded bank follow, continuous rolls, held-RMB input,
+aim isolation, keyboard flight during free look, view return and cancellation on
+pause/focus/boarding transitions. The three bank/free-look city renders contain no
+opaque back-face pixels with the vehicle's inside check enabled. Physics setup copies
 28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
 
 Entry and exit still switch between standing and seated poses; a climbing animation

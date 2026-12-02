@@ -16,6 +16,7 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | Mouse | Aim heading and climb angle; the nose follows smoothly | Orbit the character |
 | Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
+| Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
 | A / D | Unlimited roll left / right | Left / right |
 | Left / right arrows | Strafe left / right | Left / right |
@@ -25,12 +26,13 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | Shift | — | Run |
 | R | Reset to the berth, seated | Reset to the berth, seated |
 | L | Toggle rear light | Toggle rear light |
-| Tab / right mouse | Release or capture cursor; flight brakes while released | Release or capture cursor |
+| Tab | Release or capture cursor; flight brakes while released | Release or capture cursor |
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
 Releasing movement gives a short coast and then a stable hover. A/D rolls the vehicle freely through 360 degrees with no bank limit. Released roll
 input decelerates the rotation and holds the resulting bank. Mouse steering has no pitch limit and continues through vertical flight and full loops.
-The camera follows the complete mouse orientation, independently of A/D roll.
+The chase camera follows the mouse aim and begins following vehicle bank beyond
+about 45 degrees of relative roll, settling back above the ship through full turns.
 The wheel sets the speed limit from **5 to 250 km/h**, starting at **125 km/h**, with
 finer steps at the low end. The HUD shows actual speed and the selected limit. W
 still gives thrust; lowering the limit decelerates smoothly. Parking, re-entry and R
@@ -44,7 +46,11 @@ point, using a 78-degree perspective lens and a 4 cm near plane. The cockpit fol
 full pitch and bank; mouse steering stays relative to the rolled view. Head/hat are
 hidden only in this view, with hands and controls retained. HUD hints sit above the
 windshield. Exiting returns to the walking camera and re-entry restores the chosen
-flight view. V retains its original lens-switch function in `--inspect` mode.
+flight view. Hold **right mouse** to look around without changing the ship’s mouse
+aim; thrust and keyboard flight continue. Releasing it smoothly recentres the view.
+Normal steering stays relative to the rolled camera. Tab releases the cursor. Menus,
+focus loss, resets and view/boarding transitions cancel the look hold. V and right
+mouse retain their original inspection controls in `--inspect` mode.
 
 Approach **in the direction of the amber arrow**, from behind the berth (world +X),
 alongside the platform. Slow below 2.5 m/s, match its height within 0.7 m and its
@@ -148,7 +154,7 @@ provides the visual bank, pitch and ±3.2 cm free-flight hover. `dock.gd` owns t
 closed platform, rails and matching gate collider. `pilot.gd` reuses the established
 player controller without changing the shared actor scripts. `camera.gd` supplies
 the chase/walking camera; `inspection_camera.gd` preserves the old review camera. `driver.gd` attaches the existing rig
-and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` remains available to other controls. Camera changes stay inside this scene's `camera.gd`.
+and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` remains available to other controls. Camera changes stay inside this scene's `camera.gd` and `roll_follow.gd`.
 
 The prototype stays inside `speeder/`. The shared registry and scene documentation
 only identify the new scene and its controls. Collision layers: world/rails 1,
@@ -182,6 +188,9 @@ vertical flight at 250 km/h, continuous loops, centred framing, full-orientation
 collision and independent walking orbit. `speeder/tools/speed_check.gd` checks wheel
 input guards, both ends of the speed range, deceleration and high-speed collisions.
 `speeder/tools/camera_check.gd` adds 72 checks for high-speed following at 30/60/144 Hz,
-first-person controls/visibility/transitions and camera clearance. Six Forward+ views of the
+first-person controls/visibility/transitions and camera clearance.
+`speeder/tools/lookaround_check.gd` passes 83 checks for bank following and held-RMB
+free look, including continuous rolls, untouched flight aim, smooth return, keyboard
+flight during free look and pause/focus/input guards. Six Forward+ views of the
 berth, flight, walker, underside and original workshop report no script errors or
 visible opaque back faces with `--inside-check`.

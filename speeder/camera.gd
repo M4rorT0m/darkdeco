@@ -1,6 +1,6 @@
 extends Node
 ## The chase camera stays attached to the current ship position at every speed.
-## Flight follows the complete mouse frame without inheriting A/D vehicle roll;
+## The chase view follows large A/D rolls, keeping the vehicle's upper side visible.
 ## V switches to the existing driver's eye point, including the ship's full bank.
 ## Walking retains the painted level shift lens.
 ## The old workshop camera is still available with --inspect / --pose / --free.
@@ -9,18 +9,25 @@ const Sim = preload("res://scripts/sim.gd")
 const Builder = preload("res://scripts/builder.gd")
 const Inspection = preload("res://speeder/inspection_camera.gd")
 const FlightHud = preload("res://speeder/hud.gd")
+const RollFollow = preload("res://speeder/roll_follow.gd")
 const SENS := 0.0022
 const FLIGHT_DISTANCE := 10.8
 const WALK_DISTANCE := 5.5
 const CAMERA_RADIUS := 0.30
 const COCKPIT_FOV := 78.0
 const COCKPIT_NEAR := 0.04
+const LOOK_RETURN := 8.0
 
 var camera: Camera3D
 var vehicle: Node3D
 var hud: CanvasLayer
 var inspection: Node
 var first_person := false
+var free_look := false
+var _look_yaw := 0.0
+var _look_pitch := 0.0
+var _rmb_blocked := false
+var _chase_roll = RollFollow.new()
 var orbit_yaw := PI / 2.0
 var orbit_pitch := 0.0
 var _focus := Vector3.ZERO
@@ -62,6 +69,11 @@ func setup(look, cfg, opts: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# A release must clear the hold even after a menu, focus or capture transition.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+		_rmb_blocked = false
+		end_free_look()
+		return
 	if Sim.shot_mode or vehicle == null or get_tree().paused:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -69,10 +81,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbit_yaw = wrapf(orbit_yaw - event.relative.x * SENS, -PI, PI)
 			orbit_pitch = clampf(orbit_pitch - event.relative.y * SENS, -0.35, 0.45)
 		else:
-			if is_cockpit_view():
+			if _rmb_blocked:
+				return
+			if free_look:
+				_look_yaw -= event.relative.x * SENS
+				_look_pitch -= event.relative.y * SENS
+				if is_cockpit_view():
+					_look_yaw = clampf(_look_yaw, deg_to_rad(-120), deg_to_rad(120))
+					_look_pitch = clampf(_look_pitch, deg_to_rad(-50), deg_to_rad(70))
+				else:
+					_look_yaw = wrapf(_look_yaw, -PI, PI)
+					_look_pitch = clampf(_look_pitch, deg_to_rad(-55), deg_to_rad(10))
+			elif is_cockpit_view():
 				vehicle.steer_cockpit_mouse(event.relative, SENS)
 			else:
-				vehicle.steer_mouse(event.relative, SENS)
+				# Normal steering remains relative to the now-rolling chase view.
+				vehicle.steer_mouse(event.relative.rotated(-_chase_roll.angle), SENS)
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not vehicle.is_walking() and not vehicle.inspection:
@@ -82,7 +106,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		_toggle_mouse()
+		if vehicle.is_walking():
+			_toggle_mouse()
+		elif not _rmb_blocked:
+			begin_free_look()
 		get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
@@ -99,6 +126,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.visible = not hud.visible
 			get_viewport().set_input_as_handled()
 		KEY_R:
+			_cancel_free_look()
 			vehicle.reset_at_dock()
 			_update_view(0.0, true)
 			get_viewport().set_input_as_handled()
@@ -111,12 +139,29 @@ func _process(delta: float) -> void:
 	_update_hud()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_cancel_free_look()
+
+
 func _update_view(delta: float, snap := false) -> void:
 	var walking: bool = vehicle.is_walking()
 	var cockpit := is_cockpit_view()
 	var mode_changed := cockpit != _cockpit_active or walking != _was_walking
 	if mode_changed:
 		snap = true
+		_cancel_free_look()
+	if walking or (not Sim.shot_mode and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED):
+		_cancel_free_look()
+	if _rmb_blocked and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_rmb_blocked = false
+	if not free_look:
+		var look_blend := 1.0 - exp(-LOOK_RETURN * delta)
+		_look_yaw = lerpf(_look_yaw, 0.0, look_blend)
+		_look_pitch = lerpf(_look_pitch, 0.0, look_blend)
+		if absf(_look_yaw) + absf(_look_pitch) < 0.0001:
+			_look_yaw = 0.0
+			_look_pitch = 0.0
 	_cockpit_active = cockpit
 	vehicle.set_cockpit_view(cockpit)
 	if not walking:
@@ -132,19 +177,26 @@ func _update_view(delta: float, snap := false) -> void:
 	# Smoothing a moving world point makes lag proportional to speed (~13 m at
 	# 250 km/h). Seated views share the current ship pose instead of its old path.
 	_focus = _focus.lerp(target, blend) if walking else target
+	var bank: float = vehicle.roll.angle + vehicle._visual_bank
+	if snap or walking or cockpit:
+		_chase_roll.reset(bank)
+	else:
+		_chase_roll.step(delta, bank)
+	var look_frame := Basis(Vector3.UP, _look_yaw) * Basis(Vector3.RIGHT, _look_pitch)
 	if cockpit:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 		camera.near = COCKPIT_NEAR
 		camera.fov = COCKPIT_FOV
 		camera.frustum_offset = Vector2.ZERO
 		camera.global_transform = vehicle.cockpit_transform()
+		camera.global_basis = camera.global_basis * look_frame
 		_ready_view = true
 		return
 	camera.projection = Camera3D.PROJECTION_FRUSTUM
 	camera.near = _chase_near
 	camera.size = Builder.H * camera.near / Builder.F
 	_distance = lerpf(_distance, WALK_DISTANCE if walking else FLIGHT_DISTANCE, blend)
-	var view_frame: Basis = Basis(Vector3.UP, orbit_yaw) if walking else vehicle.aim_basis()
+	var view_frame: Basis = Basis(Vector3.UP, orbit_yaw) if walking else vehicle.aim_basis() * Basis(Vector3.BACK, _chase_roll.angle) * look_frame
 	var desired: Vector3
 	if walking:
 		desired = _focus + view_frame.z * (_distance * cos(orbit_pitch))
@@ -152,7 +204,7 @@ func _update_view(delta: float, snap := false) -> void:
 	else:
 		# The boom is constant in the complete aim frame: at +/-90 degrees it never
 		# collapses into the model, and continued mouse motion carries it over the pole.
-		# A/D rolls only the ship. The camera follows mouse attitude, not ship bank.
+		# Bank follow rolls the boom and view together; free look orbits this frame.
 		desired = _focus + view_frame.z * _distance + view_frame.y * 3.1
 	desired.y = maxf(desired.y, vehicle.minimum_height() - 0.126)
 	desired = _clear_camera(_focus, desired)
@@ -199,9 +251,28 @@ func is_cockpit_view() -> bool:
 	return first_person and is_instance_valid(vehicle) and not vehicle.is_walking() and not vehicle.inspection
 
 
+func begin_free_look() -> void:
+	if not is_instance_valid(vehicle) or vehicle.is_walking() or vehicle.inspection or get_tree().paused or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	free_look = true
+
+
+func end_free_look() -> void:
+	free_look = false
+	_look_yaw = wrapf(_look_yaw, -PI, PI)
+
+
+func _cancel_free_look() -> void:
+	_rmb_blocked = _rmb_blocked or free_look or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	free_look = false
+	_look_yaw = 0.0
+	_look_pitch = 0.0
+
+
 func toggle_view() -> void:
 	if not is_instance_valid(vehicle) or vehicle.is_walking() or vehicle.inspection or get_tree().paused:
 		return
+	_cancel_free_look()
 	first_person = not first_person
 	_update_view(0.0, true)
 	_update_hud()
@@ -217,7 +288,7 @@ func _update_hud() -> void:
 	# Floating-body thrust can remain nonzero against a wall; show measured travel speed.
 	var actual_speed: float = vehicle.get_real_velocity().length() if vehicle.is_flying() else 0.0
 	hud.refresh(vehicle.status_text(), vehicle.prompt_text(), actual_speed,
-		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, vehicle.speed_limit_kmh(), is_cockpit_view())
+		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, vehicle.speed_limit_kmh(), is_cockpit_view(), free_look)
 	var target := berth_position + Vector3(0, 1.5, 0)
 	var screen_size := get_viewport().get_visible_rect().size
 	var screen := camera.unproject_position(target)
@@ -238,6 +309,7 @@ func _update_hud() -> void:
 
 
 func _toggle_mouse() -> void:
+	_cancel_free_look()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 
 

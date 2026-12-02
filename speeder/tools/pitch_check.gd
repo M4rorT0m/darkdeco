@@ -127,7 +127,7 @@ func run() -> void:
 	for i in 600:
 		vehicle.advance(DT, Vector3.ZERO, false, 1.0)
 		rig._update_view(0.0, true)
-	check(near_basis(rig.camera.global_basis, camera_before, .002), "A/D roll independent of camera aim")
+	check(rig.camera.global_basis.z.dot(camera_before.z) > .999 and rig.camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y) > .999, "A/D camera follows bank while preserving forward aim")
 	check((-vehicle._flight_frame.z).distance_to(Vector3.UP) < .001, "A/D roll preserves straight-up flight")
 	var pitch_before: Basis = vehicle._flight_frame
 	for i in 180:

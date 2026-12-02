@@ -202,7 +202,7 @@ func _check_full_roll() -> void:
 	check(vehicle.driver.transform.is_equal_approx(seated_transform), "driver stays fitted to the rolling assembly")
 	check(vehicle.driver.global_basis.get_scale().is_equal_approx(Vector3.ONE), "rolling does not scale the driver")
 	var camera := root.get_camera_3d()
-	check(is_zero_approx(camera.global_rotation.x) and is_zero_approx(camera.global_rotation.z), "camera horizon remains level during full rolls")
+	check(camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y) > .999, "camera settles above the rolled ship")
 	var expected := Basis(Vector3.RIGHT, vehicle.roll.angle)
 	check(vehicle.assembly.basis.is_equal_approx(expected), "visible assembly follows the unrestricted roll angle")
 	check(vehicle.hull_shape.shape is CylinderShape3D, "roll-safe hull envelope is active")

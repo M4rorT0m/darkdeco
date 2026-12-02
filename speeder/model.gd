@@ -1,5 +1,6 @@
 extends RefCounted
 ## Twin-turbine roadster study. Nose -X, tail +X; a reusable assembly for later flight.
+const SCALE := 0.80
 const Body = preload("res://speeder/body.gd")
 const Nacelle = preload("res://speeder/engine.gd")
 const Cockpit = preload("res://speeder/cockpit.gd")

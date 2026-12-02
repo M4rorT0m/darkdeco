@@ -10,7 +10,10 @@ landspeeder. It uses the game's painted slate/teal palette and small amber lamps
 
 One NPC now occupies the driver's seat: the existing detective rig, at normal scale
 with the established player outfit, both hands on the yoke and feet in the footwell.
-The fixed seated pose is a visual preview and follows the vehicle's hover. The
+The vehicle and all its controls are uniformly 20% smaller than the first occupied
+pass; the NPC keeps his original size. His hips sit 9 cm above the cushion, with a
+slight recline, bent knees and feet on the scaled heel pads. The pedals sit farther
+forward to leave space for full-size shoes. The fixed seated pose follows the vehicle's hover. The
 passenger seat stays empty. `--no-driver` shows the vehicle alone for comparison;
 the unoccupied cockpit detail images below use that arrangement.
 
@@ -18,28 +21,27 @@ the unoccupied cockpit detail images below use that arrangement.
 
 ![Driver pose inside the cockpit](reference/npc_cockpit.png)
 
-The front is **−X**, the rear **+X**. The vehicle is about **8.3 × 3.1 m** in plan.
+The front is **−X**, the rear **+X**. The vehicle is about **6.6 × 2.5 m** in plan.
 Two large forward turbines hang between narrow side strips and a low bumper.
 The strips sit close to the intake envelope and blend into the body flanks.
 Their recessed mouths contain broad fan vanes, dark center bullets and three casing
 bands. Behind them are a low curved cowl, a deep two-seat cockpit, a wraparound
 windscreen and a high rear deck that begins at roughly windscreen height behind the
-cabin. It stays almost level for about a metre before rolling softly into the round
-tail. Two shallow headrest ridges follow that same gentle profile. The main shell
-extends 1.35 m farther aft than the initial reference pass. One continuous amber
+cabin. It stays almost level for a short stretch before rolling softly into the round
+tail. Two shallow headrest ridges follow that same gentle profile. One continuous amber
 light bar follows both rear corners and joins across the centre of the tail. Its
-8 cm face and narrow bezel are half the original lamps' height; **L** switches
+6.4 cm face has a narrow bezel; **L** switches
 the light and painted bezel spill together.
 
 ![Slim continuous rear light bar](reference/lightbar.png)
 
-The cockpit floor is 30 cm lower than the first pass. Shorter seat cushions leave
-separate footwells in front of both seats, with clear space under the suspended dash.
+Short seat cushions leave deep separate footwells in front of both seats, with clear
+space under the suspended dash.
 Contoured backrests, head pads, seat rails, buckles and side armrests define the seats.
 An aircraft-style two-horn yoke has curved grips, thumb controls and a stepped column.
 Three analog instruments, two pedals, a central throttle and a passenger grab handle
-complete the cabin. Full-size existing detective rigs were used temporarily to check
-knee clearance, shoe placement and reach to both grips.
+complete the cabin. The actual scene was checked for an unscaled NPC, reachable
+grips, supported soles and knee clearance after resizing.
 
 ![Two-seat cabin with recessed footwells](reference/cockpit.png)
 
@@ -59,18 +61,21 @@ knee clearance, shoe placement and reach to both grips.
 **wheel** change speed, **Tab/right mouse** release/capture the cursor,
 **H** home, **V** style lens/free perspective, **F3** hints.
 
-The home view faces the vehicle from the front quarter, with both intakes in view.
+The home view fits the resized vehicle from the front quarter, with both intakes in view.
 Speed starts at 3.4 m/s for working around one vehicle. The style lens keeps verticals
 parallel; **V** enables full pitch for looking down onto the cockpit or inspecting
 the underside. `--pose=x,y,z,yaw[,pitch]` and `--free` work for review shots.
 
 ## Implementation and scope
 
-`model.gd` assembles reusable geometry. `body.gd` supplies the curved shell and closed
+`model.gd` assembles reusable geometry, authored in model coordinates. Its `SCALE = 0.80`
+is applied to a `Model` node beneath the unscaled hovering assembly; the driver is
+its sibling, so he retains his normal size. The shadow and camera framing use the same
+scale. `body.gd` supplies the curved shell and closed
 cockpit well; `cockpit.gd` builds the seats, footwells and controls, with the swept
 steering assembly in `yoke.gd`. `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
 closed glass shell; `rear_lights.gd` fits the lamps to the tail. The actor adds a gentle
-±4 cm hover and handles the rear light switch. `driver.gd` attaches the existing rig
+±3.2 cm hover and handles the rear light switch. `driver.gd` attaches the existing rig
 and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` is available to
 future controls. Camera changes stay inside this scene's `camera.gd`.
 

@@ -136,13 +136,15 @@ static func _console(b) -> void:
 
 
 static func _pedals(b) -> void:
+	# Full-size shoes need their toe space after the whole vehicle is scaled down.
+	var shift := Vector3(-0.22, 0, 0)
 	for z: float in [0.43, 0.67]:
-		b.beam(Vector3(0.82, FLOOR + 0.02, z), Vector3(0.78, 0.52, z), 0.035, 0.035, DEEP)
-		b.prism_z(PackedVector2Array([Vector2(0.79, 0.49), Vector2(0.66, 0.68),
-			Vector2(0.70, 0.71), Vector2(0.83, 0.52)]), -z - 0.075, -z + 0.075, "#526c75")
+		b.beam(Vector3(0.82, FLOOR + 0.02, z) + shift, Vector3(0.78, 0.52, z) + shift, 0.035, 0.035, DEEP)
+		b.prism_z(PackedVector2Array([Vector2(0.79 + shift.x, 0.49), Vector2(0.66 + shift.x, 0.68),
+			Vector2(0.70 + shift.x, 0.71), Vector2(0.83 + shift.x, 0.52)]), -z - 0.075, -z + 0.075, "#526c75")
 		for h: float in [0.55, 0.60, 0.65]:
 			var x := lerpf(0.83, 0.70, (h - 0.52) / 0.19) + 0.004
-			b.beam(Vector3(x, h, z - 0.057), Vector3(x, h, z + 0.057), 0.012, 0.012, "#233b44")
+			b.beam(Vector3(x, h, z - 0.057) + shift, Vector3(x, h, z + 0.057) + shift, 0.012, 0.012, "#233b44")
 
 
 ## Closed chamfered panel. Positive depth extends aft, negative depth toward the nose.

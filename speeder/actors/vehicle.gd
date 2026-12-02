@@ -3,7 +3,7 @@ extends Node3D
 const Sim = preload("res://scripts/sim.gd")
 const Model = preload("res://speeder/model.gd")
 const Driver = preload("res://speeder/driver.gd")
-const HOVER_HEIGHT := 0.72
+const HOVER_HEIGHT := 0.72 * Model.SCALE
 var assembly: Node3D
 var rear_lights: Node3D
 var rear_light_on := true
@@ -14,9 +14,14 @@ func setup(world, opts: Dictionary) -> void:
 	assembly = Node3D.new()
 	assembly.name = "Speeder"
 	add_child(assembly)
-	rear_lights = Model.build(world, assembly)
+	# Resize the vehicle only; the normal-size driver shares its unscaled hover parent.
+	var geometry := Node3D.new()
+	geometry.name = "Model"
+	assembly.add_child(geometry)
+	geometry.scale = Vector3.ONE * Model.SCALE
+	rear_lights = Model.build(world, geometry)
 	if not opts.has("no-driver"):
-		Driver.build(world, assembly)
+		Driver.build(world, assembly, geometry)
 	set_rear_light(not opts.has("no-rear-light"))
 	_shadow(world)
 	_process(0.0)
@@ -39,13 +44,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(assembly):
-		assembly.position.y = HOVER_HEIGHT + 0.04 * sin(Sim.t * 1.1)
+		assembly.position.y = HOVER_HEIGHT + 0.04 * Model.SCALE * sin(Sim.t * 1.1)
 
 
 func _shadow(world) -> void:
 	var node := Node3D.new()
 	node.name = "GroundShadow"
 	add_child(node)
+	node.scale = Vector3(Model.SCALE, 1.0, Model.SCALE)
 	var b = world.new_builder(node, "speeder_shadow")
 	# A soft painted footprint remains on the ground while the speeder hovers above it.
 	var centre := Color("#10181d", 0.28)

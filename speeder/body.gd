@@ -1,28 +1,28 @@
 extends RefCounted
-## Rounded monocoque: two continuous curved skins with inset, closed cockpit/cargo wells.
+## Broad low roadster shell: rounded closed skins around one curved cockpit well.
 ## Nose -X, tail +X. Smooth normals also drive the painted colour (no engine lighting).
 const Light = preload("res://tower/light.gd")
 const DEEP := Color("#10181d")
-const TOP := [[-2.95, 1.18], [-2.2, 1.31], [-1.8, 1.44], [-1.25, 1.44],
-	[-0.65, 1.34], [0.10, 1.25], [0.30, 1.35], [0.52, 2.02], [0.82, 2.17],
-	[1.5, 2.10], [2.25, 1.95], [2.7, 1.80], [3.0, 1.68]]
-const BOTTOM := [[-2.95, 0.90], [-2.4, 0.84], [-1.8, 0.74], [-1.3, 0.47],
-	[-1.0, 0.13], [-0.7, 0.04], [0.7, 0.04], [1.1, 0.10], [1.4, 0.36],
-	[1.9, 0.75], [2.35, 0.95], [2.7, 0.96], [3.0, 0.96]]
-const WIDTH := [[-2.95, 1.02], [-2.3, 1.08], [-1.3, 1.14], [-0.2, 1.14],
-	[0.8, 1.17], [1.9, 1.16], [2.5, 1.12], [3.0, 1.06]]
-## x start/end, half-width, floor height. Inner cargo edges stay genuinely rectangular.
-const WELLS := [Vector4(-1.42, 0.30, 0.78, 1.13), Vector4(0.72, 2.90, 0.76, 1.27)]
+const FRONT := -1.85
+const REAR := 3.20
+const TOP := [[-1.35, 1.04], [-0.85, 1.32], [-0.25, 1.43], [0.5, 1.36],
+	[1.9, 1.38], [2.4, 1.43], [2.7, 1.30]]
+const BOTTOM := [[-1.35, 0.64], [-0.8, 0.40], [0.1, 0.30], [1.7, 0.32],
+	[2.3, 0.45], [2.7, 0.56]]
+const WIDTH := [[-1.35, 1.38], [-0.6, 1.48], [0.6, 1.52], [1.9, 1.50], [2.7, 1.35]]
+## x start/end, half-width, floor height. Front boundary follows the lower glass arc.
+const WELLS := [Vector4(-0.43, 2.08, 1.00, 0.76)]
+const CENTRE_WIDTH := 1.00
 
 
 static func build(b) -> void:
 	var xs: Array[float] = []
-	for i in 141:
-		xs.append(-3.50 + float(i) * 0.05)
+	for i in 102:
+		xs.append(lerpf(FRONT, REAR, float(i) / 101.0))
 	for i in 25:
 		var angle := float(i) * PI * 0.5 / 24.0
-		xs.append(-2.95 - 0.55 * cos(angle))
-		xs.append(3.0 + 0.5 * cos(angle))
+		xs.append(-1.35 - 0.50 * cos(angle))
+		xs.append(2.7 + 0.5 * cos(angle))
 	for well: Vector4 in WELLS:
 		xs.append(well.x)
 		xs.append(well.y)
@@ -31,13 +31,13 @@ static func build(b) -> void:
 			xs.append(float(p[0]))
 	xs = _unique(xs)
 	var zs: Array[float] = []
-	# Fixed centre coordinates retain exact rectangular wells; outer columns follow the
+	# Fixed centre coordinates retain exact cockpit boundaries; outer columns follow the
 	# shoulder curve, avoiding stretched triangles where a global grid meets the silhouette.
 	for i in 41:
-		zs.append(-0.78 + float(i) * 1.56 / 40.0)
+		zs.append(-CENTRE_WIDTH + float(i) * CENTRE_WIDTH * 2.0 / 40.0)
 	for side: float in [-1.0, 1.0]:
 		for i in range(1, 25):
-			zs.append(side * (0.78 + float(i) / 24.0))
+			zs.append(side * (CENTRE_WIDTH + float(i) / 24.0))
 	for well: Vector4 in WELLS:
 		zs.append(-well.z)
 		zs.append(well.z)
@@ -68,16 +68,15 @@ static func build(b) -> void:
 		_well(b, well, xs, zs)
 
 
-## Bend only the cockpit's front grid line around the lower glass arc. Adjacent rows
-## ease back into the regular surface grid; the rear cargo opening stays rectangular.
+## Bend the cockpit boundary around the low swept windscreen, with a solid cowl beneath.
 static func _surface_x(x: float, column: float) -> float:
 	var cockpit: Vector4 = WELLS[0]
-	if x <= -2.2 or x >= cockpit.y:
+	if x <= -1.1 or x >= cockpit.y:
 		return x
 	var z := minf(absf(column), cockpit.z)
-	var glass_x := -0.25 - 1.55 * sqrt(maxf(0.0, 1.0 - pow(z / 0.90, 2.0)))
-	var delta := maxf(0.0, glass_x + 0.04 - cockpit.x)
-	var along := (x + 2.2) / (cockpit.x + 2.2) if x < cockpit.x else (cockpit.y - x) / (cockpit.y - cockpit.x)
+	var glass_x := 1.10 - 1.60 * sqrt(maxf(0.0, 1.0 - pow(z / 1.16, 2.0)))
+	var delta := maxf(0.0, glass_x + 0.07 - cockpit.x)
+	var along := (x + 1.1) / (cockpit.x + 1.1) if x < cockpit.x else (cockpit.y - x) / (cockpit.y - cockpit.x)
 	var across := clampf(1.0 - maxf(0.0, absf(column) - cockpit.z), 0.0, 1.0)
 	return x + delta * along * across
 
@@ -88,10 +87,10 @@ static func _well_top(x: float, z: float) -> Vector3:
 
 
 static func _column_z(column: float, width: float) -> float:
-	var centre := minf(0.78, width * 0.88)
-	if absf(column) <= 0.780001:
-		return column / 0.78 * centre
-	return signf(column) * (centre + (width - centre) * sin((absf(column) - 0.78) * PI * 0.5))
+	var centre := minf(CENTRE_WIDTH, width * 0.88)
+	if absf(column) <= CENTRE_WIDTH + 0.000001:
+		return column / CENTRE_WIDTH * centre
+	return signf(column) * (centre + (width - centre) * sin((absf(column) - CENTRE_WIDTH) * PI * 0.5))
 
 
 static func _unique(values: Array[float]) -> Array[float]:
@@ -112,23 +111,17 @@ static func _in_well(p: Vector2) -> bool:
 
 ## (vertical centre, half-height, half-width). Rounded end caps close at one pole each.
 static func section(x: float) -> Vector3:
-	if x < -2.95:
-		var q := clampf((-2.95 - x) / 0.55, 0.0, 1.0)
+	if x < -1.35:
+		var q := clampf((-1.35 - x) / 0.50, 0.0, 1.0)
 		var k := sqrt(maxf(0.0, 1.0 - q * q))
-		return Vector3(1.04, 0.14 * k, _bonnet_width(x, 1.02 * k))
-	if x > 3.0:
-		var q := clampf((x - 3.0) / 0.5, 0.0, 1.0)
+		return Vector3(0.84, 0.20 * k, 1.38 * k)
+	if x > 2.7:
+		var q := clampf((x - 2.7) / 0.5, 0.0, 1.0)
 		var k := sqrt(maxf(0.0, 1.0 - q * q))
-		return Vector3(1.32, 0.36 * k, 1.06 * k)
+		return Vector3(0.93, 0.37 * k, 1.35 * k)
 	var high := _sample(TOP, x)
 	var low := _sample(BOTTOM, x)
-	return Vector3((high + low) * 0.5, (high - low) * 0.5, _bonnet_width(x, _sample(WIDTH, x)))
-
-
-static func _bonnet_width(x: float, width: float) -> float:
-	# Small open notches at both front corners reveal just the intake mouths from
-	# above. The bonnet curves back to full width behind them; engines stay below it.
-	return width * lerpf(0.34, 1.0, smoothstep(-3.23, -2.93, x))
+	return Vector3((high + low) * 0.5, (high - low) * 0.5, _sample(WIDTH, x))
 
 
 static func point(x: float, t: float, upper: bool) -> Vector3:
@@ -138,11 +131,11 @@ static func point(x: float, t: float, upper: bool) -> Vector3:
 
 
 static func normal(x: float, t: float, upper: bool) -> Vector3:
-	if x <= -3.49999:
+	if x <= FRONT + 0.00001:
 		return Vector3.LEFT
-	if x >= 3.49999:
+	if x >= REAR - 0.00001:
 		return Vector3.RIGHT
-	var dx := point(minf(x + 0.002, 3.5), t, upper) - point(maxf(x - 0.002, -3.5), t, upper)
+	var dx := point(minf(x + 0.002, REAR), t, upper) - point(maxf(x - 0.002, FRONT), t, upper)
 	if absf(t) > 0.99999:
 		return Vector3(-dx.z * signf(t), 0.0, dx.x * signf(t)).normalized()
 	var dt := point(x, minf(t + 0.002, 1.0), upper) - point(x, maxf(t - 0.002, -1.0), upper)
@@ -150,9 +143,9 @@ static func normal(x: float, t: float, upper: bool) -> Vector3:
 
 
 static func paint(p: Vector3, n: Vector3) -> Color:
-	var c := Color("#263b45").lerp(Color("#3c5764"), clampf(p.y / 2.1, 0.0, 1.0))
-	c = Light.stone(c, n, p.y, [[0.0, -0.10], [2.2, 0.10]], 1.0, 0.16)
-	c = c.lerp(Color("#243740"), smoothstep(0.12, 0.98, n.y) * 0.80)
+	var c := Color("#2b424b").lerp(Color("#52717a"), clampf(p.y / 1.5, 0.0, 1.0))
+	c = Light.stone(c, n, p.y, [[0.0, -0.10], [1.8, 0.08]], 1.0, 0.16)
+	c = c.lerp(Color("#344e58"), smoothstep(0.12, 0.98, n.y) * 0.65)
 	return c.lerp(DEEP, smoothstep(0.12, 0.85, -n.y))
 
 
@@ -188,8 +181,8 @@ static func _well(b, w: Vector4, xs: Array[float], zs: Array[float]) -> void:
 
 ## The curved rear cap at a chosen (height, width); used to seat the rear lenses on the skin.
 static func tail_x(y: float, z: float) -> float:
-	var r := pow(absf((y - 1.32) / 0.36), 3.0) + pow(absf(z / 1.06), 3.0)
-	return 3.0 + 0.5 * sqrt(maxf(0.0, 1.0 - pow(r, 2.0 / 3.0)))
+	var r := pow(absf((y - 0.93) / 0.37), 3.0) + pow(absf(z / 1.35), 3.0)
+	return 2.7 + 0.5 * sqrt(maxf(0.0, 1.0 - pow(r, 2.0 / 3.0)))
 
 
 ## Continuous vertex normals / vertex paint, with Godot's clockwise winding.

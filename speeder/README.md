@@ -3,49 +3,46 @@
 Open with **1**, **M → Speeder workshop**, or `--scene=speeder`.
 The original city remains available through **M → City** and `--scene=city`.
 
-The workshop is an open scene with a single-colour, untextured slate floor,
-no walls or ceiling. The floor is a closed slab with a matching collider at y=0.
-At the origin sits the first speeder shape study from the user's side sketch:
-approximately 7 × 2.3 × 2.1 m, hovering about 0.7 m above the floor.
+An empty, untextured slate floor with no walls, ceiling or fog surrounds one hovering
+speeder. The first reference pass combines the broad roadster silhouette and exposed
+front turbines of the user's yellow XJ6 images with the curved windscreen of the red
+landspeeder. It uses the game's painted slate/teal palette and small amber lamps.
 
-The front is -X, the rear +X. Two slim continuous side engines sit under the body;
-small rounded notches at the front of the bonnet reveal their intake mouths
-from above. Their axes sit only 10 cm higher than the original prototype,
-clear of the cockpit and cargo floors. The outer body is a
-continuous rounded shell, with bulged flanks and rounded nose and tail in plan.
-A low curved windscreen wraps around both sides of the open two-seat cockpit,
-with a continuous rim and rounded side returns.
-Behind it, the cargo recess stays rectangular inside the rounded rear body.
-The rear lights wrap around both rear corners onto the sides, glowing amber
-with painted bezel spill. **L** switches them on/off; their unlit fixtures remain.
+The front is **−X**, the rear **+X**. The vehicle is about **6.9 × 3.3 m** in plan.
+Two large forward turbines hang between thin swept side fenders and a low bumper.
+Their recessed mouths contain broad fan vanes, dark center bullets and three casing
+bands. Behind them are a low curved cowl, a deep two-seat cockpit, a wraparound
+windscreen, two small headrest fairings and a rounded tail. The rear lamps wrap
+around both corners; **L** switches their amber faces and painted bezel spill.
 
-Standard free camera: **WASD** move, **E/Q** up/down, **mouse** look,
-**Shift** faster, **wheel** change speed, **Tab/right mouse** release/capture
-the cursor, **H** home, **V** style lens/free perspective, **F3** hints.
-It starts at 3.4 m/s for working around one vehicle. The standard style lens
-keeps verticals parallel; V allows full pitch for looking down onto the speeder.
-`--pose=x,y,z,yaw[,pitch]` and `--free` also work for review shots.
+![Reference-based speeder, front quarter](reference/three_quarter.png)
 
-![First speeder study in the workshop](reference/workshop.png)
+![Cockpit, windscreen and exposed turbine arrangement](reference/top.png)
 
-![Front quarter view of the twin engines and open cockpit](reference/three_quarter.png)
+## Camera
 
-![Rounded outer body, wraparound glass and rectangular cargo recess](reference/top.png)
+**WASD** move, **E/Q** up/down, **mouse** look, **Shift** faster,
+**wheel** change speed, **Tab/right mouse** release/capture the cursor,
+**H** home, **V** style lens/free perspective, **F3** hints.
 
-## Agreed sequence (2026-12-02)
+The home view faces the vehicle from the front quarter, with both intakes in view.
+Speed starts at 3.4 m/s for working around one vehicle. The style lens keeps verticals
+parallel; **V** enables full pitch for looking down onto the cockpit or inspecting
+the underside. `--pose=x,y,z,yaw[,pitch]` and `--free` work for review shots.
 
-1. Prepare this open floor and free camera.
-2. Refine this first **speeder** together against the user's hand-drawn sketch.
-3. Discuss and implement the handling after its shape is established. The player
-   must eventually enter it as the existing detective and fly freely up/down,
-   forward/backward and left/right. Reuse the game's character rig.
+## Implementation and scope
 
-Entry/exit, flight physics and city traffic are future steps. `model.gd` assembles
-the reusable geometry, with the curved shell in `body.gd` and wraparound glass in
-`windscreen.gd`, nacelles in `engine.gd` and lamps in `rear_lights.gd`.
-`actors/vehicle.gd` only displays it, adds a gentle ±4 cm
-hover and handles the rear light. `set_rear_light(on)` is available to future
-vehicle controls. No player or vehicle flight controls have been added.
+`model.gd` assembles reusable geometry. `body.gd` supplies the curved shell and closed
+cockpit well; `engine.gd` builds the twin turbines; `windscreen.gd` supplies a curved,
+closed glass shell; `rear_lights.gd` fits the lamps to the tail. The actor adds a gentle
+±4 cm hover and handles the rear light switch. `set_rear_light(on)` is available to
+future controls. Camera changes stay inside this scene's `camera.gd`.
+
+This is the first shape pass for further refinement together. Entry/exit, vehicle
+flight controls and city traffic follow after the form is agreed. Future occupants
+must reuse the game's detective/person rig.
 
 Review options: `--no-speeder`, `--no-rear-light`, `--shot-time=T`,
-`--inside-check` (magenta back-face twins on opaque vehicle meshes).
+`--inside-check` (magenta back-face twins on opaque vehicle meshes). Check front,
+rear, both sides, top and underside. The workshop's open background is intentional;
+whole-frame background differences are not a hole test for this scene.

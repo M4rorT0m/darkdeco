@@ -1,5 +1,5 @@
 extends RefCounted
-## Open design workshop, key 1. First hovering speeder study from the user's side sketch.
+## Open design workshop, key 1. Reference-based twin-turbine speeder study.
 
 const TITLE := "Speeder workshop"
 const REGION_DIR := "res://speeder/regions/"

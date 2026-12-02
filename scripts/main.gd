@@ -71,7 +71,7 @@ const SCENE_INFO := {
 	"cornertest": ["dev", "Scene 1 as closed solids, a travelling camera"],
 	"cornertest_b": ["dev", "Spike: the junction as solids, a hand-over camera"],
 	"charsheet": ["dev", "The detective's character sheet"],
-	"speeder": ["dev", "Sketch-based hovering speeder, open floor and free camera"],
+	"speeder": ["dev", "Twin-turbine speeder, open floor and free camera"],
 }
 const SceneMenu = preload("res://scripts/scene_menu.gd")
 const FADE_TIME := 0.45

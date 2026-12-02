@@ -6,10 +6,10 @@ const Body = preload("res://speeder/body.gd")
 const DEEP := Color("#10181d")
 const HOT := Color("#f6c27a")
 const SPILL := Color("#8a633e")
-const SIDE_START := 2.60
+const SIDE_START := 2.30
 const REAR_INNER_Z := 0.40
-const LOW := 1.27
-const HIGH := 1.48
+const LOW := 0.88
+const HIGH := 1.04
 const SIDE_STEPS := 12
 const CORNER_STEPS := 32
 const HEIGHT_STEPS := 8
@@ -71,13 +71,13 @@ static func _panel(b, side: float, padding: float, offset: float, thickness: flo
 
 static func _surface(y: float, step: int, side: float, padding: float) -> Vector3:
 	if step <= SIDE_STEPS:
-		var x := lerpf(SIDE_START - padding, 3.0, float(step) / SIDE_STEPS)
+		var x := lerpf(SIDE_START - padding, 2.7, float(step) / SIDE_STEPS)
 		return Vector3(x, y, side * _side_z(x, y))
 	var t := float(step - SIDE_STEPS) / CORNER_STEPS
 	# Quadratic departure from the widest point compensates for the rear cap's
 	# square-root profile, keeping samples dense around the visible side/rear turn.
 	var blend := pow(sin(t * PI * 0.5), 2.0)
-	var z := lerpf(_side_z(3.0, y), REAR_INNER_Z - padding, blend)
+	var z := lerpf(_side_z(2.7, y), REAR_INNER_Z - padding, blend)
 	return Vector3(Body.tail_x(y, z), y, side * z)
 
 

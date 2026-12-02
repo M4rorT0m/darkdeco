@@ -86,13 +86,13 @@ static func _span(a: float) -> Vector2:
 
 static func _point(a: float, v: float) -> Vector3:
 	var s := sin(a)
-	var lower := Vector3(-0.25 - 1.55 * cos(a), 1.43 - 0.28 * s * s, 0.90 * s)
+	var lower := Vector3(1.10 - 1.60 * cos(a), 1.43 - 0.28 * s * s, 1.16 * s)
 	# Seat the lower rim in the actual curved shoulder instead of a separate height arc.
 	lower.y = Body.point(lower.x, lower.z / Body.section(lower.x).z, true).y + 0.01
-	var upper := Vector3(-0.10 - 0.85 * cos(a), 2.06 - 0.30 * s * s, 0.87 * s)
-	upper = lower.lerp(upper, 0.75)
+	var upper := Vector3(1.10 - 1.05 * cos(a), 2.04 - 0.33 * s * s, 1.10 * s)
+	upper = lower.lerp(upper, 0.92)
 	# A small outward bow gives the pane curvature vertically as well as around the cockpit.
-	var bow := Vector3(-cos(a), 0.0, s) * (0.035 * sin(PI * v))
+	var bow := Vector3(-cos(a), 0.0, s) * (0.075 * sin(PI * v))
 	return lower.lerp(upper, v) + bow
 
 

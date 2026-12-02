@@ -16,8 +16,12 @@ bands. Behind them are a low curved cowl, a deep two-seat cockpit, a wraparound
 windscreen and a high rear deck that begins at roughly windscreen height behind the
 cabin. It stays almost level for about a metre before rolling softly into the round
 tail. Two shallow headrest ridges follow that same gentle profile. The main shell
-extends 1.35 m farther aft than the initial reference pass. Rear lamps follow both
-raised corners; **L** switches their amber faces and painted bezel spill.
+extends 1.35 m farther aft than the initial reference pass. One continuous amber
+light bar follows both rear corners and joins across the centre of the tail. Its
+8 cm face and narrow bezel are half the original lamps' height; **L** switches
+the light and painted bezel spill together.
+
+![Slim continuous rear light bar](reference/lightbar.png)
 
 The cockpit floor is 30 cm lower than the first pass. Shorter seat cushions leave
 separate footwells in front of both seats, with clear space under the suspended dash.

@@ -15,6 +15,15 @@ extends Node3D
 ## region and actor files as their own scene, live-updated while the game runs (see building.gd).
 ##   casino  D3  scene "tower" (the casino tower)      front south, onto the main canyon
 ##   press   F3  scene "press" (THE COURIER)          front south, onto the main canyon
+##   valmont E2  scene "valmont" (a billionaire's party tower)  front south, onto THE PLAZA
+##   plaza   E3  scene "plaza" (THE PLAZA: the square at L4, its walk colliders and the bridges
+##           to the casino's and VALMONT's doorsteps)            front south, onto the main canyon
+## MOVABLE buildings (none at the moment; the code stays for later use): an entry with a list of
+##   lots ("lots") stands in one of them. In game, key O moves it to the next lot of its list (the
+##   city is regenerated: the lot it leaves gets its generated tower back, the one it takes is left
+##   empty) and key P turns its front a quarter turn. --<name>-lot=E3 and
+##   --<name>-front=south|east|north|west choose them at the start; --buildings-cycle=<n> (test)
+##   does n key-O steps right after the start.
 ## --buildings-test=<res path of a scene config>  (test) adds that building in the main canyon
 ## at BUILDING_TEST_AT, for checking the live update without touching the real building files.
 ##
@@ -46,7 +55,13 @@ const BUILDINGS := [
 	{"name": "casino", "scene": "res://tower/scene.gd", "lot": "D3", "front": "south"},
 	{"name": "press", "scene": "res://press/scene.gd", "lot": "F3", "front": "south"},
 	{"name": "store", "scene": "res://station/scene.gd", "lot": "F4", "front": "north"},
+	{"name": "valmont", "scene": "res://valmont/scene.gd", "lot": "E2", "front": "south"},
+	{"name": "plaza", "scene": "res://plaza/scene.gd", "lot": "E3", "front": "south"},
+	# a movable building (keys O / P) adds "lots": [...] (where it may stand; "lot" is where it starts)
 ]
+const FRONT_ORDER := ["south", "west", "north", "east"]
+const LOT_KEY := KEY_O      ## movable buildings: next lot
+const FRONT_KEY := KEY_P    ## movable buildings: turn the front a quarter turn
 const BUILDING_TEST_AT := Vector3(-150.0, 0.0, 0.0)   ## main canyon at the C|D crossing (x, y, z)
 
 const REGION_DIR := "res://cornertest/regions/"
@@ -63,7 +78,23 @@ const DROP_D := -137.0     ## world d (north) of scene 1's camera; world z = -d
 
 var place  ## world_shim.gd (Node3D)
 var buildings: Array = []  ## building.gd nodes
+var movable: Array = []    ## {"node": building.gd node, "lots": Array of lot names, "i": index into it}
 var timings: Dictionary = {}
+
+
+## The lot a movable building starts in (--<name>-lot=, else its "lot").
+static func _start_lot(cfg: Dictionary, opts: Dictionary) -> String:
+	var ln := String(opts.get(String(cfg["name"]) + "-lot", cfg["lot"])).to_upper()
+	return ln if (cfg["lots"] as Array).has(ln) else String(cfg["lot"])
+
+
+## Called by gen/city_gen.gd BEFORE the first city build: the movable buildings' starting lots go
+## into Plan.extra_handbuilt, so the generator leaves them empty.
+static func claim_lots(opts: Dictionary) -> void:
+	Plan.extra_handbuilt = []
+	for cfg in BUILDINGS:
+		if cfg.has("lots") and String(opts.get(String(cfg["name"]), "1")) != "0":
+			Plan.extra_handbuilt.append(_start_lot(cfg, opts))
 
 
 func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
@@ -73,10 +104,19 @@ func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
 	for cfg in list:
 		if String(opts.get(String(cfg["name"]), "1")) == "0":
 			continue
+		var use: Dictionary = cfg
+		if cfg.has("lots"):
+			use = cfg.duplicate()
+			use["lot"] = _start_lot(cfg, opts)
+			use["front"] = String(opts.get(String(cfg["name"]) + "-front", cfg["front"]))
 		var bn = Building.new()
 		add_child(bn)
-		bn.setup(mats, opts, cfg)
+		bn.setup(mats, opts, use)
 		buildings.append(bn)
+		if cfg.has("lots"):
+			movable.append({"node": bn, "lots": cfg["lots"], "i": (cfg["lots"] as Array).find(use["lot"])})
+	for i in int(opts.get("buildings-cycle", "0")):
+		next_lot()
 	if String(opts.get("dropin", "1")) == "0":
 		return
 	var t0 := Time.get_ticks_msec()
@@ -208,6 +248,49 @@ void fragment() { ALBEDO = vec3(1.0, 0.0, 1.0); }
 
 
 ## Called after every city rebuild (layer heights may have changed): only move, never rebuild.
+## Movable buildings: each steps to the next lot of its list; the city is regenerated round them.
+func next_lot() -> void:
+	if movable.is_empty():
+		return
+	var note := ""
+	Plan.extra_handbuilt = []
+	for m in movable:
+		m["i"] = (int(m["i"]) + 1) % (m["lots"] as Array).size()
+		var ln := String(m["lots"][m["i"]])
+		Plan.extra_handbuilt.append(ln)
+		m["node"].set_lot(ln)
+		note += "%s now in lot %s  " % [m["node"].bname, ln]
+	var city := get_parent()
+	if city != null and city.has_method("rebuild"):
+		city.rebuild()          # ends in on_city_rebuilt(): the buildings are placed again
+	else:
+		on_city_rebuilt()
+	print("[buildings] " + note)
+	Engine.set_meta(Building.NOTE_META, note + "(key O: next lot, key P: turn)")
+
+
+## Movable buildings: turn the front a quarter turn.
+func turn_front() -> void:
+	var note := ""
+	for m in movable:
+		var bn = m["node"]
+		bn.front = FRONT_ORDER[(FRONT_ORDER.find(bn.front) + 1) % FRONT_ORDER.size()]
+		bn._place()
+		note += "%s front %s  " % [bn.bname, bn.front]
+	if note != "":
+		print("[buildings] " + note)
+		Engine.set_meta(Building.NOTE_META, note + "(key O: next lot, key P: turn)")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if movable.is_empty() or not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.physical_keycode == LOT_KEY:
+		next_lot()
+	elif event.physical_keycode == FRONT_KEY:
+		turn_front()
+
+
 func on_city_rebuilt() -> void:
 	_place()
 	for bn in buildings:

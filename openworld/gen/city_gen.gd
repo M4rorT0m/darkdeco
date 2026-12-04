@@ -48,6 +48,8 @@ func setup(p_mats: Dictionary, p_registry: Dictionary, p_opts: Dictionary) -> vo
 	opts = p_opts
 	add_to_group("openworld_city")
 	Plan.init_once()
+	if not opts.has("no-handbuilt"):
+		Handbuilt.claim_lots(opts)   # movable buildings' lots (Plan.extra_handbuilt) before the first build
 	rebuild()
 	# hand-built lots are built once, outside the rebuilt node (they can be slow to build)
 	if not opts.has("no-handbuilt"):

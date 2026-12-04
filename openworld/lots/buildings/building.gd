@@ -89,8 +89,7 @@ func setup(p_mats: Dictionary, p_opts: Dictionary, cfg: Dictionary) -> void:
 	if cfg.has("at"):
 		at = cfg["at"]
 	else:
-		var ln := String(cfg["lot"])
-		lot = Vector2i(Plan.LETTERS.find(ln[0]), int(ln.substr(1)) - 1)
+		set_lot(String(cfg["lot"]))
 	tone = float(opts.get(bname + "-tone", TONE))
 	_place()
 	for f in _files():
@@ -107,6 +106,11 @@ func setup(p_mats: Dictionary, p_opts: Dictionary, cfg: Dictionary) -> void:
 	set_process(_watch or _shots_dir != "")
 	if _watch:
 		print("[buildings] %s: watching %d files in %s" % [bname, _hash.size(), scene_path.get_base_dir()])
+
+
+## Stand in lot ln ("E2"); the caller places the node (_place) or rebuilds the city, which does.
+func set_lot(ln: String) -> void:
+	lot = Vector2i(Plan.LETTERS.find(ln[0]), int(ln.substr(1)) - 1)
 
 
 ## The lot centre (or the test position): world (x, 0, -d). Heights are absolute.

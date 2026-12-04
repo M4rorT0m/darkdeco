@@ -44,7 +44,7 @@ HALF_C = 30.0       # HALF_CORE
 HALF_TOP = 55.0     # HALF_HEAD
 BODY_LAYER = 2      # PODIUM_LAYER
 TOP_LAYER = 7
-TOP_SPAN = 96.0 + 44.0 + 18.0      # NECK_H + HEAD_H + RADIO_H
+TOP_SPAN = 96.0 + 44.0 + 165.0     # NECK_H + HEAD_H + TOP_MAST_H (the main aerial, top agent)
 
 
 def layer_y(i, gap):
@@ -86,10 +86,11 @@ def views(gap, depth):
         ("down", (0.0, layer_y(5, gap) + EYE, HALF_A + 110.0, 0, 38), "L6 height, lens down the front"),
         ("up", (0.0, layer_y(1, gap) + EYE, HALF_FOOT + 45.0, 0, -42), "from L2 looking up the front"),
         # the top part (THE WATCH), added by the top agent
-        ("top_front", pose_for((0, top0 + 85, 0), 0, 350), "THE WATCH from the south, ~350 m, head height"),
-        ("top_north", pose_for((0, top0 + 85, 0), 180, 350), "THE WATCH from the north, ~350 m"),
-        ("top_east", pose_for((0, top0 + 85, 0), -90, 350), "THE WATCH from the east, ~350 m"),
-        ("top_under", (0.0, layer_y(6, gap) + 20.0, 150.0, 0, -59), "from deck 1's height (L7 + 20), 150 m south, looking up"),
+        ("top_front", pose_for((0, top0 + 170, 0), 0, 520), "THE WATCH and its masts from the south, ~520 m"),
+        ("top_north", pose_for((0, top0 + 170, 0), 180, 520), "THE WATCH and its masts from the north, ~520 m"),
+        ("top_east", pose_for((0, top0 + 170, 0), -90, 520), "THE WATCH and its masts from the east, ~520 m"),
+        ("top_roof", pose_for((0, top0 + 150, 0), 35, 230)[:1] + (top0 + 205,) + pose_for((0, top0 + 150, 0), 35, 230)[2:4] + (14,), "THE WATCH's radio roof from the south-west, above"),
+        ("top_under", (0.0, layer_y(6, gap) + 20.0, 190.0, 0, -56), "from deck 1's height (L7 + 20), 190 m south, looking up"),
         # the body (the cruciform shaft), added by the body agent
         ("body_front", pose_for((0, layer_y(4, gap) + 40, 0), 0, HALF_A + 460), "body: the shaft from the south, ~460 m at L5 + 40"),
         ("body_corner", pose_for((0, layer_y(4, gap) + 40, 0), -45, 600), "body: from the south-east, 45 deg, ~600 m"),
@@ -99,11 +100,17 @@ def views(gap, depth):
         ("front_door", pose_for((0, layer_y(3, gap) + 6.0, -HALF_A), 0, 90), "front: the door from the south, ~90 m, L4 + 6"),
         ("front_door_side", pose_for((0, layer_y(3, gap) + 8.0, -HALF_A), 45, 110), "front: the door from the south-west, ~110 m"),
         ("front_door_far", pose_for((0, layer_y(3, gap) + EYE, -HALF_A), 0, 300, -14), "front: the door and the slot above, 300 m, L4"),
+        ("front_step", (-(W * 0.5 - U0) * 45.0 / F, layer_y(3, gap) + 14.0, HALF_A + 12.0 + 33.0, 0, 15), "front: the doorstep from above the parapet, 45 m south, L4 + 14, lens down"),
         # the foot (foot.gd), added by the foot agent
         ("foot_north", pose_for((0, layer_y(0, gap) + 62, 0), 180, HALF_FOOT + 200), "foot: sally port + autopsy window, ~200 m north"),
         ("foot_west", pose_for((0, layer_y(0, gap) + 62, 0), 90, HALF_FOOT + 200), "foot: coroner's dock + cell slits, from the west"),
         ("foot_east", pose_for((0, layer_y(0, gap) + 62, 0), -90, HALF_FOOT + 200), "foot: prisoner bridge stub + cell slits, from the east"),
         ("foot_yards", pose_for((0, body0 + 30, 0), 225, 330)[:1] + (body0 + 190,) + pose_for((0, body0 + 30, 0), 225, 330)[2:4] + (28,), "foot: podium roof and corner yards from the north-east, above"),
+        ("foot_root_s", pose_for((0, layer_y(0, gap) - 110, 0), 0, HALF_FOOT + 280), "foot: the root's south face (plant), ~280 m"),
+        ("foot_root_e", pose_for((0, layer_y(0, gap) - 110, 0), -60, HALF_FOOT + 280), "foot: the root's south and east faces, ~280 m"),
+        ("foot_root_nw", pose_for((0, layer_y(0, gap) - 110, 0), 135, HALF_FOOT + 280), "foot: the root's north and west faces, ~280 m"),
+        ("foot_apron", pose_for((6, layer_y(0, gap) + 4, HALF_FOOT + 4), 205, 45), "foot: the sally port apron close, ~70 m"),
+        ("foot_dock", pose_for((-HALF_FOOT, layer_y(0, gap) + 6, 0), 110, 60), "foot: the coroner's dock close, ~60 m"),
     ] + decks_views(gap)
 
 

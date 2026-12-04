@@ -22,11 +22,13 @@ const RIM_EDGE := 0.25
 
 ## Per deck: [a, o out from the hood's front (negative: inside the hood), facing] with facing as
 ## an angle in the deck's plane (0 = looking out over the deck, PI/2 = toward +a).
+## They use the deck's gear (decks.gd _gear): one at the fuel pump (+a), one by the crates or the
+## hoist (-a), one at the mouth.
 const CREW := {
-	"s": [[-3.5, -2.0, 0.0], [7.0, 3.5, -1.9], [5.6, 4.2, 1.2]],
-	"e": [[2.5, -1.5, 0.2], [-8.0, 4.5, 1.4]],
-	"n": [[-6.0, -2.2, -0.3], [4.0, 2.5, 2.6], [5.4, 3.4, -0.6]],
-	"w": [[-2.0, 3.0, -0.4], [9.0, -1.8, 3.1]],
+	"s": [[-3.5, -2.0, 0.0], [19.4, 5.1, 1.5708], [-19.1, 9.4, -1.5708]],
+	"e": [[2.5, -1.5, 0.2], [19.4, 5.2, 1.4]],
+	"n": [[-6.0, -2.2, -0.3], [19.4, 5.0, 1.7], [-17.6, 13.0, -1.5708]],
+	"w": [[9.0, -1.8, 3.1], [-19.1, 9.6, -1.4]],
 }
 
 

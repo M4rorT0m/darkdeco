@@ -54,6 +54,30 @@ const LAMP_H := 5.5            ## the lamp block under the cap
 const CAP_H := 1.0
 const GAP := 0.6               ## the dark gap between canopy and pylon
 const PARAPET_T := 0.6
+## round 2: the piers grow out of the wall through a shadow joint, with a blind recess in front
+const JOINT_O := 0.8           ## the joint's depth (o 0..JOINT_O) ...
+const JOINT_IN := 0.6          ## ... and how far it is set in on each side
+const BLIND_X := 19.5          ## |x| of the blind recess in each pier's front (clear of the pylon)
+const BLIND_HW := 0.8
+const BLIND_D := 1.0
+## the house railing on the parapet (detail pass brief)
+const RAIL_GAP := 0.4          ## shadow slot between the parapet's top and the rail
+const RAIL_T := 0.25
+const RAIL_W := 0.35
+const RAIL_BLOCK := 0.5        ## block length, every RAIL_STEP
+const RAIL_STEP := 4.0
+const POST := 0.6              ## the post blocks / lamp standards at the openings
+const STD_H := 3.2             ## lamp standard: post height, then the lit block and a cap
+const STD_LAMP := 0.8
+## furniture on the doorstep (x, o as everywhere here; the axis x -5..5 stays clear)
+const SENTRY := [-8.3, -6.5]               ## x range, against the west pier beside the recess
+const CALLBOX := [-15.7, -14.3, 9.9]       ## x0, x1, o0 (1.4 m square), by the west opening
+const NOTICE := [7.0, 11.0]                ## x range, against the east pier
+const KIOSK := [8.4, 11.4, 9.4, 11.3]      ## x0, x1, o0, o1, against the parapet near the east end
+const BOLLARDS := [-6.0, -3.0, 0.0, 3.0, 6.0]
+const BOLLARD_O := 9.6
+const SOFFIT_SLOTS := [[-12.0, -7.0], [-2.5, 2.5], [7.0, 12.0]]   ## x ranges of the downlight slots
+const SLOT_O := [10.2, 10.8]
 
 var b
 var k
@@ -117,6 +141,20 @@ func _sources() -> void:
 		lamp_srcs.append(Light.area(P(sg * x1, cy, co), Vector3(sg, 0, 0), Vector3(0, 0, ho), Vector3(0, hy, 0), 1.0, 3.5))
 		lamp_srcs.append(Light.area(P(cx, ly0, co), Vector3(0, -1, 0), Vector3(hx, 0, 0), Vector3(0, 0, ho), 1.3, 3.5, Vector2.ZERO, 0.3))
 	srcs.append_array(lamp_srcs)
+	# round 2: the small lights of the doorstep (each lights only the floor round it)
+	var dn := Vector3(0, -1, 0)
+	for sg in [-1.0, 1.0]:
+		var sx: float = sg * (Plan.DOORSTEP_W * 0.5 - POST * 0.5)
+		srcs.append(Light.area(P(sx, Y + STD_H, _step_out() - PARAPET_T * 0.5), dn, Vector3(0.4, 0, 0), Vector3(0, 0, 0.4), 1.1, 2.4, Vector2.ZERO, 0.3))
+	var cbx: float = (float(CALLBOX[0]) + float(CALLBOX[1])) * 0.5
+	srcs.append(Light.area(P(cbx, Y + 3.0, float(CALLBOX[2]) + 0.7), dn, Vector3(0.35, 0, 0), Vector3(0, 0, 0.35), 0.7, 2.2, Vector2.ZERO, 0.3))
+	var nx: float = (float(NOTICE[0]) + float(NOTICE[1])) * 0.5
+	srcs.append(Light.area(P(nx, Y + 1.9, PIER_OUT + 0.5), Vector3(0, 0, 1), Vector3(1.9, 0, 0), Vector3(0, 1.1, 0), 0.8, 2.2))
+	srcs.append(Light.area(P(float(KIOSK[0]) - 0.05, Y + 1.55, (float(KIOSK[2]) + float(KIOSK[3])) * 0.5), Vector3(-1, 0, 0), Vector3(0, 0, 0.65), Vector3(0, 0.6, 0), 0.8, 2.2))
+	for s in SOFFIT_SLOTS:
+		var mx := (float(s[0]) + float(s[1])) * 0.5
+		var hx := (float(s[1]) - float(s[0])) * 0.5
+		srcs.append(Light.area(P(mx, Y + Plan.CANOPY_Y - 0.05, (float(SLOT_O[0]) + float(SLOT_O[1])) * 0.5), dn, Vector3(hx, 0, 0), Vector3(0, 0, 0.3), 0.35, 3.5, Vector2.ZERO, 0.3))
 
 
 func _lamp_y0() -> float:
@@ -222,19 +260,40 @@ func _piers() -> void:
 	var hw := Plan.SLOT_W * 0.5
 	var ew := PKit.EDGE_W
 	var eo := PKit.EDGE_O
+	var ys := y1 - SPLAY_H
+	var jo := JOINT_O
 	for sg in [-1.0, 1.0]:
 		var xa: float = minf(sg * hw, sg * Plan.WING_HALF_W)
 		var xb: float = maxf(sg * hw, sg * Plan.WING_HALF_W)
-		var ys := y1 - SPLAY_H
-		_sbox(xa, xb, y0, ys, 0.0, PIER_OUT, _sh("pier"), 1.5, "sewb")
+		# the neck: the slab grows out of the wing face through a deep shadow joint on both sides
+		_sbox(_mx(sg, hw + JOINT_IN, Plan.WING_HALF_W - JOINT_IN)[0], _mx(sg, hw + JOINT_IN, Plan.WING_HALF_W - JOINT_IN)[1], y0, y1, 0.0, jo, _sh("deep"), 1.5, "ewtb")
+		# the slab, with one tall narrow blind recess in its front (a shadow line echoing the slot)
+		var r0: float = BLIND_X - BLIND_HW
+		var r1: float = BLIND_X + BLIND_HW
+		var pa: Array = _mx(sg, hw, r0)
+		var pb: Array = _mx(sg, r1, Plan.WING_HALF_W)
+		var pc: Array = _mx(sg, r0, r1)
+		_sbox(pa[0], pa[1], y0, ys, jo, PIER_OUT, _sh("pier"), 1.5, "nsewb")
+		_sbox(pb[0], pb[1], y0, ys, jo, PIER_OUT, _sh("pier"), 1.5, "nsewb")
+		_sbox(pc[0], pc[1], y0, ys, jo, PIER_OUT - BLIND_D, _sh("deep"), 1.5, "nsb")
+		# the wing's shadow joint at L4 runs on across the slab's outer front (ties it to the wall)
+		var jy0 := Y - 0.15
+		var jy1 := Y + 0.15
+		for seg in [_mx(sg, Plan.DOORSTEP_W * 0.5, r0), _mx(sg, r1, Plan.WING_HALF_W)]:
+			b.quad(P(seg[0], jy0, PIER_OUT + 0.02), P(seg[1], jy0, PIER_OUT + 0.02), P(seg[1], jy1, PIER_OUT + 0.02), P(seg[0], jy1, PIER_OUT + 0.02), Plan.DEEP, Kit.N_SOUTH)
 		# the top leans back into the wing face (a steep splay): no ledge where the slot goes on
-		_prism_x([Vector2(0.0, ys), Vector2(PIER_OUT, ys), Vector2(0.0, y1)], xa, xb, _sh("pier"), 1.5)
+		_prism_x([Vector2(jo, ys), Vector2(PIER_OUT, ys), Vector2(jo, y1)], xa, xb, _sh("pier"), 1.5)
 		# the lighter edge strips on the two front corners
 		for xe in [xa, xb]:
 			var s := 1.0 if xe == xb else -1.0
 			var ex0: float = minf(xe - s * ew, xe + s * eo)
 			var ex1: float = maxf(xe - s * ew, xe + s * eo)
 			_sbox(ex0, ex1, y0, ys, PIER_OUT - ew, PIER_OUT + eo, _sh("edge"), 1.5)
+
+
+## [min, max] of the |x| range a0..a1 on side sg.
+func _mx(sg: float, a0: float, a1: float) -> Array:
+	return [minf(sg * a0, sg * a1), maxf(sg * a0, sg * a1)]
 
 
 ## A prism along x (x0..x1) of a profile in (o, y) (any winding); faces lying on the wing face
@@ -330,8 +389,168 @@ func _doorstep() -> void:
 	# the splayed bracket under it: from the slab's front edge down to the piers' foot
 	var yb: float = Plan.entry_clear()[2]
 	_prism_x([Vector2(0.0, yb), Vector2(PIER_OUT, yb), Vector2(out, y0), Vector2(0.0, y0)], -hw, hw, _sh("wall"), 1.5)
-	# the parapet along the whole front edge; both ends stay open between it and the pylons
-	_sbox(-hw, hw, Y, Y + Plan.PARAPET_H, out - PARAPET_T, out, _sh("pier"), 0.6, "nsewt")
+	_railing()
+	_furniture()
+
+
+# =====================================================================================
+# the house railing: the parapet, a shadow slot, a light rail on blocks; post blocks / lamp
+# standards on both sides of the two end openings
+# =====================================================================================
+
+func _railing() -> void:
+	var hw := Plan.DOORSTEP_W * 0.5
+	var out := _step_out()
+	var o0 := out - PARAPET_T
+	var px := hw - POST                       # the parapet runs between the two lamp standards
+	var ph := Y + Plan.PARAPET_H
+	_sbox(-px, px, Y, ph, o0, out, _sh("pier"), 0.6, "nstb")
+	# one shallow shadow joint along its outer face
+	b.quad(P(-px, Y + 0.45, out + 0.02), P(px, Y + 0.45, out + 0.02), P(px, Y + 0.65, out + 0.02), P(-px, Y + 0.65, out + 0.02), Plan.DEEP, Kit.N_SOUTH)
+	# the rail on blocks, centred on the parapet
+	var oc := out - PARAPET_T * 0.5
+	var r0 := oc - RAIL_W * 0.5
+	var r1 := oc + RAIL_W * 0.5
+	var ry0 := ph + RAIL_GAP
+	var n := int(ceil(px * 2.0 / RAIL_STEP))
+	for i in range(1, n):
+		var xc := -px + px * 2.0 * float(i) / float(n)
+		_sbox(xc - RAIL_BLOCK * 0.5, xc + RAIL_BLOCK * 0.5, ph, ry0, r0, r1, _sh("pier"), 0.5, "nsew")
+	_sbox(-px, px, ry0, ry0 + RAIL_T, r0, r1, _sh("edge"), 0.6, "nstb")
+	# both ends: a lamp standard at the parapet's corner, a post block against the pylon
+	var top := ry0 + RAIL_T
+	for sg in [-1.0, 1.0]:
+		var sx: Array = _mx(sg, hw - POST, hw)
+		_std(sx[0], sx[1], o0, out)
+		_sbox(sx[0], sx[1], Y, top, PYLON_O[1], PYLON_O[1] + POST, _sh("pier"), 0.5, "nsewt")
+
+
+## A lamp standard: a blunt post, one lit block, a flat cap.
+func _std(x0: float, x1: float, o0: float, o1: float) -> void:
+	var y1 := Y + STD_H
+	_sbox(x0, x1, Y, y1, o0, o1, _sh("pier"), 0.5, "nsewt")
+	var cx := (x0 + x1) * 0.5
+	var co := (o0 + o1) * 0.5
+	var h := STD_LAMP * 0.5
+	_sbox(cx - h, cx + h, y1, y1 + STD_LAMP, co - h, co + h, _lamp_col(Vector3(cx, y1 + h, Z0 + co), h), 0.4, "nsewtb")
+	_sbox(cx - h - 0.1, cx + h + 0.1, y1 + STD_LAMP, y1 + STD_LAMP + 0.25, co - h - 0.1, co + h + 0.1, _sh("pier"), 0.5)
+
+
+## A small glowing block: hottest in its middle.
+func _lamp_col(c: Vector3, h: float) -> Callable:
+	return func(p: Vector3, _n: Vector3) -> Color:
+		var r := clampf((p - c).length() / (h * 1.7), 0.0, 1.0)
+		return Plan.LIT_HOT.lerp(Plan.LIT, r)
+
+
+# =====================================================================================
+# furniture on the doorstep (plain closed boxes; heavier toward the ends, the axis kept clear)
+# =====================================================================================
+
+func _furniture() -> void:
+	var sh := _sh("pier")
+	# west: the sentry box beside the doors, a bench against the pier, the call box by the opening
+	_sentry()
+	_bench(-12.8, -8.9)
+	_callbox()
+	# east: the notice case against the pier, a bench against the pylon, the news kiosk
+	_notices()
+	_sbox(12.3, 13.0, Y, Y + 0.35, 4.4, 4.9, sh, 0.5)
+	_sbox(12.3, 13.0, Y, Y + 0.35, 6.3, 6.8, sh, 0.5)
+	_sbox(12.2, 13.0, Y + 0.35, Y + 0.55, 4.2, 6.9, sh, 0.5)
+	_kiosk()
+	# a row of bollards across the front of the axis
+	for x in BOLLARDS:
+		_sbox(float(x) - 0.3, float(x) + 0.3, Y, Y + 0.9, BOLLARD_O - 0.3, BOLLARD_O + 0.3, sh, 0.5, "nsewt")
+
+
+## A bench against the pier fronts (o = PIER_OUT), x0..x1: two blocks and a seat slab.
+func _bench(x0: float, x1: float) -> void:
+	var sh := _sh("pier")
+	var o0 := PIER_OUT
+	_sbox(x0 + 0.3, x0 + 0.8, Y, Y + 0.35, o0 + 0.1, o0 + 0.6, sh, 0.5)
+	_sbox(x1 - 0.8, x1 - 0.3, Y, Y + 0.35, o0 + 0.1, o0 + 0.6, sh, 0.5)
+	_sbox(x0, x1, Y + 0.35, Y + 0.55, o0, o0 + 0.7, sh, 0.5)
+
+
+func _sentry() -> void:
+	var x0: float = SENTRY[0]
+	var x1: float = SENTRY[1]
+	var o0 := PIER_OUT
+	var o1 := PIER_OUT + 1.8
+	var h := 2.8
+	_sbox(x0, x1, Y, Y + h, o0, o1, _sh("pier"), 0.5, "sewt")
+	# its open front: a dark doorway, the cabin's roof slab overhanging
+	b.quad(P(x0 + 0.35, Y, o1 + 0.02), P(x1 - 0.35, Y, o1 + 0.02), P(x1 - 0.35, Y + 2.2, o1 + 0.02), P(x0 + 0.35, Y + 2.2, o1 + 0.02), Plan.DEEP, Kit.N_SOUTH)
+	_sbox(x0 - 0.2, x1 + 0.2, Y + h, Y + h + 0.3, o0, o1 + 0.3, _sh("pier"), 0.5)
+
+
+func _callbox() -> void:
+	var x0: float = CALLBOX[0]
+	var x1: float = CALLBOX[1]
+	var o0: float = CALLBOX[2]
+	var o1 := o0 + 1.4
+	var h := 3.0
+	_sbox(x0, x1, Y, Y + h, o0, o1, _sh("pier"), 0.5, "nsewt")
+	# one small lit pane on the side toward the doors and on the street side
+	var pane := func(p: Vector3, _n: Vector3) -> Color:
+		return Plan.LIT_HOT.lerp(Plan.LIT, clampf((p.y - Y - 1.9) / 0.6, 0.0, 1.0))
+	b.quad(P(x0 + 0.4, Y + 1.9, o0 - 0.02), P(x1 - 0.4, Y + 1.9, o0 - 0.02), P(x1 - 0.4, Y + 2.5, o0 - 0.02), P(x0 + 0.4, Y + 2.5, o0 - 0.02), pane, Kit.N_NORTH)
+	b.quad(P(x0 + 0.4, Y + 1.9, o1 + 0.02), P(x1 - 0.4, Y + 1.9, o1 + 0.02), P(x1 - 0.4, Y + 2.5, o1 + 0.02), P(x0 + 0.4, Y + 2.5, o1 + 0.02), pane, Kit.N_SOUTH)
+	# the lamp block on top under a cap
+	var cx := (x0 + x1) * 0.5
+	var co := (o0 + o1) * 0.5
+	_sbox(cx - 0.35, cx + 0.35, Y + h, Y + h + 0.6, co - 0.35, co + 0.35, _lamp_col(P(cx, Y + h + 0.3, co), 0.35), 0.4, "nsewb")
+	_sbox(cx - 0.55, cx + 0.55, Y + h + 0.6, Y + h + 0.85, co - 0.55, co + 0.55, _sh("pier"), 0.5)
+
+
+func _notices() -> void:
+	var x0: float = NOTICE[0]
+	var x1: float = NOTICE[1]
+	var o0 := PIER_OUT
+	var o1 := PIER_OUT + 0.45
+	var g0 := Y + 0.8
+	var g1 := g0 + 2.2
+	var sh := _sh("pier")
+	# two legs, the case, its hood
+	_sbox(x0 + 0.3, x0 + 0.6, Y, g0, o0, o1 - 0.05, sh, 0.5)
+	_sbox(x1 - 0.6, x1 - 0.3, Y, g0, o0, o1 - 0.05, sh, 0.5)
+	_sbox(x0, x1, g0 - 0.2, g1 + 0.2, o0, o1, sh, 0.5, "sewtb")
+	_sbox(x0 - 0.25, x1 + 0.25, g1 + 0.2, g1 + 0.45, o0, o1 + 0.5, sh, 0.5)
+	# clean warm glass, brighter at the bottom, and the few posted bills on it (flat, dark)
+	var gl := func(p: Vector3, _n: Vector3) -> Color:
+		var t := clampf((p.y - g0) / (g1 - g0), 0.0, 1.0)
+		return Color("#e8a85e").lerp(Color("#a86a36"), t)
+	_face(P(x0 + 0.15, g0, o1 + 0.02), Vector3(x1 - x0 - 0.3, 0, 0), Vector3(0, g1 - g0, 0), Kit.N_SOUTH, gl, 0.6)
+	var bill := Color("#4a3522")
+	for r in [[0.35, 1.3, 0.35, 1.9], [1.55, 2.45, 0.25, 1.35], [1.55, 2.45, 1.5, 2.0], [2.75, 3.65, 0.45, 1.85]]:
+		var a := x0 + float(r[0])
+		var c := x0 + float(r[1])
+		b.quad(P(a, g0 + float(r[2]), o1 + 0.04), P(c, g0 + float(r[2]), o1 + 0.04), P(c, g0 + float(r[3]), o1 + 0.04), P(a, g0 + float(r[3]), o1 + 0.04), bill, Kit.N_SOUTH)
+	b.quad(P(x0 + 0.15, g0 + 1.05, o1 + 0.05), P(x1 - 0.15, g0 + 1.05, o1 + 0.05), P(x1 - 0.15, g0 + 1.17, o1 + 0.05), P(x0 + 0.15, g0 + 1.17, o1 + 0.05), Color("#3a2716"), Kit.N_SOUTH)
+
+
+## The news kiosk against the parapet near the east opening: a closed cabin, a roof slab, its lit
+## serving front toward the doors (west) with a counter, NEWS in small lit letters.
+func _kiosk() -> void:
+	var x0: float = KIOSK[0]
+	var x1: float = KIOSK[1]
+	var o0: float = KIOSK[2]
+	var o1: float = KIOSK[3]
+	var h := 2.5
+	var sh := _sh("pier")
+	_sbox(x0, x1, Y, Y + h, o0, o1, sh, 0.5, "nsewt")
+	_sbox(x0 - 0.45, x1 + 0.3, Y + h, Y + h + 0.3, o0 - 0.4, o1 + 0.05, sh, 0.5)
+	_sbox(x0 + 0.2, x1 - 0.2, Y + h + 0.3, Y + h + 0.95, o0, o1 - 0.3, _sh("deep"), 0.5, "nsewt")
+	Letters.emit(b, "NEWS", P((x0 + x1) * 0.5, Y + h + 0.42, o0 - 0.03), Vector3(0, 0, -1), 0.42, Plan.LIT_HOT, {"wide": 1.1})
+	Letters.emit(b, "NEWS", Vector3(x0 + 0.18, Y + h + 0.42, Z0 + (o0 + o1) * 0.5), Vector3(-1, 0, 0), 0.42, Plan.LIT_HOT, {"wide": 1.1})
+	# the lit opening on the west side, and a counter ledge under it
+	var ya := Y + 0.95
+	var yb := Y + 2.15
+	var hot := func(p: Vector3, _n: Vector3) -> Color:
+		return Plan.LIT_HOT.lerp(Color("#d8944c"), clampf((p.y - ya) / (yb - ya), 0.0, 1.0))
+	b.quad(Vector3(x0 - 0.02, ya, Z0 + o0 + 0.3), Vector3(x0 - 0.02, ya, Z0 + o1 - 0.3), Vector3(x0 - 0.02, yb, Z0 + o1 - 0.3), Vector3(x0 - 0.02, yb, Z0 + o0 + 0.3), hot, Kit.N_WEST)
+	_sbox(x0 - 0.45, x0, ya - 0.18, ya, o0 + 0.2, o1 - 0.2, sh, 0.5)
 
 
 # =====================================================================================
@@ -360,6 +579,27 @@ func _canopy() -> void:
 		# the middle piece's flank faces into the notch
 		var xf: float = sg * nx0
 		_face(P(xf, y0, no0), Vector3(0, 0, no1 - no0), Vector3(0, y1 - y0, 0), Vector3(sg, 0, 0), sh, 1.2)
+	# one thin shadow joint along the front edge, under the letters
+	b.quad(P(-cw, y0 + 0.3, out + 0.02), P(cw, y0 + 0.3, out + 0.02), P(cw, y0 + 0.55, out + 0.02), P(-cw, y0 + 0.55, out + 0.02), Plan.DEEP, Kit.N_SOUTH)
+	# recessed downlight slots in the soffit: a dark frame, the lit slot, a warm falloff round it
+	var sa: float = SLOT_O[0]
+	var sb: float = SLOT_O[1]
+	for s in SOFFIT_SLOTS:
+		var xa := float(s[0])
+		var xb := float(s[1])
+		b.quad(P(xa - 0.2, y0 - 0.01, sa - 0.2), P(xb + 0.2, y0 - 0.01, sa - 0.2), P(xb + 0.2, y0 - 0.01, sb + 0.2), P(xa - 0.2, y0 - 0.01, sb + 0.2), Plan.DEEP, Kit.N_DOWN)
+		b.quad(P(xa, y0 - 0.02, sa), P(xb, y0 - 0.02, sa), P(xb, y0 - 0.02, sb), P(xa, y0 - 0.02, sb), Plan.LIT_HOT, Kit.N_DOWN)
+	if LIGHT_ON:
+		var sk := func(p: Vector3) -> float:
+			var v := 0.0
+			for s in SOFFIT_SLOTS:
+				var dx := maxf(maxf(float(s[0]) - p.x, p.x - float(s[1])), 0.0)
+				var dz := maxf(maxf(Z0 + sa - p.z, p.z - Z0 - sb), 0.0)
+				var d := Vector2(dx, dz).length()
+				if d > 0.2:
+					v = maxf(v, 0.45 * _smooth(1.0 - (d - 0.2) / 2.2))
+			return v
+		_wash(P(-14.0, y0 - 0.03, sa - 3.0), Vector3(28.0, 0, 0), Vector3(0, 0, sb - sa + 6.0), 56, 14, Plan.LIT, sk, 0.6)
 	# the house name on the front edge: lit strokes, a soft wash round them on the stone
 	var base_y := y0 + (CANOPY_T - NAME_H) * 0.5
 	var opts := {"wide": 1.12, "track": 0.28}

@@ -337,3 +337,32 @@ static func top_head_y1() -> float:
 
 static func top_apex_y() -> float:
 	return top_head_y1() + TOP_RADIO_H
+
+
+## The radio roof (round 2): the main aerial's flat top stands TOP_MAST_H above the head's roof
+## (off the axis, on the radio block's north-west), the second one TOP_MAST2_H (south-east of the
+## block). The main mast's top is the building's real apex (top_mast_y()).
+const TOP_MAST_H := 165.0
+const TOP_MAST2_H := 100.0
+
+
+static func top_mast_y() -> float:
+	return top_head_y1() + TOP_MAST_H
+
+
+## ---- the depot (regions/depot.gd): the broad base either side of the tower (massing trial) ----
+## A block on the neighbouring lot on each side (the lot pitch is LOT + the 30 m side canyon),
+## ground_y() .. depot_y(), and a bridge building over each side canyon from the wing's end face.
+const DEPOT_LAYER := 3         ## L4: the depot blocks' roofs (the door's layer)
+const LINK_LAYER := 2          ## L3: the underside of the bridge buildings over the side canyons
+const DEPOT_X0 := 90.0         ## a block's inner face: LOT / 2 + the 30 m side canyon
+const DEPOT_X1 := 210.0        ## ... and its outer face (one whole lot)
+const DEPOT_HALF_D := 58.0
+
+
+static func depot_y() -> float:
+	return OpenPlan.layer_y(DEPOT_LAYER)
+
+
+static func link_y0() -> float:
+	return OpenPlan.layer_y(LINK_LAYER)

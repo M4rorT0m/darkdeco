@@ -22,13 +22,16 @@ const SHADOW_MUL := Vector3(0.8, 0.82, 0.86)
 const RIM_EDGE := 0.25
 
 ## [x, o, yaw, kind]
+## (round 2: they use the doorstep's furniture, police/regions/front.gd _furniture())
 const FIGURES := [
-	[-5.5, 1.3, 0.0, "officer"], [5.5, 1.3, 0.0, "officer"],
+	[-7.4, 6.4, 0.0, "officer"],      # the officer in front of the sentry box
+	[5.4, 1.3, 0.0, "officer"],       # the second officer beside the doors
 	[1.6, 3.4, PI, "man"],            # going in
 	[-2.2, 6.2, 0.35, "light"],       # coming out
-	[-15.5, 9.5, 1.5708, "man"],      # arriving from the west end
-	[9.6, 8.2, 1.2, "man"], [11.0, 8.9, -1.9, "light"],   # a pair talking
-	[-9.5, 11.0, 0.15, "man"],        # alone at the parapet, looking out
+	[-15.0, 9.1, 0.0, "man"],         # at the call box
+	[9.0, 5.5, PI, "light"],          # reading the notices
+	[7.4, 10.3, 1.5708, "man"],       # waiting at the news kiosk
+	[-10.8, 5.6, 0.25, "man"],        # by the west bench
 ]
 
 

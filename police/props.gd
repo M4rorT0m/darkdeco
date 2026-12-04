@@ -17,7 +17,8 @@ const Plan = preload("res://police/plan.gd")
 static func cruiser(b, k, at: Vector3, yaw: float) -> void:
 	var l: float = Plan.CRUISER_L
 	var w: float = Plan.CRUISER_W
-	var hs := Callable(Props_hull.new(), "col")
+	var hull := Props_hull.new()          # kept alive for the whole call (a Callable does not hold it)
+	var hs := Callable(hull, "col")
 	# the body: low and long, lifted a little off the floor (it hovers when parked: a dark gap)
 	_obox(b, at, yaw, -l * 0.5, l * 0.5, 0.25, 0.95, -w * 0.5 + 0.15, w * 0.5 - 0.15, hs)
 	# the two side pods (the drive housings): short blunt boxes along the flanks, a bit lower
@@ -37,7 +38,8 @@ static func cruiser(b, k, at: Vector3, yaw: float) -> void:
 static func wagon(b, k, at: Vector3, yaw: float) -> void:
 	var l := 11.0
 	var w := 3.2
-	var hs := Callable(Props_hull.new(), "col")
+	var hull := Props_hull.new()          # kept alive for the whole call (a Callable does not hold it)
+	var hs := Callable(hull, "col")
 	# the blind body (the cell box), the rear 8 m, full height
 	_obox(b, at, yaw, -l * 0.5, l * 0.5 - 3.0, 0.35, 3.4, -w * 0.5, w * 0.5, hs)
 	# the cab: lower, at the nose

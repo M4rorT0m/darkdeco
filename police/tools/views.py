@@ -230,5 +230,31 @@ def main():
         subprocess.run([sys.executable, POST, out, a.agent, a.post])
 
 
+# ---- depot_e: THE HOLDING HOUSE (the east flank), added by the depot_e agent ----
+def depot_e_views(gap):
+    y1 = layer_y(0, gap)
+    y3 = layer_y(2, gap)
+    y4 = layer_y(3, gap)
+    yard = pose_for((190, y3 + 10, 0), -30, 210)
+    terr = pose_for((64, y4 + 2, 0), -62, 75)
+    return [
+        ("depot_e_south", pose_for((140, y1 + 95, 0), 0, 540), "depot_e: the east flank from the south, ~540 m"),
+        ("depot_e_corner", pose_for((130, y1 + 90, 0), -40, 560), "depot_e: from the south-east, 40 deg, ~560 m"),
+        ("depot_e_east", pose_for((150, y1 + 60, 0), -90, 470), "depot_e: from the east, ~470 m"),
+        ("depot_e_north", pose_for((140, y1 + 60, 0), 180, 470), "depot_e: from the north, ~470 m"),
+        ("depot_e_dock", pose_for((150, y1 + 13, -50), 0, 95, 2), "depot_e: the intake dock at L1, ~80 m"),
+        ("depot_e_terrace", (terr[0], y4 + 26, terr[2], terr[3], 20), "depot_e: the L4 terrace by the police door"),
+        ("depot_e_yard", (yard[0], y3 + 130, yard[2], yard[3], 30), "depot_e: the yard and the stores from above, south-east"),
+        ("depot_e_canyon", pose_for((76, y1 + 108, -20), 0, 140), "depot_e: the covered canyon, the bridge and the intake"),
+    ]
+
+
+_views_before_depot_e = views
+
+
+def views(gap, depth):   # noqa: F811 (appends the depot_e views)
+    return _views_before_depot_e(gap, depth) + depot_e_views(gap)
+
+
 if __name__ == "__main__":
     main()

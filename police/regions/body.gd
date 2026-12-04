@@ -350,7 +350,11 @@ func _post(side: String, i: int, ly: float) -> void:
 	if ly > y0 + 0.01:
 		fbox(side, -hs, hs, ob, e, ly - LEDGE_T, ly, k.pier(), true, true)
 	# (L3: the podium's roof is the slot's floor; the podium is flush with the wing ends)
-	_house_rail(side, -hs, hs, e, fl, true, true)
+	# the depot's roof terrace continues the L4 ledge on the east and west wings: no rail across
+	# the route from the police door onto it
+	var onto_depot := i == Plan.DEPOT_LAYER and (side == "e" or side == "w") and Plan.flank_on(side)
+	if not onto_depot:
+		_house_rail(side, -hs, hs, e, fl, true, true)
 	# the door (and transom)
 	var dw := POST_W if north else DOOR_W
 	var dh := POST_H if north else DOOR_H
@@ -405,7 +409,8 @@ func _post(side: String, i: int, ly: float) -> void:
 		Paint.spill(b, _w3(side, s * hs, ob, fl), on * Plan.SLOT_DEPTH, Vector3(0, POST_SPILL_H, 0), 5, 20, cn, srcs, 0.05)
 	# the ledge's floor and the parapet's inner face
 	Paint.spill(b, _w3(side, -hs, ob, fl), tn * Plan.SLOT_W, on * (Plan.SLOT_DEPTH - PARAPET_T), 12, 5, Vector3.UP, srcs, 0.04)
-	Paint.spill(b, _w3(side, -hs, e - PARAPET_T, fl), tn * Plan.SLOT_W, Vector3(0, Plan.PARAPET_H, 0), 12, 2, -on, srcs, 0.04)
+	if not onto_depot:
+		Paint.spill(b, _w3(side, -hs, e - PARAPET_T, fl), tn * Plan.SLOT_W, Vector3(0, Plan.PARAPET_H, 0), 12, 2, -on, srcs, 0.04)
 
 
 ## The numerals' relief: the slot's dark stone a shade lighter, lit only by the door's light.

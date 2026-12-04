@@ -1,14 +1,17 @@
 extends "res://backdrop/base.gd"
-## OCTAGON: a slender, upright needle with chamfered corners, the tallest of the five.
+## OCTAGON: the slimmest and the tallest of the five: a narrow chamfered shaft (38 m across)
+## that ends in a blunt, stepped, flat-topped crown, like a telescope pulled out.
 ##
-## FORM (all closed convex prisms round x 0, d 0):
+## FORM (all closed convex solids round x 0, d 0):
 ##   foot     ground .. L1 + BASE_H: the plain chamfered shaft (H, CH), no relief, no windows.
 ##   shaft A  L1 .. L7 at half width H: on each of the four main faces one central recessed
 ##            CHANNEL (CHANNEL_W wide, RECESS deep) between two broad flat PIERS whose fronts are
 ##            the main face; a plain HEAD band (full outline) closes it under L7.
-##   shaft B  L7 .. L8, set in to half width H_B (same chamfer proportion), the same channel and
-##            piers, a head band under the main roof at L8.
-##   cap      three plain chamfered steps above L8, then a short thin mast.
+##   shaft B  L7 .. L8, set in to half width H_B, the same channel and piers, a head band under
+##            the main roof at L8.
+##   crown    four plain eight-sided DRUMS above L8 telescoping in (each clearly narrower and a
+##            bit shorter than the one below, all flat-topped, the last a small cap), then one
+##            short thin plain MAST on the cap. No sloped faces.
 ##   The four chamfer faces stay plain stone (a value between WALL and WALL_X); a thin lighter
 ##   edge strip runs where each chamfer face meets a main face (8 per shaft). The piers carry
 ##   edge strips along the channel.
@@ -16,14 +19,19 @@ extends "res://backdrop/base.gd"
 ## LIGHT: four short lit strips (LIGHTS) on the south, east and west faces at different heights;
 ##   the north face stays fully dark. No lit crown.
 
-const H := 30.0              ## shaft A half width (footprint 60 m)
-const CH := 9.0              ## its chamfer
-const H_B := 27.0            ## shaft B half width (set in at L7)
-const CH_B := 8.1
-const RECESS := 2.6          ## channel floor behind the pier fronts
-const CHANNEL_W := 7.0
-const RUN_W := 2.6
-const SLIT_W := 1.3          ## the narrow deep slit splitting each broad pier
+const H := 19.0              ## shaft A half width (footprint 38 m)
+const CH := 6.6              ## its chamfer (> 2 x RECESS, so the core keeps its own chamfer)
+const H_B := 16.5            ## shaft B half width (set in at L7)
+const CH_B := 5.8
+const RECESS := 2.2          ## channel floor behind the pier fronts
+const CHANNEL_W := 6.0
+const RUN_W := 2.4
+const SLIT_W := 1.2          ## the narrow deep slit splitting each broad pier
+## The crown over L8: drums [half width, height], telescoping in, then the mast.
+const DRUMS := [[14.0, 21.0], [11.5, 17.0], [9.0, 13.0], [6.8, 9.0]]
+const SINK := 0.5            ## each crown part sinks this far into the part under it
+const MAST_W := 0.5          ## half width of the mast
+const MAST_H := 15.0         ## the mast above the cap
 const BASE_H := 8.0          ## the foot runs up past L1 as a plain base band
 const HEAD_A := 10.0         ## head band of shaft A under L7
 const HEAD_B := 8.0          ## head band of shaft B under L8
@@ -57,15 +65,13 @@ func build(p_b) -> void:
 	prism(chamfered(H_B, CH_B), y8 - HEAD_B, y8, outer, true, true)
 	_chamfer_edges(H_B, CH_B, y7, y8, false)
 
-	# ---- cap: three plain chamfered steps and a short thin mast
-	var steps := [[21.0, 13.0], [15.5, 11.0], [10.0, 9.0]]
+	# ---- crown: plain drums telescoping in, flat-topped, and a short mast on the cap
 	var y := y8
-	for s in steps:
-		var h: float = s[0]
-		prism(chamfered(h, h * 0.3), y, y + float(s[1]), plain, true, false)
+	for s in DRUMS:
+		var hd: float = s[0]
+		prism(chamfered(hd, hd * CH_B / H_B), y - SINK, y + float(s[1]), plain, true, true)
 		y += float(s[1])
-	block(1.4, 1.4, y, y + 8.0, plain, true, false)
-	block(0.5, 0.5, y + 8.0, y8 + 76.0, plain, true, false)
+	block(MAST_W, MAST_W, y - SINK, y + MAST_H, plain, true, true)
 
 
 # -------------------------------------------------------------------------------------------

@@ -6,12 +6,18 @@ extends RefCounted
 ## light (a handful of tall lit strips per building, most faces fully dark), so they sit back.
 ## Statics only; every other script of the scene preloads this file.
 ##
-## The five (one file each in backdrop/buildings/, modelled round x 0, d 0, front = SOUTH face):
-##   works      a squat, heavy works block with buttress piers and roof tanks        top L5
-##   slab       a broad thin slab, ribbed full height, stepped parapet               top L6
-##   octagon    a slender tower with chamfered corners and a small lantern cap       top L8 + cap
-##   twin       two slim shafts of unequal height on a shared lower block            top L7 / L6
-##   ziggurat   a square tower that steps in four times                              top L6 + steps
+## The five (reshaped 2026-12-04 for more variety in roof and size; one file each in backdrop/buildings/, modelled round x 0, d 0, front = SOUTH face):
+##   works      a low, heavy works hall (90 x 112 m): a round barrel roof whose gable
+##              ends face south / north, two chimney stacks of unequal height      crown L3 + 72, stack L3 + 182
+##   slab       a broad thin slab (110 x 26 m): the top steps up to the east end
+##              in three steps and ends in a blade fin                             steps to L6 - 6, fin L6 + 48
+##   octagon    the slimmest and tallest (38 m, chamfered corners): a blunt crown
+##              of four drums telescoping in to a flat cap, a short mast           L8 + 75
+##   twin       THE GATE: two shafts on a lower block, joined by a heavy lintel,
+##              a 48 x 164 m opening right through (L2 .. L4), a flat bar roof    L5 + 12
+##   ziggurat   the biggest mass (112 m square base): two heavy setbacks with
+##              clean edges, a plain terrace and one broad flat stele on top       L4 + 56
+## The five must keep five different outlines and sizes: no two share a roof shape.
 ##
 ## TWO WAYS TO SEE THEM
 ##   the lineup   scene "backdrop" (backdrop/scene.gd): all five in a row along x, SLOT_PITCH

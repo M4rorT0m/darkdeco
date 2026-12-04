@@ -41,6 +41,7 @@ var yaw := 0.0
 var phase := 0.0
 var gait := 1.0              ## current gait amount (0 stand .. 1 walk .. 1.3 run)
 var concept_pose := {}       ## {pos, yaw, phase}
+var fall_reset_y := -30.0     ## World scenes can place walkable floors below the default origin.
 var _test: Array = []        ## [[PackedStringArray actions, end_time], ...]
 var _test_t := 0.0
 var _test_step := -1
@@ -160,7 +161,7 @@ func _physics_process(delta: float) -> void:
 	var before := global_position
 	move_and_slide()
 	# fell off the world (should not happen with the nav colliders): respawn
-	if global_position.y < -30.0:
+	if global_position.y < fall_reset_y:
 		global_position = concept_pose["pos"]
 		velocity = Vector3.ZERO
 	var moved := global_position - before

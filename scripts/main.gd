@@ -51,6 +51,7 @@ const SCENES := {
 	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
 	"station": "res://station/scene.gd",   ## WIP: a broad department store (MERIDIAN) with a train station at its foot, free fly (menu, no key)
 	"powerplant": "res://powerplant/scene.gd",   ## WIP: the power plant, a megastructure on the outskirts, free fly (menu, no key)
+	"mailyard": "res://mailyard/scene.gd",   ## blockout: the Mail Yard, the air-mail complex outside the city, free fly (menu, no key)
 	"station_hall": "res://station_hall/scene.gd",   ## WIP: inside STATION WEST, walkable, a rail camera (menu, no key)
 }
 const SCENE_KEYS := ["speeder", "rooftops", "undercity", "bank", "casino", "cornertest", "openworld"]   ## keys 1-7; every scene is in the menu (M)
@@ -74,6 +75,7 @@ const SCENE_INFO := {
 	"backdrop": ["world", "Five plain background buildings in a row, free fly"],
 	"station": ["world", "MERIDIAN: a department store, a train station at its foot"],
 	"powerplant": ["world", "The power plant: a megastructure on the outskirts"],
+	"mailyard": ["world", "The Mail Yard blockout: plain boxes at true size"],
 	"cornertest": ["dev", "Scene 1 as closed solids, a travelling camera"],
 	"cornertest_b": ["dev", "Spike: the junction as solids, a hand-over camera"],
 	"charsheet": ["dev", "The detective's character sheet"],

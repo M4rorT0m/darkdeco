@@ -11,14 +11,13 @@ const PITCH_RATE := 85.0 * PI / 180.0
 const ROLL_MIN_RATE := 90.0 * PI / 180.0
 const ROLL_MAX_RATE := 130.0 * PI / 180.0
 const ROLL_RESPONSE := 8.0
-const MOUSE_SAMPLE_HOLD := 0.08
-const LEVEL_RESPONSE := 9.0
-const LEVEL_RATE := 240.0 * PI / 180.0
+const INPUT_GRACE := 0.65
+const LEVEL_FADE := 0.45
+const AIM_CATCHUP := 1.2
+const LEVEL_RESPONSE := 2.8
 const AIM_LEAD_SECONDS := 0.6
 
 var _upright := true
-var _mouse_idle := 10.0
-var _pitch_idle := 10.0
 
 
 func setup(world, opts: Dictionary) -> void:
@@ -32,18 +31,6 @@ func upright_flight() -> bool:
 
 func hover_leveling() -> float:
 	return _hover_level_strength if upright_flight() else super.hover_leveling()
-
-
-func reset_at_dock() -> void:
-	_mouse_idle = 10.0
-	_pitch_idle = 10.0
-	super.reset_at_dock()
-
-
-func reset_attitude() -> void:
-	_mouse_idle = 10.0
-	_pitch_idle = 10.0
-	super.reset_attitude()
 
 
 func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> void:
@@ -67,9 +54,6 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 		return
 	_aim_frame = (Basis(turn.normalized(), turn.length()) * frame).orthonormalized()
 	if is_flying():
-		_mouse_idle = 0.0
-		if absf(motion.y) > 0.000001:
-			_pitch_idle = 0.0
 		_note_manual_steering()
 		_hover_active = false
 		if _flight_ready:
@@ -120,62 +104,41 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 	if not _flight_ready:
 		_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 		_flight_ready = true
-	_mouse_idle += delta
-	_pitch_idle += delta
-	var target := _limited_maneuver_target(aim_basis())
+	var target := aim_basis()
 	var rolling := absf(roll_input) > 0.001
-	# Only active roll/pitch manoeuvres suspend assistance. The tiny mouse hold
-	# bridges event sampling, not an intentional post-release waiting period.
-	var assist := not rolling and _pitch_idle >= MOUSE_SAMPLE_HOLD
-	var quiet := _mouse_idle >= MOUSE_SAMPLE_HOLD
-	if assist:
-		roll.rate = 0.0  # No extra tilt from coasting after the roll key is released.
+	if rolling:
+		_note_manual_steering()
+		_hover_active = false
 	else:
-		_step_manual_roll(delta, roll_input)
+		_steering_idle += delta
+	_step_manual_roll(delta, roll_input)
 	var bank := Basis(Vector3.BACK, roll.angle + _visual_bank)
+	var catchup := _flight_frame.get_rotation_quaternion().angle_to(target.get_rotation_quaternion()) > deg_to_rad(3.0)
+	var strength := smoothstep(INPUT_GRACE, INPUT_GRACE + LEVEL_FADE, _steering_idle)
+	if catchup and _steering_idle < AIM_CATCHUP:
+		strength = 0.0
+	_hover_level_strength = strength
+	if strength > 0.0:
+		# Recover the COMBINED attitude. Half a loop plus half a roll can already
+		# be upright; separately zeroing pitch and axial roll would tip it over.
+		if not _hover_active:
+			_hover_heading = Dynamics.horizontal_heading(_flight_frame, _level_heading)
+		var combined := target * bank
+		var level := Basis(Vector3.UP, _hover_heading)
+		target = (combined.slerp(level, 1.0 - exp(-LEVEL_RESPONSE * strength * delta)) * bank.inverse()).orthonormalized()
+	else:
+		target = _limited_maneuver_target(target)
+	_hover_active = strength > 0.0
+	_aim_frame = target
+	_store_aim_angles()
 	var previous := _flight_frame
 	var turn := _local_turn(previous * bank, target * bank)
 	var blend := minf(1.0 - exp(-4.0 * delta), _turn_fraction(turn, delta))
+	# Idle assistance may restore an inverted body without inheriting the slow
+	# high-speed yaw cap. It never limits deliberate input through a manoeuvre.
+	if strength > 0.0 and turn.length() > 0.00001:
+		blend = minf(1.0 - exp(-4.0 * delta), maxf(blend, PITCH_RATE * strength * delta / turn.length()))
 	var proposed := previous.slerp(target, blend).orthonormalized()
-	_hover_level_strength = 1.0 if assist else 0.0
-	if assist:
-		var combined := proposed * bank
-		var recovered: Basis
-		if quiet:
-			var course := Dynamics.horizontal_heading(combined, _level_heading)
-			if not _hover_active:
-				_hover_heading = course
-			else:
-				# Retain legitimate rate-limited yaw tracking, while keeping a fixed
-				# recovery course through near-vertical quaternion interpolation.
-				var before_course := Dynamics.horizontal_heading(previous, course)
-				_hover_heading += wrapf(course - before_course, -PI, PI)
-			var level := Basis(Vector3.UP, _hover_heading)
-			var error := _local_turn(combined, level).length()
-			var amount := 1.0 - exp(-LEVEL_RESPONSE * delta)
-			if error > 0.00001:
-				amount = minf(amount, LEVEL_RATE * delta / error)
-			recovered = combined.slerp(level, amount).orthonormalized()
-			# Cancel queued tilt; retain only pending yaw at the normal steering
-			# rate. Applying a second slow aim filter would delay recovery again.
-			var aim_course := Dynamics.horizontal_heading(target, course)
-			var lead := clampf(wrapf(aim_course - course, -PI, PI), -_yaw_rate_limit() * AIM_LEAD_SECONDS, _yaw_rate_limit() * AIM_LEAD_SECONDS)
-			target = Basis(Vector3.UP, lead) * recovered * bank.inverse()
-		else:
-			# Normal horizontal steering must not lock a released bank. Right the
-			# actual combined pose around its nose, retaining the curve's small lean.
-			var up := Vector3.UP - combined.z * combined.z.dot(Vector3.UP)
-			var correction := Basis.IDENTITY
-			if up.length_squared() > 0.0025:
-				up = up.normalized().rotated(combined.z, _visual_bank)
-				var error := combined.y.signed_angle_to(up, combined.z)
-				correction = Basis(combined.z, clampf(error * (1.0 - exp(-LEVEL_RESPONSE * delta)), -LEVEL_RATE * delta, LEVEL_RATE * delta))
-			recovered = correction * combined
-			target = correction * target
-		proposed = (recovered * bank.inverse()).orthonormalized()
-	_hover_active = assist and quiet
-	_aim_frame = target.orthonormalized()
-	_store_aim_angles()
 	var pivot_world := to_global(BODY_PIVOT)
 	if proposed.z.distance_squared_to(previous.z) < 0.000000000001 or _flight_pose_clear(proposed, pivot_world):
 		_flight_frame = proposed
@@ -191,8 +154,8 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 	var forward_speed := maxf(0.0, velocity.dot(-_flight_frame.z))
 	var moving := smoothstep(0.0, 30.0, _motion_speed * 3.6)
 	var curve_bank := clampf(atan2(local_rate.y * forward_speed, GRAVITY), -CURVE_BANK, CURVE_BANK) * moving
-	var desired_bank := 0.0 if assist and quiet else curve_bank - command.x * deg_to_rad(5.0)
-	_visual_bank = lerpf(_visual_bank, desired_bank, 1.0 - exp(-(LEVEL_RESPONSE if assist and quiet else 4.0) * delta))
+	var desired_bank := (curve_bank - command.x * deg_to_rad(5.0)) * (1.0 - strength)
+	_visual_bank = lerpf(_visual_bank, desired_bank, 1.0 - exp(-4.0 * delta))
 	_visual_pitch = -asin(clampf(-_flight_frame.z.y, -1.0, 1.0))
 	_update_visual(0.0)
 	_move_upright(delta, command, brake)

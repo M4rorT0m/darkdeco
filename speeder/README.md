@@ -26,7 +26,7 @@ controller in either scene for comparison and regression checks.
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
-| A / D | Roll left / right; release returns upright immediately | Left / right |
+| A / D | Roll left / right; quiet attitude input eventually recovers upright | Left / right |
 | Left / right arrows | Strafe left / right | Left / right |
 | Q / E | Descend / climb | — |
 | Space | Strong brake to hover; a fresh press while docked undocks | — |
@@ -44,18 +44,13 @@ up when inverted first points the nose downward. A half roll followed by pulling
 through a descending half-loop can reverse course. The chase camera's delayed
 bank follow does not rotate these control axes.
 
-A/D release starts restoring the craft **on the first physics tick**, with no
-handoff delay, fade-in or target catch-up wait. Active A/D or vertical mouse input
-still protects deliberate rolls and loops. A tiny 80 ms hold bridges mouse event
-sampling. To connect a half roll to a pull-through, continue with pitch input as
-you release A/D; an uncommanded tilted pose immediately starts returning upright.
-
-Ordinary horizontal steering does not hold a released manual bank. Assistance
-removes it around the nose while retaining the curve's small coordinated lean and
-normal yaw response. With mouse input quiet, it quickly levels the entire combined
-orientation. Recovery uses a single 9/s response capped at 240°/s, with no extra
-roll coast after release. It works while W remains held and from inverted or
-vertical poses; an already-upright half-loop plus half-roll is not tipped again.
+Deliberate mouse or A/D input takes priority over attitude assistance. On release,
+angular roll momentum damps quickly, leaving a short handoff window for the next
+part of a manoeuvre. After **0.65 seconds** without attitude input, assistance fades
+in over **0.45 seconds**, allowing the body to catch its aim first (up to 1.2 seconds).
+It then returns the **combined** orientation to level at every speed, including
+with W held and from exactly inverted or vertical poses. Already-upright poses
+after a half-loop plus half-roll are not tipped again by independent springs.
 
 Q/E changes height with world-vertical thrusters. Space brakes translation while
 pitch and rolls remain available. Thrust and right-mouse free look do not postpone
@@ -229,12 +224,9 @@ whole-frame background differences are not a hole test for this scene.
 
 ## Validation
 
-The complete native suite passes **373 assertions**, with no errors or warnings.
-The direct-return checks measure actual A/D releases at 0/125/350 km/h in both
-directions: 30° bank falls to about 5° after 0.2 s and 0.14° after 0.6 s;
-60° bank falls to 15.6–16.5° after 0.2 s and below 0.5° after 0.6 s.
-The camera is within 0.4° of level after 0.6 s. Horizontal steering continues
-responding while released manual bank returns to the normal 16–18° curve lean.
+The free-manoeuvre controller passed **281 native assertions**. After the chase-boom
+correction, the targeted camera/manoeuvre subset passed **113 assertions**, including
+new checks that the boom stays above the hull through loops, reversals and recovery.
 
 `tools/upright_check.gd` checks the default controller: both-direction full loops
 and rolls at 0/125/350 km/h, real half-roll/pull-through reversals in chase and cockpit,
@@ -245,8 +237,8 @@ speed/acceleration, collisions, docking/reset, free look and 30/60/144 Hz. Run o
 "$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud
 ```
 
-Append `--direct-recovery-only` for release timing, roll/reversal/recovery and camera
-checks, or `--camera-maneuvers-only` for the camera/manoeuvre subset.
+Append `--camera-maneuvers-only` for the targeted loop, reversal and camera subset.
+Both native runs have no errors or warnings.
 
 The older spring-roll reference captures above document the vehicle/camera layout.
 Current manoeuvre captures and city integration validation are in

@@ -16,7 +16,7 @@ inherits the same controller; only parking, landing and collision surroundings d
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then slow reverse | Walk |
-| A / D | Full rolls; release returns upright immediately, even under thrust | Walk sideways |
+| A / D | Full rolls; quiet attitude input recovers upright, even under thrust | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
 | Q / E | Descend / climb | — |
 | Shift | — | Run |
@@ -39,16 +39,11 @@ pulling up first points the nose downward and can complete a descending half-loo
 to reverse course. Manual roll speed is 90–130°/s; pitch is limited to 85°/s, with
 no restriction on the angle reached.
 
-Releasing A/D restores the craft **immediately**, from the first physics tick.
-There is no handoff pause or target catch-up delay. Active A/D or vertical mouse
-input still permits full manoeuvres (80 ms sampling tolerance for mouse events).
-Normal horizontal steering cannot keep a released manual bank tilted; assistance
-removes that bank around the nose while retaining the small curve lean. Quiet
-mouse input quickly levels the complete orientation at every speed, including
-with W held. A half loop plus half roll already upright is not rolled over again.
-
-The single recovery response is 9/s, capped at 240°/s. A released 60° bank is
-about 16° after 0.2 s and below 0.5° after 0.6 s; the camera settles with the body.
+Stabilisation yields to all deliberate mouse and A/D input. A **0.65-second** quiet
+handoff window allows one manoeuvre to connect to the next, then assistance fades
+in over **0.45 seconds**, after bounded target catch-up (at most 1.2 seconds).
+It levels the combined pitch/roll orientation at every speed, including with W
+held. A half loop plus half roll that is already upright is not rolled over again.
 Mouse turns add up to 18° of bank. Space brakes translation while pitch and rolls
 remain available. Q/E gives world-vertical thrust; RMB free look does not postpone recovery.
 
@@ -97,12 +92,6 @@ railings remain solid. Parking direction is chosen from the available clearance.
 ![Landed beside an unregistered narrow walkway](reference/free_landing.png)
 
 ![Ground parking, direct W/E takeoff and selected speed limit](reference/direct_start.png)
-
-![Actual A/D bank before direct recovery](reference/direct_recovery_bank.png)
-
-![Same flight 0.6 seconds after releasing A/D](reference/direct_recovery_level.png)
-
-The full-manoeuvre reference captures remain below:
 
 ![Half-roll entry into inverted flight](reference/maneuver_inverted.png)
 
@@ -164,8 +153,8 @@ and `--start-flight` are capture helpers; a normal scene starts on foot.
 
 The native Godot 4.7.2 check instantiates the real city and exercises input, roll,
 collision, boarding, assisted docking and safe exits. The promoted controller
-passes 109 headless landing/lifecycle checks in this revision, including connected
-manoeuvres. The native 594-check platform suite passed before this recovery-only adjustment. On macOS:
+passes 594 native city checks and 109 headless landing/lifecycle checks, including
+the connected manoeuvres. On macOS:
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://openworld/speeder/check.gd -- --scene=openworld --no-hud --buildings-watch=0
@@ -199,12 +188,7 @@ of the combined orientation. The city suite repeats the full-pitch and connected
 roll/pitch cases alongside landing tests. Full-orientation comparison suites in
 `speeder/tools/` remain available with `--classic-flight`.
 
-The direct-recovery Forward+ capture starts at 60.18° bank while flying at 125 km/h:
-56.18° after the first released tick, 15.46° after 0.2 s, and 0.42° after 0.6 s.
-Camera tilt at 0.6 s is 0.07°. Both reference frames contain zero magenta opaque
-back-face pixels; the native capture has no errors or warnings.
-
-The earlier full-manoeuvre Forward+ capture performs the actual A/D half roll and mouse pull-through
+The native Forward+ capture performs the actual A/D half roll and mouse pull-through
 at a 125 km/h limit. It reaches nose-down flight, reverses course (forward-vector dot
 -0.99990), then recovers fully upright with the camera. The chase camera remains
 at least 3.037 m above the hull's local mid-plane during the pull-through. All four

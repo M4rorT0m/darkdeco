@@ -4,7 +4,6 @@ extends SceneTree
 ## Windows: use the hidden-desktop runner required by AGENTS.md.
 ## Input handlers are called deterministically; shot mode suppresses unrelated OS mouse events.
 ## --camera-maneuvers-only reruns loops, half-roll/pull-up and camera checks after camera-only edits.
-## --direct-recovery-only reruns release timing, full rolls/loops and connected manoeuvres.
 
 const Sim = preload("res://scripts/sim.gd")
 const Vehicle = preload("res://speeder/actors/vehicle.gd")
@@ -127,22 +126,7 @@ func run() -> void:
 	rig.set_process_unhandled_input(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	check(vehicle.upright_flight(), "scene 1 selects free manoeuvres with idle self-righting")
-	if OS.get_cmdline_user_args().has("--direct-recovery-only"):
-		print("CHECK STAGE direct_release")
-		await _check_direct_release()
-		print("CHECK STAGE rolls")
-		await _check_rolls()
-		print("CHECK STAGE loops")
-		await _check_loops()
-		print("CHECK STAGE split_s")
-		await _check_split_s()
-		print("CHECK STAGE recovery")
-		await _check_recovery()
-		print("CHECK STAGE camera")
-		await _check_camera()
-		print("CHECK STAGE rates")
-		await _check_rates()
-	elif OS.get_cmdline_user_args().has("--camera-maneuvers-only"):
+	if OS.get_cmdline_user_args().has("--camera-maneuvers-only"):
 		print("CHECK STAGE loops")
 		await _check_loops()
 		print("CHECK STAGE split_s")
@@ -154,8 +138,6 @@ func run() -> void:
 		await _check_berth()
 		print("CHECK STAGE hover")
 		await _check_hover()
-		print("CHECK STAGE direct_release")
-		await _check_direct_release()
 		print("CHECK STAGE rolls")
 		await _check_rolls()
 		print("CHECK STAGE loops")
@@ -217,7 +199,8 @@ func _check_hover() -> void:
 		check(pitch(vehicle.aim_basis()) * direction < initial_pitch * direction - .005, "counter-steering immediately reverses the requested pitch")
 		var peak := 0.0
 		for i in 90:
-			vehicle.steer_mouse(Vector2(0, -direction * (80.0 / 12.0)))
+			if i % 12 == 0:
+				vehicle.steer_mouse(Vector2(0, -direction * 80.0))
 			await tick(1, Vector3.ZERO, true)
 			peak = maxf(peak, pitch(vehicle._flight_frame) * direction)
 		check(peak > deg_to_rad(12), "body deliberately pitches while stationary with Space held")
@@ -271,68 +254,14 @@ func _check_rolls() -> void:
 			check(absf(vehicle.roll.rate) < deg_to_rad(.5), label + "release damps roll momentum")
 			check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, label + "camera also returns upright")
 
-	# A released inverted pose now starts recovering immediately too. A connected
-	# manoeuvre explicitly supplies pitch input on release rather than relying on grace.
+	# Releasing A/D gives enough time to begin the next part of a manoeuvre.
 	place()
 	vehicle.roll.reset(PI)
 	vehicle._note_manual_steering()
-	await tick(1, Vector3.ZERO, true)
-	check(body_frame().y.dot(Vector3.UP) > -cos(deg_to_rad(1)), "released inversion starts recovering in the first tick")
+	await tick(18, Vector3.ZERO, true)
+	check(body_frame().y.dot(Vector3.UP) < -.99, "a short handoff pause preserves an inverted attitude")
 	await tick(480, Vector3.ZERO, true)
 	check(body_frame().y.dot(Vector3.UP) > .999, "quiet input cannot leave a permanent inverted hover")
-
-
-func _check_direct_release() -> void:
-	for kmh in [0.0, 125.0, 350.0]:
-		for degrees in [-60.0, -30.0, 30.0, 60.0]:
-			if kmh == 0.0:
-				place()
-			else:
-				await cruise(kmh)
-			var command := Vector3(0, 0, 1) if kmh > 0 else Vector3.ZERO
-			for i in 240:
-				await tick(1, command, kmh == 0.0, -signf(degrees))
-				if absf(vehicle.roll.angle) >= deg_to_rad(absf(degrees)):
-					break
-			var initial := acos(clampf(body_frame().y.dot(Vector3.UP), -1.0, 1.0))
-			var label := "direct release %.0f degrees / %.0f km/h: " % [degrees, kmh]
-			check(initial >= deg_to_rad(absf(degrees) - 1), label + "actual A/D input reaches the requested tilt")
-			await tick(1, command, kmh == 0.0)
-			var first := acos(clampf(body_frame().y.dot(Vector3.UP), -1.0, 1.0))
-			check(first < initial - deg_to_rad(.05), label + "first released physics tick already reduces tilt")
-			await tick(11, command, kmh == 0.0)
-			var early := acos(clampf(body_frame().y.dot(Vector3.UP), -1.0, 1.0))
-			check(early < initial * .5, label + "more than half the tilt is removed within 0.2 seconds")
-			await tick(24, command, kmh == 0.0)
-			var settled := acos(clampf(body_frame().y.dot(Vector3.UP), -1.0, 1.0))
-			var camera_tilt := acos(clampf(rig.camera.global_basis.y.dot(Vector3.UP), -1.0, 1.0))
-			check(settled < deg_to_rad(5), label + "body is nearly level within 0.6 seconds")
-			check(camera_tilt < deg_to_rad(5), label + "camera also settles promptly")
-			print("DIRECT RELEASE ", degrees, " deg @ ", kmh, " km/h: first=", rad_to_deg(first), " after .2s=", rad_to_deg(early), " after .6s=", rad_to_deg(settled), " camera=", rad_to_deg(camera_tilt))
-
-	# Steering around a normal bend must not suspend recovery of the released
-	# manual bank. The small coordinated curve bank remains legitimate.
-	for kmh in [125.0, 350.0]:
-		for direction in [-1.0, 1.0]:
-			await cruise(kmh)
-			for i in 240:
-				await tick(1, Vector3(0, 0, 1), false, direction)
-				if absf(vehicle.roll.angle) >= deg_to_rad(60):
-					break
-			var initial := acos(clampf(body_frame().y.dot(Vector3.UP), -1.0, 1.0))
-			var course: float = vehicle.heading
-			var first := initial
-			for i in 36:
-				mouse(Vector2(40, 0))
-				await tick(1, Vector3(0, 0, 1))
-				if i == 0:
-					first = acos(clampf(body_frame().y.dot(Vector3.UP), -1.0, 1.0))
-			var settled := acos(clampf(body_frame().y.dot(Vector3.UP), -1.0, 1.0))
-			var label := "release while steering %.0f km/h / %.0f: " % [kmh, direction]
-			check(first < initial, label + "horizontal mouse input does not delay released-bank recovery")
-			check(settled < deg_to_rad(23), label + "only the small coordinated curve bank remains after 0.6 seconds")
-			check(absf(wrapf(vehicle.heading - course, -PI, PI)) > deg_to_rad(3), label + "horizontal steering remains responsive during recovery")
-			print("DIRECT TURN RELEASE ", kmh, " / ", direction, ": first=", rad_to_deg(first), " after .6s=", rad_to_deg(settled))
 
 
 func _check_loops() -> void:
@@ -393,15 +322,18 @@ func _check_split_s() -> void:
 			var start_y: float = vehicle.focus_position().y
 			var accumulated_roll := 0.0
 			var minimum_boom_height := INF
-			# Start pulling as soon as the half roll completes. Ordinary release has
-			# immediate recovery; continued deliberate pitch keeps the manoeuvre free.
+			# Stop slightly before 180 degrees; angular inertia finishes the roll
+			# during a short human input handoff rather than snapping it to a pose.
 			for i in 300:
 				var old: float = vehicle.roll.angle
 				await tick(1, Vector3(0, 0, 1), false, 1.0)
 				accumulated_roll += wrapf(vehicle.roll.angle - old, -PI, PI)
 				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
-				if absf(accumulated_roll) >= deg_to_rad(175.0):
+				if absf(accumulated_roll) >= deg_to_rad(170.0):
 					break
+			for i in 9:
+				await tick(1, Vector3(0, 0, 1))
+				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
 			var label := "half roll and pull-up %.0f km/h / %s: " % [kmh, "cockpit" if cockpit else "chase"]
 			check(body_frame().y.dot(Vector3.UP) < -.94, label + "A/D reaches inverted powered flight")
 			var accumulated_pitch := 0.0
@@ -491,7 +423,7 @@ func _check_recovery() -> void:
 			var before := body_frame()
 			await tick(1, Vector3.ZERO, true)
 			max_step = maxf(max_step, angle(before, body_frame()))
-		check(body_frame().y.dot(Vector3.UP) > .999 and max_step < deg_to_rad(4.1),
+		check(body_frame().y.dot(Vector3.UP) > .999 and max_step < deg_to_rad(4.0),
 			"exact vertical %.0f-degree release recovers smoothly" % degrees)
 
 

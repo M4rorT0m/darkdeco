@@ -44,6 +44,7 @@ const SCENES := {
 	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (menu, no key)
 	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (menu, no key)
 	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (menu, no key)
+	"valmont": "res://valmont/scene.gd",   ## WIP: one building, VALMONT, a billionaire's party tower, free fly (menu, no key)
 	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
 	"station": "res://station/scene.gd",   ## WIP: a broad department store (MERIDIAN) with a train station at its foot, free fly (menu, no key)
 	"powerplant": "res://powerplant/scene.gd",   ## WIP: the power plant, a megastructure on the outskirts, free fly (menu, no key)
@@ -64,6 +65,7 @@ const SCENE_INFO := {
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],
+	"valmont": ["world", "VALMONT, a billionaire's party tower, free fly"],
 	"backdrop": ["world", "Five plain background buildings in a row, free fly"],
 	"station": ["world", "MERIDIAN: a department store, a train station at its foot"],
 	"powerplant": ["world", "The power plant: a megastructure on the outskirts"],

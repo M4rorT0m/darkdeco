@@ -1,17 +1,20 @@
 extends "res://speeder/actors/vehicle.gd"
-## Scene 1 trial: an open passenger craft with a protected upright flight envelope.
+## Scene 1 trial: agile free rolls against a continuous self-righting spring.
 ## Scene 7 continues to instantiate vehicle.gd until this handling is playtested.
-const PITCH_UP := 35.0 * PI / 180.0
-const PITCH_DOWN := 25.0 * PI / 180.0
-const BANK_MAX := 35.0 * PI / 180.0
-const HOVER_BANK := 12.0 * PI / 180.0
+const PITCH_UP := 60.0 * PI / 180.0
+const PITCH_DOWN := 50.0 * PI / 180.0
+const CURVE_BANK := 18.0 * PI / 180.0
 const GRAVITY := 9.81
-const LATERAL_ACCEL := 6.8
-const THRUST_ACCEL := 10.0
-const BRAKE_ACCEL := 18.0
-const VERTICAL_ACCEL := 8.0
-const PITCH_RATE := 45.0 * PI / 180.0
-const BANK_RESPONSE := 4.5
+const LATERAL_ACCEL := 40.0
+const THRUST_ACCEL := 32.0
+const BRAKE_ACCEL := 50.0
+const VERTICAL_ACCEL := 20.0
+const PITCH_RATE := 85.0 * PI / 180.0
+const ROLL_MIN_RATE := 90.0 * PI / 180.0
+const ROLL_MAX_RATE := 130.0 * PI / 180.0
+const ROLL_RESTORE_MAX := 120.0 * PI / 180.0
+const ROLL_RESTORE_GAIN := 2.8
+const ROLL_RESPONSE := 8.0
 
 var _upright := true
 var _pitch_idle := 10.0
@@ -24,6 +27,12 @@ func setup(world, opts: Dictionary) -> void:
 
 func upright_flight() -> bool:
 	return _upright and not inspection
+
+
+func hover_leveling() -> float:
+	# This profile rights itself at cruise speed too, so camera recovery must not
+	# inherit the classic hover-only speed gate.
+	return _hover_level_strength if upright_flight() else super.hover_leveling()
 
 
 func reset_at_dock() -> void:
@@ -40,13 +49,13 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 	if not upright_flight():
 		super.steer_mouse(relative, sensitivity, view_bank)
 		return
-	# Rebuild from world yaw and bounded pitch, never from accumulated local
-	# rotations: there is no hidden roll or pole crossing that could invert the hull.
+	# Keep axial roll in one place (roll.angle). World yaw and pitch cannot hide a
+	# second bank that would fight the spring or reappear during recovery.
 	var frame := aim_basis()
 	var yaw := Dynamics.horizontal_heading(frame, heading)
 	var pitch := asin(clampf(-frame.z.y, -1.0, 1.0))
-	var pitch_gain := lerpf(0.55, 0.8, maneuver_authority())
-	var motion := Vector2(relative.x * Dynamics.yaw_gain(_motion_speed), relative.y * pitch_gain) * sensitivity
+	var pitch_gain := lerpf(0.65, 1.0, maneuver_authority())
+	var motion := Vector2(relative.x * Dynamics.yaw_gain(_motion_speed) * 1.25, relative.y * pitch_gain) * sensitivity
 	motion = motion.rotated(-view_bank)
 	if motion.length_squared() < 0.000000000001:
 		return
@@ -68,13 +77,13 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 
 func _bounded_yaw(yaw: float) -> float:
 	# A wider high-speed turn must not leave several seconds of steering queued
-	# after the mouse stops. Keep aim within 0.75 seconds of attainable rotation.
-	var lead := minf(Dynamics.yaw_lead(_motion_speed), _yaw_rate_limit() * 0.75)
+	# after the mouse stops. Keep aim within 0.6 seconds of attainable rotation.
+	var lead := minf(Dynamics.yaw_lead(_motion_speed), _yaw_rate_limit() * 0.6)
 	return heading + clampf(wrapf(yaw - heading, -PI, PI), -lead, lead)
 
 
 func _yaw_rate_limit() -> float:
-	return minf(Dynamics.yaw_rate(_motion_speed), LATERAL_ACCEL / maxf(_motion_speed, 1.0))
+	return Dynamics.yaw_rate(_motion_speed)
 
 
 func _set_upright_aim(yaw: float, pitch: float) -> void:
@@ -98,20 +107,18 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 	var target_pitch := clampf(asin(clampf(-aim.z.y, -1.0, 1.0)), -PITCH_DOWN, PITCH_UP)
 	var forward_speed := maxf(0.0, velocity.dot(-_flight_frame.z))
 	var moving := smoothstep(0.0, 30.0, _motion_speed * 3.6)
-	# Curvature is limited by passenger-friendly lateral thrust. A fast craft
-	# therefore needs a wider arc; wheel selection alone cannot change handling.
+	# Keep high-speed resistance, but remove the previous very wide, slow curve
+	# envelope. A/D rolls about the nose instead of forcing an additional yaw turn.
 	var yaw_cap := _yaw_rate_limit()
 	var banking := clampf(roll_input, -1.0, 1.0)
-	if absf(banking) > 0.001:
-		target_yaw -= banking * yaw_cap * moving * delta
 	_pitch_idle += delta
-	# Maintain an intentional climbing angle while powered. Once coasting or
-	# braking, let the last input reach the body before easing back toward level.
-	var caught_pitch := absf(target_pitch - pitch) < deg_to_rad(3.0) or _pitch_idle > 2.5
-	var recovering := (brake or command.z <= 0.0) and _pitch_idle > 0.8 and caught_pitch
+	# Give a deliberate pitch input time to reach the body, then relax the nose
+	# at every speed, including with W held. Thrust is not an attitude lock.
+	var caught_pitch := absf(target_pitch - pitch) < deg_to_rad(3.0) or _pitch_idle > 1.2
+	var recovering := _pitch_idle > 0.5 and caught_pitch
 	if recovering:
-		target_pitch = lerpf(target_pitch, 0.0, 1.0 - exp(-1.5 * delta))
-	_hover_level_strength = 1.0 if recovering else 0.0
+		target_pitch = lerpf(target_pitch, 0.0, 1.0 - exp(-1.8 * delta))
+	_hover_level_strength = 1.0 if absf(banking) < 0.001 else 0.0
 	target_yaw = _bounded_yaw(target_yaw)
 	_set_upright_aim(target_yaw, target_pitch)
 	var yaw_error := wrapf(target_yaw - yaw, -PI, PI)
@@ -131,16 +138,31 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 	rotation = Vector3(0.0, heading - PI / 2.0, 0.0)
 	global_position = pivot_world - global_basis * BODY_PIVOT
 	var yaw_rate := wrapf(heading - previous_yaw, -PI, PI) / delta
-	var curve_bank := atan2(yaw_rate * forward_speed, GRAVITY)
-	var hover_bank := -banking * HOVER_BANK - command.x * deg_to_rad(5.0)
-	var target_bank := clampf(lerpf(hover_bank, curve_bank, moving), -BANK_MAX, BANK_MAX)
-	var old_bank: float = roll.angle
-	roll.angle = clampf(lerpf(roll.angle, target_bank, 1.0 - exp(-BANK_RESPONSE * delta)), -BANK_MAX, BANK_MAX)
-	roll.rate = (roll.angle - old_bank) / delta
+	var curve_bank := clampf(atan2(yaw_rate * forward_speed, GRAVITY), -CURVE_BANK, CURVE_BANK) * moving
+	var target_bank := curve_bank - command.x * deg_to_rad(5.0)
+	_step_spring_roll(delta, banking, target_bank)
 	_visual_bank = 0.0
 	_visual_pitch = -asin(clampf(-_flight_frame.z.y, -1.0, 1.0))
 	_update_visual(0.0)
 	_move_upright(delta, command, brake)
+
+
+func _step_spring_roll(delta: float, input_axis: float, turn_bank: float) -> void:
+	var active := absf(input_axis) > 0.001
+	# Wrapped proportional error has a definite return direction even at exactly
+	# upside down. A sine-only restoring force would get stuck there.
+	var error := wrapf(turn_bank - roll.angle, -PI, PI)
+	var restore := clampf(error * ROLL_RESTORE_GAIN, -ROLL_RESTORE_MAX, ROLL_RESTORE_MAX)
+	var manual := -input_axis * lerpf(ROLL_MIN_RATE, ROLL_MAX_RATE, maneuver_authority())
+	# Manual authority always exceeds opposing spring force, so a held key can
+	# complete repeated rolls. Releasing it restores full self-righting strength.
+	var target_rate := manual + restore * (0.2 if active else 1.0)
+	var decay := exp(-ROLL_RESPONSE * delta)
+	roll.angle = wrapf(roll.angle + target_rate * delta + (roll.rate - target_rate) * (1.0 - decay) / ROLL_RESPONSE, -PI, PI)
+	roll.rate = target_rate + (roll.rate - target_rate) * decay
+	if not active and absf(error) < 0.0001 and absf(roll.rate) < 0.0001:
+		roll.angle = turn_bank
+		roll.rate = 0.0
 
 
 func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
@@ -173,5 +195,5 @@ func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
 
 func status_text() -> String:
 	if upright_flight() and is_flying() and _notice_time <= 0.0:
-		return "STABILISIERTER FLUG" if velocity.length() > 0.3 else "STABILES SCHWEBEN"
+		return "FLUG · SELBSTAUFRICHTEND" if velocity.length() > 0.3 else "SCHWEBEN · SELBSTAUFRICHTEND"
 	return super.status_text()

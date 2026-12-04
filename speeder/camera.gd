@@ -182,15 +182,11 @@ func _update_view(delta: float, snap := false) -> void:
 	# 250 km/h). Seated views share the current ship pose instead of its old path.
 	_focus = _focus.lerp(target, blend) if walking else target
 	var bank: float = vehicle.roll.angle + vehicle._visual_bank
-	if vehicle.upright_flight() and not walking:
-		# The open-roadster trial keeps a horizontal chase horizon. The cockpit
-		# still follows the actual seated driver's bounded pitch and bank.
-		_chase_roll.reset(0.0)
-	elif snap or walking or cockpit or flight_changed:
+	if snap or walking or cockpit or flight_changed:
 		_chase_roll.reset(bank)
 	else:
-		# Hover recovery also removes sub-threshold camera bank. Otherwise a 20°
-		# tilt could remain forever after the ship itself has already levelled.
+		# Self-righting also removes sub-threshold camera bank. The scene-1 spring
+		# reports this at cruise speed; the classic profile only during idle hover.
 		if vehicle.hover_leveling() > 0.001:
 			_chase_roll.following = true
 		_chase_roll.step(delta, bank)

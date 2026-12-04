@@ -1,5 +1,5 @@
 extends SceneTree
-## Integration regression for scene 1's open-cockpit, upright flight prototype.
+## Integration regression for scene 1's agile flight with full rolls and restoring springs.
 ## macOS: GODOT --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud
 ## Windows: use the hidden-desktop runner required by AGENTS.md.
 ## Input handlers are called deterministically; shot mode suppresses unrelated OS mouse events.
@@ -110,10 +110,11 @@ func run() -> void:
 	vehicle.set_physics_process(false)
 	rig.set_process(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	check(vehicle.upright_flight(), "scene 1 selects the upright flight profile")
+	check(vehicle.upright_flight(), "scene 1 selects the restoring-spring flight profile")
 	await _check_berth()
 	await _check_hover()
-	await _check_envelope()
+	await _check_rolls()
+	await _check_recovery()
 	await _check_movement()
 	await _check_camera()
 	await _check_collision()
@@ -159,7 +160,7 @@ func _check_hover() -> void:
 		vehicle.steer_mouse(Vector2(0, -direction * 1000000.0))
 		var initial_pitch: float = pitch(vehicle.aim_basis())
 		check(initial_pitch * direction > deg_to_rad(15), "stationary mouse pitch is available in both directions")
-		check(initial_pitch <= deg_to_rad(35.01) and initial_pitch >= deg_to_rad(-25.01), "large mouse swipe obeys the pitch envelope")
+		check(initial_pitch <= deg_to_rad(60.01) and initial_pitch >= deg_to_rad(-50.01), "large mouse swipe obeys the pitch envelope")
 		vehicle.steer_mouse(Vector2(0, direction * 40.0))
 		check(pitch(vehicle.aim_basis()) * direction < initial_pitch * direction - .005, "counter-steering immediately leaves the pitch stop")
 		var peak := 0.0
@@ -173,15 +174,6 @@ func _check_hover() -> void:
 		await tick(600, Vector3.ZERO, true)
 		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "idle hover restores a horizontal body")
 		check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, "idle hover also restores the chase view")
-	for direction in [-1.0, 1.0]:
-		place()
-		var origin: Vector3 = vehicle.focus_position()
-		await tick(180, Vector3.ZERO, true, direction)
-		check(absf(vehicle.roll.angle + vehicle._visual_bank) > deg_to_rad(5), "A/D can bank deliberately in a stationary hover")
-		check(absf(vehicle.roll.angle + vehicle._visual_bank) <= deg_to_rad(12.1), "stationary bank uses the gentler hover envelope")
-		check(vehicle.velocity.length() < .001 and origin.distance_to(vehicle.focus_position()) < .02, "Space-held bank does not induce drift")
-		await tick(240, Vector3.ZERO, true)
-		check(absf(vehicle.roll.angle + vehicle._visual_bank) < .005, "released A/D recentres the hover bank")
 	place()
 	var course := 0.0
 	for i in 900:
@@ -193,32 +185,79 @@ func _check_hover() -> void:
 	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "stationary heading rotation stays upright")
 
 
-func _check_envelope() -> void:
+func _check_rolls() -> void:
 	for kmh in [0.0, 125.0, 350.0]:
-		if kmh == 0.0:
-			place()
-		else:
-			await cruise(kmh)
-		var minimum_up := 1.0
-		var max_bank := 0.0
-		var max_pitch := 0.0
-		var min_pitch := 0.0
-		var horizon_error := 0.0
-		for i in 600:
-			vehicle.steer_mouse(Vector2(40, -40 if i < 300 else 40))
-			await tick(1, Vector3(0, 0, 1) if kmh > 0 else Vector3.ZERO, kmh == 0.0, 1.0)
-			minimum_up = minf(minimum_up, vehicle.cockpit_transform().basis.y.dot(Vector3.UP))
-			max_bank = maxf(max_bank, absf(vehicle.roll.angle + vehicle._visual_bank))
-			max_pitch = maxf(max_pitch, pitch(vehicle._flight_frame))
-			min_pitch = minf(min_pitch, pitch(vehicle._flight_frame))
-			horizon_error = maxf(horizon_error, absf(rig.camera.global_basis.x.y))
-		var label := "combined held manoeuvre starting at %.0f km/h: " % kmh
-		check(minimum_up > .65, label + "occupant never approaches inversion")
-		check(max_bank <= deg_to_rad(35.1), label + "total bank stays within 35 degrees")
-		check(max_pitch <= deg_to_rad(35.1) and min_pitch >= deg_to_rad(-25.1), label + "both pitch bounds hold")
-		check(horizon_error < .001, label + "chase horizon remains unrolled")
-		await tick(600, Vector3.ZERO, true)
-		check(vehicle.velocity.length() < .01 and vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, label + "braking settles upright")
+		for direction in [-1.0, 1.0]:
+			if kmh == 0.0:
+				place()
+			else:
+				await cruise(kmh)
+			var origin: Vector3 = vehicle.focus_position()
+			var accumulated := 0.0
+			var minimum_up := 1.0
+			var max_camera_error := 0.0
+			var max_step := 0.0
+			var max_speed := 0.0
+			for i in 480:
+				var old: float = vehicle.roll.angle
+				await tick(1, Vector3(0, 0, 1) if kmh > 0 else Vector3.ZERO, kmh == 0.0, direction)
+				var step := wrapf(vehicle.roll.angle - old, -PI, PI)
+				accumulated += step
+				max_step = maxf(max_step, absf(step))
+				minimum_up = minf(minimum_up, vehicle.cockpit_transform().basis.y.dot(Vector3.UP))
+				max_camera_error = maxf(max_camera_error, absf(wrapf(vehicle.roll.angle + vehicle._visual_bank - rig._chase_roll.angle, -PI, PI)))
+				max_speed = maxf(max_speed, vehicle.velocity.length() * 3.6)
+			var label := "held roll %.0f km/h, direction %.0f: " % [kmh, direction]
+			check(accumulated * direction < -TAU, label + "A/D can complete full rolls against the restoring spring")
+			check(minimum_up < -.95, label + "the manoeuvre passes through inversion")
+			check(max_step < deg_to_rad(4.0), label + "angle wrapping causes no rotation jump")
+			check(max_camera_error < deg_to_rad(60.1), label + "chase camera stays above the hull through a complete roll")
+			check(max_speed <= maxf(kmh, .1) + .1, label + "rolling does not create speed")
+			if kmh == 0.0:
+				check(origin.distance_to(vehicle.focus_position()) < .02, label + "Space-held roll has no pivot drift")
+			await tick(300, Vector3(0, 0, 1) if kmh > 0 else Vector3.ZERO, kmh == 0.0)
+			check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, label + "release returns upright even under powered flight")
+			check(absf(vehicle.roll.rate) < deg_to_rad(.5), label + "release damps roll momentum")
+			check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, label + "camera also returns upright")
+
+	# Active input can overcome the spring, but still feels its upright bias.
+	var excursions: Array[float] = []
+	for degrees in [90.0, -90.0]:
+		place()
+		vehicle.roll.reset(deg_to_rad(degrees))
+		var start: float = vehicle.roll.angle
+		await tick(6, Vector3.ZERO, true, -1.0)
+		excursions.append(wrapf(vehicle.roll.angle - start, -PI, PI))
+	check(excursions[0] > 0.0 and excursions[1] > excursions[0] * 1.2, "held input overcomes but still feels the continuous upright restoring bias")
+
+
+func _check_recovery() -> void:
+	for kmh in [0.0, 125.0, 350.0]:
+		for degrees in [-180.0, -179.0, -90.0, 90.0, 179.0, 180.0]:
+			if kmh == 0.0:
+				place()
+			else:
+				await cruise(kmh)
+			vehicle.roll.reset(deg_to_rad(degrees))
+			vehicle._update_visual(0.0)
+			rig._update_view(0.0, true)
+			await tick(300, Vector3(0, 0, 1) if kmh > 0 else Vector3.ZERO, kmh == 0.0)
+			var label := "recovery from %.0f degrees at %.0f km/h: " % [degrees, kmh]
+			check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999 and absf(vehicle.roll.rate) < deg_to_rad(.5), label + "spring cannot rest sideways or upside down")
+			check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, label + "camera recovers with the craft")
+	await cruise(125.0)
+	vehicle.steer_mouse(Vector2(0, -1000000.0))
+	var max_pitch := 0.0
+	var min_pitch := 0.0
+	for i in 600:
+		vehicle.steer_mouse(Vector2(40, -40 if i < 300 else 40))
+		await tick(1, Vector3(0, 0, 1), false, 1.0)
+		max_pitch = maxf(max_pitch, pitch(vehicle._flight_frame))
+		min_pitch = minf(min_pitch, pitch(vehicle._flight_frame))
+	check(max_pitch <= deg_to_rad(60.1) and min_pitch >= deg_to_rad(-50.1), "combined pitch and full roll keeps the pitch frame bounded")
+	await tick(480, Vector3(0, 0, 1))
+	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "combined tilted roll returns horizontal while W remains held")
+	check(absf(vehicle._flight_frame.x.y) < .001, "recovery cannot leave hidden roll inside the yaw/pitch frame")
 
 
 func _check_movement() -> void:
@@ -227,12 +266,14 @@ func _check_movement() -> void:
 	check(vehicle.speed_limit_kmh() == 350.0, "350 km/h wheel maximum is retained")
 	await tick(1, Vector3(0, 0, 1))
 	check(vehicle.velocity.length() > 0.0 and vehicle.velocity.length() < 1.0, "thrust starts with bounded acceleration")
-	await tick(1500, Vector3(0, 0, 1))
+	await tick(59, Vector3(0, 0, 1))
+	check(vehicle.velocity.length() * 3.6 > 80.0, "one second of thrust responds materially faster than the preceding trial")
+	await tick(540, Vector3(0, 0, 1))
 	check(vehicle.maneuver_speed() * 3.6 > 345.0 and vehicle.velocity.length() * 3.6 <= 350.1, "sustained forward thrust reaches the 350 km/h limit")
 	var old_speed: float = vehicle.velocity.length()
 	await tick(1, Vector3.ZERO, true)
 	check(vehicle.velocity.length() < old_speed and vehicle.velocity.length() > old_speed - 1.0, "brake begins smoothly without a velocity snap")
-	await tick(900, Vector3.ZERO, true)
+	await tick(180, Vector3.ZERO, true)
 	check(vehicle.velocity.length() < .01, "held brake comes to rest")
 	vehicle.adjust_speed_limit(-100.0)
 	check(vehicle.speed_limit_kmh() == 5.0, "5 km/h wheel minimum is retained")
@@ -245,8 +286,13 @@ func _check_movement() -> void:
 	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "vertical thrusters do not require nose tilt")
 	place()
 	vehicle.steer_mouse(Vector2(0, -500))
-	await tick(360, Vector3(0, 0, 1))
-	check(pitch(vehicle._flight_frame) > deg_to_rad(10) and vehicle.velocity.y > 1.0, "forward thrust can sustain a deliberate climbing attitude")
+	for i in 180:
+		if i % 10 == 0:
+			vehicle.steer_mouse(Vector2(0, -40))
+		await tick(1, Vector3(0, 0, 1))
+	check(pitch(vehicle._flight_frame) > deg_to_rad(25) and vehicle.velocity.y > 1.0, "active vertical steering can sustain a deliberate climb")
+	await tick(480, Vector3(0, 0, 1))
+	check(pitch(vehicle._flight_frame) < .01, "pitch returns toward level after input stops even with W held")
 	var rates: Array[float] = []
 	var banks: Array[float] = []
 	for kmh in [125.0, 350.0]:
@@ -259,12 +305,13 @@ func _check_movement() -> void:
 			course += absf(wrapf(vehicle.heading - old, -PI, PI))
 		rates.append(course / 2.0)
 		banks.append(absf(vehicle.roll.angle + vehicle._visual_bank))
-	check(rates[0] > rates[1] * 1.25, "high speed creates wider turns for sustained steering")
+	check(rates[0] > rates[1] * 1.25, "high speed still creates wider turns for sustained steering")
+	check(rates[1] > deg_to_rad(12), "350 km/h steering is no longer restricted to sluggish four-degree turns")
 	check(banks[0] > .05 and banks[1] > .05, "mouse turns produce a visible coordinated bank")
 	await cruise(350.0)
 	vehicle.steer_mouse(Vector2(1000, 0))
 	var aim_lead := absf(wrapf(vehicle.aim_yaw - vehicle.heading, -PI, PI))
-	check(aim_lead > .01 and aim_lead <= deg_to_rad(4.0), "large high-speed swipe cannot queue more than a short attainable turn")
+	check(aim_lead > .01 and aim_lead <= deg_to_rad(15.0), "large high-speed swipe cannot queue more than a short attainable turn")
 	await tick(10, Vector3(0, 0, 1))
 	var before_reverse: float = vehicle.heading
 	vehicle.steer_mouse(Vector2(-1000, 0))
@@ -274,14 +321,22 @@ func _check_movement() -> void:
 	var settled_heading: float = vehicle.heading
 	await tick(1, Vector3(0, 0, 1))
 	var settled_rate := absf(wrapf(vehicle.heading - settled_heading, -PI, PI)) / DT
-	check(settled_rate < deg_to_rad(.2), "released high-speed steering settles within 1.5 seconds")
+	print("RELEASED YAW RATE at 1.5s: ", rad_to_deg(settled_rate))
+	check(settled_rate < deg_to_rad(.2), "released high-speed steering nearly settles within 1.5 seconds")
+	await tick(30, Vector3(0, 0, 1))
+	settled_heading = vehicle.heading
+	await tick(1, Vector3(0, 0, 1))
+	settled_rate = absf(wrapf(vehicle.heading - settled_heading, -PI, PI)) / DT
+	check(settled_rate < deg_to_rad(.1), "released high-speed steering fully settles within two seconds")
 	await cruise(350.0)
 	vehicle.steer_mouse(Vector2(0, -1000000.0))
 	var peak_speed := vehicle.velocity.length()
-	for i in 480:
+	for i in 240:
+		if i % 10 == 0:
+			vehicle.steer_mouse(Vector2(0, -100))
 		await tick(1, Vector3(0, 0, 1))
 		peak_speed = maxf(peak_speed, vehicle.velocity.length())
-	check(pitch(vehicle._flight_frame) > deg_to_rad(34), "powered top-speed climb reaches the allowed nose-up limit")
+	check(pitch(vehicle._flight_frame) > deg_to_rad(59), "active top-speed climb reaches the broader nose-up limit")
 	for i in 480:
 		if pitch(vehicle.aim_basis()) > 0.0:
 			vehicle.steer_mouse(Vector2(0, 20))
@@ -294,29 +349,44 @@ func _check_movement() -> void:
 func _check_camera() -> void:
 	place()
 	await tick(90, Vector3.ZERO, true, 1.0)
-	check(absf(rig.camera.global_basis.x.y) < .001, "hover bank leaves the exterior horizon level")
+	check(absf(rig._chase_roll.angle) > deg_to_rad(30), "exterior view follows a deliberate large roll")
 	rig.toggle_view()
 	check(rig.is_cockpit_view(), "V enters the existing seated cockpit")
-	check(angle(rig.camera.global_basis, vehicle.cockpit_transform().basis) < .001, "cockpit follows the actual bounded body attitude")
+	check(angle(rig.camera.global_basis, vehicle.cockpit_transform().basis) < .001, "cockpit follows the actual rolling body attitude")
 	var aim: Basis = vehicle.aim_basis()
 	right_mouse(true)
 	mouse(Vector2(120, -40))
 	check(rig.free_look and absf(rig._look_yaw) > .1, "RMB enables cockpit free look")
 	check(angle(aim, vehicle.aim_basis()) < .0001, "RMB mouse movement does not steer the speeder")
 	right_mouse(false)
-	await tick(180, Vector3.ZERO, true)
+	await tick(300, Vector3.ZERO, true)
 	check(absf(rig._look_yaw) + absf(rig._look_pitch) < .001, "released free look recentres smoothly")
 	rig.toggle_view()
 	check(not rig.is_cockpit_view() and absf(rig.camera.global_basis.x.y) < .001, "return to chase view restores the level horizon")
 	place()
 	vehicle.steer_mouse(Vector2(0, -450))
 	await tick(25, Vector3.ZERO, true)
+	vehicle.roll.reset(deg_to_rad(145))
+	vehicle._update_visual(0.0)
 	right_mouse(true)
 	for i in 480:
 		mouse(Vector2(1, 0))
 		await tick(1, Vector3.ZERO, true)
 	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "continuous free look does not postpone hover levelling")
 	right_mouse(false)
+
+	for degrees in [-90.0, 90.0, 160.0]:
+		for input in [Vector2(40, 0), Vector2(0, -40)]:
+			place()
+			vehicle.roll.reset(deg_to_rad(degrees))
+			vehicle._update_visual(0.0)
+			rig.first_person = true
+			rig._update_view(0.0, true)
+			var before: Vector3 = -vehicle.aim_basis().z
+			var expected_axis: Vector3 = rig.camera.global_basis.x if input.x != 0.0 else rig.camera.global_basis.y
+			mouse(input)
+			var change: Vector3 = -vehicle.aim_basis().z - before
+			check(change.dot(expected_axis) > .005, "cockpit mouse axes stay correct at %.0f degrees roll" % degrees)
 
 
 func _check_collision() -> void:
@@ -377,10 +447,10 @@ func _check_rates() -> void:
 		await tick(fps / 2, Vector3.ZERO, true, 1.0, 1.0 / float(fps))
 		banks.append(vehicle.roll.angle + vehicle._visual_bank)
 		pitches.append(pitch(vehicle._flight_frame))
-		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .65, "combined hover manoeuvre remains upright at %d Hz" % fps)
+		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .25, "combined hover manoeuvre remains finite before a full roll at %d Hz" % fps)
 		await tick(fps * 10, Vector3.ZERO, true, 0.0, 1.0 / float(fps))
 		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "released hover settles at %d Hz" % fps)
 		check(absf(rig.camera.global_basis.x.y) < .001, "chase horizon stays level at %d Hz" % fps)
-	check(absf(banks[0] - banks[1]) < .02 and absf(banks[1] - banks[2]) < .02, "bank response is consistent at 30/60/144 Hz")
+	check(absf(banks[0] - banks[1]) < .03 and absf(banks[1] - banks[2]) < .03, "bank response is consistent at 30/60/144 Hz")
 	check(absf(pitches[0] - pitches[1]) < .02 and absf(pitches[1] - pitches[2]) < .02, "pitch response is consistent at 30/60/144 Hz")
 	Engine.physics_ticks_per_second = 600

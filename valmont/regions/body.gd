@@ -1381,6 +1381,17 @@ func _torch(c: Vector2, y: float, s: float, srcs: Array) -> void:
 				var o: Vector3 = nn * 0.02 * sg
 				b.quad(p0 + o, q0 + o, qm + o, p1 + o, col, nn * sg)
 				b.tri(p1 + o, qm + o, q1 + o, col, nn * sg)
+			# the rim: closes the blade, so no view along its plane looks between the two leaves
+			var cm: Vector3 = (p0 + p1 + q0 + q1 + qm) / 5.0
+			var rim := [p0, q0, qm, q1, p1]
+			for e in rim.size():
+				var ea: Vector3 = rim[e]
+				var eb: Vector3 = rim[(e + 1) % rim.size()]
+				var en: Vector3 = (eb - ea).cross(nn).normalized()
+				if en.dot((ea + eb) * 0.5 - cm) < 0.0:
+					en = -en
+				var oo: Vector3 = nn * 0.02
+				b.quad(ea - oo, eb - oo, eb + oo, ea + oo, col, en)
 	b.fog = 1.0
 	_halo(fc + Vector3(0, r * 0.45, 0), r * 1.6, LAMP_COL, 0.42)
 
@@ -1564,7 +1575,7 @@ func _P(v: Vector3) -> Vector3:
 
 
 func _sides() -> void:
-	var yb := Plan.layer_y(4)
+	var yb := Plan.layer_y(Plan.BALCONY_LAYER)
 	var fb: Array = Plan.FP_B
 	var xb: float = fb[1]
 	# block B east and west: the middle bay (d 6.3 .. 23.7), a balcony on L5

@@ -78,7 +78,7 @@ func build(p_b) -> void:
 	b = p_b
 	b.fog = 1.0
 	YF = Plan.entry_y()
-	Y0 = Plan.layer_y(0)
+	Y0 = Plan.layer_y(Plan.DOCK_LAYER)
 	G = Plan.ground_y()
 	_lights()
 	_south()

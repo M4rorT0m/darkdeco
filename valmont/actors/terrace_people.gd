@@ -1,7 +1,8 @@
 extends Node3D
 ## THE PARTY on VALMONT's terraces (valmont/plan.gd, part "life"): guests from the game's own rig
-## (scripts/actors/person_rig.gd) on the grand terrace (L4), the upper terrace (L6), the gargoyle
-## ledge (L7) and the roof (L8), where THE HOST stands alone at the south parapet. Positions come
+## (scripts/actors/person_rig.gd) on the grand terrace's court (L4: round the fountain and under
+## the two colonnades), block B's side balconies (L5), the upper terrace (L6), the gargoyle ledge
+## (L7) and the roof (L8), where THE HOST stands alone at the south parapet. Positions come
 ## from the plan only: Plan.terraces() (the south strip is the party floor), Plan.glass_foot()
 ## (the lit glass behind the guests, with a free 3 m lane in front of it), the keep-outs round
 ## Plan.terrace_lamps(), Plan.SEARCHLIGHTS, FURNITURE_EDGE / FURNITURE_WALL, and any furniture
@@ -335,7 +336,7 @@ func _ledge() -> void:
 	s["x1"] = float(s["x1"]) - 3.0
 	var n0: int = baker.n_figs
 	_leaners("ledge", s, [0, 2], 1.0)
-	_groups("ledge", s, 3, 20.0, 1.0, [2, 2, 1])
+	_groups("ledge", s, 2, 20.0, 1.0, [2, 1])
 	counts["ledge"] = baker.n_figs - n0
 
 

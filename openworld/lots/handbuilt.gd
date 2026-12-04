@@ -53,7 +53,7 @@ const BUILDINGS := [
 	{"name": "press", "scene": "res://press/scene.gd", "lot": "F3", "front": "south"},
 	{"name": "store", "scene": "res://station/scene.gd", "lot": "F4", "front": "north"},
 	# movable (keys O / P): "lot" is where it starts, "lots" where it may stand
-	{"name": "valmont", "scene": "res://valmont/scene.gd", "lot": "E2", "front": "west", "lots": ["E1", "E2", "E3"]},
+	{"name": "valmont", "scene": "res://valmont/scene.gd", "lot": "E2", "front": "south", "lots": ["E1", "E2", "E3"]},
 ]
 const FRONT_ORDER := ["south", "west", "north", "east"]
 const LOT_KEY := KEY_O      ## movable buildings: next lot

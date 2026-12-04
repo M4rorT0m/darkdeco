@@ -41,7 +41,7 @@ func _dock_workers(baker) -> int:
 		return 0
 	var r: Array = cm["WORKS_DOCK"]
 	var door: Array = cm.get("WORKS_DOCK_DOOR", [r[0], r[0], 0.0, 0.0])
-	var y0: float = Plan.layer_y(0)
+	var y0: float = Plan.layer_y(Plan.DOCK_LAYER)
 	var lamp_c: Vector3 = cm.get("WORKS_DOCK_LAMP", Vector3(0.5 * (float(r[0]) + float(r[1])), 6.0, 0.5 * (float(r[2]) + float(r[3]))))
 	var lamp := Vector3(lamp_c.x, y0 + lamp_c.y, -lamp_c.z)
 	var east: bool = float(r[0]) >= 0.0

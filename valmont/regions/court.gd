@@ -544,8 +544,9 @@ func _fountain() -> void:
 				b.quad(p00, p01, p11, p10, wsh, Vector3.UP)
 	b.fog = 1.0
 	# the stem
+	# (each drum closes its underside too: a wider drum on a narrower one shows it from the floor)
 	for st in F_STEM:
-		_ring(0.0, float(st[0]), YG + float(st[1]), YG + float(st[2]), stone, true, false)
+		_ring(0.0, float(st[0]), YG + float(st[1]), YG + float(st[2]), stone, true, true)
 	# the fans: the big one in the plane facing south, the small one across it
 	var c := FC + Vector3(0, F_FAN_Y, 0)
 	for bl in F_FAN:

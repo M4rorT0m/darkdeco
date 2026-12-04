@@ -20,20 +20,20 @@ extends RefCounted
 ##                            organ-pipe piers with a fan crown) and THE COURIER (a broad slab
 ##                            with a clock drum and a mast).
 ##   signature features ..... 1. The lit glass pavilion on the roof with its statue (reads from 600 m).
-##                            2. The lit axis up the south front: entrance arch (L2), the
-##                               ballroom's great arched glass (L4), the loggia (L6), the
-##                               pavilion (L8), each standing on its terrace.
+##                            2. The lit axis up the south front: entrance arch (L4), the
+##                               ballroom's great arched glass (L6), the loggia (L8), the
+##                               pavilion (roof), each standing on its terrace.
 ##                            3. Four giant gargoyles (deco eagle heads, as on the Chrysler
-##                               building) on the corners of ONE setback, L7; nowhere else.
+##                               building) on the corners of ONE setback (the ledge); nowhere else.
 ##                            4. The name VALMONT in lit capitals over the entrance and as a
 ##                               vertical sign on the north cliff; two slow searchlights.
-##   human-scale places ..... entrance   L2 south   nested arch, marquee with the name, pylons
-##                            grand terrace L4 south (34 m deep) + sides: a COURT between two lit
+##   human-scale places ..... entrance   L4 south   nested arch, marquee with the name, pylons
+##                            grand terrace L6 south (34 m deep) + sides: a COURT between two lit
 ##                               colonnades, a fountain on the axis, the ballroom glass in
 ##                               nested reveals behind it, torcheres, the big crowd
-##                            upper terrace L6 south + sides: a loggia of three tall lit arches
-##                            gargoyle ledge L7: narrow, a few guests between the gargoyles
-##                            roof L8: the penthouse; the host alone at the parapet
+##                            upper terrace L8 south + sides: a loggia of three tall lit arches
+##                            gargoyle ledge (L8 + 68 m): narrow, a few guests between the gargoyles
+##                            roof (ledge + 88 m): the pavilion; the host alone at the parapet
 ##   what is lit ............ the four glass compositions of the axis (the pavilion on all four sides), the name,
 ##                            lamps on the terraces (few, big), a handful of tall narrow window
 ##                            strips on the side and north faces. Everything else dark stone.
@@ -84,11 +84,18 @@ const LIT_HOT := Color("#f6c27a")     ## the brightest light (a sign, the heart 
 const EDGE := Color("#6f8b93")        ## the light the thin edge strips lean toward
 
 ## Layers (indices into OpenPlan.layer_y).
-const ENTRY_LAYER := 1         ## L2: the entrance doorstep; the root | podium step
-const GRAND_LAYER := 3         ## L4: the grand terrace; seam base | body
-const UPPER_LAYER := 5         ## L6: the upper terrace
-const LEDGE_LAYER := 6         ## L7: the gargoyle ledge; seam body | top
-const ROOF_LAYER := 7          ## L8: the roof terrace with the penthouse
+## RAISED on 2026-12-04 (user: "its too short. the main entrance at bottom should be same street
+## level as the entrance on courier and kaufhaus. so the building needs to be taller"): THE
+## COURIER's and MERIDIAN's entrances are on L4, the layer of the city's walkways, so the entrance
+## went from L2 to L4 and every level above it moved up two layers; the gargoyle ledge and the
+## roof now stand ABOVE the layer stack (L8 is its top), at fixed rises over the upper terrace.
+const ENTRY_LAYER := 3         ## L4: the entrance doorstep; the root | podium step
+const GRAND_LAYER := 5         ## L6: the grand terrace (the court); seam base | body
+const UPPER_LAYER := 7         ## L8: the upper terrace
+const BALCONY_LAYER := 6       ## L7: the side balconies on block B
+const DOCK_LAYER := 2          ## L3: the works' service dock on the root
+const LEDGE_RISE := 68.0       ## the gargoyle ledge above upper_y(); seam body | top
+const ROOF_RISE := 88.0        ## the roof terrace with the pavilion above ledge_y()
 
 ## The blocks, as footprints [x0, x1, d0, d1] (m). They share the NORTH side (a cliff with small
 ## steps) and step back from the SOUTH: the difference between two footprints is a terrace.
@@ -183,11 +190,11 @@ static func upper_y() -> float:
 
 ## Seam body | top: the gargoyle ledge floor.
 static func ledge_y() -> float:
-	return layer_y(LEDGE_LAYER)
+	return upper_y() + LEDGE_RISE
 
 
 static func roof_y() -> float:
-	return layer_y(ROOF_LAYER)
+	return ledge_y() + ROOF_RISE
 
 
 static func pent_y1() -> float:
@@ -352,7 +359,7 @@ const SIDE_BALCONIES := [[38.0, 42.55, 6.45, 23.55, 316.0], [-42.55, -38.0, 6.45
 static func side_balconies() -> Array:
 	var out: Array = []
 	for r in SIDE_BALCONIES:
-		out.append([r[0], r[1], r[2], r[3], layer_y(4)])
+		out.append([r[0], r[1], r[2], r[3], layer_y(BALCONY_LAYER)])
 	return out
 
 

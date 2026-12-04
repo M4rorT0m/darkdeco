@@ -12,7 +12,8 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 ## Self-righting flight trial (scene 1)
 
 Scenes 1 and 7 use the same agile flight controller with full axial rolls and a
-continuous self-righting spring. The city subclass adds landing and ground starts;
+idle attitude assistance. Full loops, inverted flight and connected roll/pitch
+manoeuvres remain controllable. The city subclass adds landing and ground starts;
 all flight tuning is inherited unchanged. `--classic-flight` selects the earlier
 controller in either scene for comparison and regression checks.
 
@@ -20,12 +21,12 @@ controller in either scene for comparison and regression checks.
 
 | Input | Flying | On the jetty |
 |---|---|---|
-| Mouse | Aim heading and climb angle; the nose follows smoothly | Orbit the character |
+| Mouse | Local yaw / pitch, including through full loops; up pulls toward the craft’s roof | Orbit the character |
 | Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
-| A / D | Roll left / right; release to recover upright at any speed | Left / right |
+| A / D | Roll left / right; quiet attitude input eventually recovers upright | Left / right |
 | Left / right arrows | Strafe left / right | Left / right |
 | Q / E | Descend / climb | — |
 | Space | Strong brake to hover; a fresh press while docked undocks | — |
@@ -37,20 +38,23 @@ controller in either scene for comparison and regression checks.
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
 A/D controls roll speed, allowing complete rolls in either direction at rest
-and while flying. A spring always pulls the body toward upright: while A/D is
-held it is weaker, so deliberate rolls remain possible; on release it takes
-full effect. This works even at 350 km/h with W held and from exactly upside
-down. A fixed bank cannot persist without active input. Mouse-led turns add a
-small coordinated bank of up to **18°**, which disappears as the turn finishes.
-A/D rotates around the nose and does not also force a yaw turn.
+and while flying. Mouse pitch has no angular stop: loops, vertical flight and
+inverted flight remain possible. Both views use the craft's local axes, so pulling
+up when inverted first points the nose downward. A half roll followed by pulling
+through a descending half-loop can reverse course. The chase camera's delayed
+bank follow does not rotate these control axes.
 
-Mouse heading remains free around the horizon. Nose travel reaches **60° up /
-50° down**, with softer input near these bounds and immediate countersteering.
-After a short vertical-input pause and time to reach the requested angle, the
-nose relaxes toward level even under forward thrust. Continued vertical input
-can sustain a climb; Q/E changes height with world-vertical thrusters. Deliberate
-pitch and full rolls remain available with Space holding the translational brake.
-Right-mouse free look never postpones recovery.
+Deliberate mouse or A/D input takes priority over attitude assistance. On release,
+angular roll momentum damps quickly, leaving a short handoff window for the next
+part of a manoeuvre. After **0.65 seconds** without attitude input, assistance fades
+in over **0.45 seconds**, allowing the body to catch its aim first (up to 1.2 seconds).
+It then returns the **combined** orientation to level at every speed, including
+with W held and from exactly inverted or vertical poses. Already-upright poses
+after a half-loop plus half-roll are not tipped again by independent springs.
+
+Q/E changes height with world-vertical thrusters. Space brakes translation while
+pitch and rolls remain available. Thrust and right-mouse free look do not postpone
+recovery. Mouse-led turns add a small bank of up to **18°**; A/D rolls do not force yaw.
 
 The flight response is agile: forward acceleration is **32 m/s²**, lateral
 correction **40 m/s²**, vertical acceleration **20 m/s²**, and Space braking
@@ -60,14 +64,14 @@ within 0.6 seconds of attainable rotation, preventing long queued turns.
 Speed-limit reductions remain smooth, and mixed-axis input cannot create
 new overspeed. These are playtest handling values for a fictional repulsor craft.
 
-Manual roll speed ranges from **90°/s** in hover to **130°/s** at full authority.
-The restoring rate is capped at **120°/s**, scaled to 20% during A/D input and
-smoothed through angular inertia. It uses wrapped angular distance, so exactly
-180° still has a definite recovery direction. All roll is held in one axial
-component; the mouse aim cannot retain an extra hidden bank.
+Manual roll speed ranges from **90°/s** in hover to **130°/s** at full authority;
+pitch rate is capped at **85°/s**. These are angular-rate limits, not limits on the
+angles a manoeuvre may reach. Complete orientations are retained as rotation bases,
+so passing vertical does not flip the controls or lose an inverted attitude.
 
 The exterior camera follows rolls once relative bank exceeds about **45°**,
-keeping the vehicle's upper side visible. It settles upright with the body even
+keeping the vehicle's upper side visible. During loops the boom follows the actual
+body attitude, so a leading mouse target cannot swing it below the hull. It settles upright with the body even
 at cruising speed. The cockpit follows the driver's real orientation.
 
 The wheel sets the speed limit from **5 to 350 km/h**, starting at **125 km/h**, with
@@ -80,12 +84,12 @@ The chase view shares the current vehicle position, keeping the ship centred and
 a steady distance even at 350 km/h and through curves. A sphere sweep protects the
 camera's near plane around obstacles. **V** switches to the existing driver's eye
 point, using a 78-degree perspective lens and a 4 cm near plane. The cockpit follows
-pitch and full roll; mouse steering stays relative to the rolled view. Head/hat are
+pitch and full roll; mouse steering follows the craft’s local axes in both views. Head/hat are
 hidden only in this view, with hands and controls retained. HUD hints sit above the
 windshield. Exiting returns to the walking camera and re-entry restores the chosen
 flight view. Hold **right mouse** to look around without changing the ship’s mouse
 aim; thrust and keyboard flight continue. Releasing it smoothly recentres the view.
-Cockpit steering stays relative to the rolled camera. Tab releases the cursor. Menus,
+Free-look mouse motion stays relative to the view. Tab releases the cursor. Menus,
 focus loss, resets and view/boarding transitions cancel the look hold. V and right
 mouse retain their original inspection controls in `--inspect` mode.
 
@@ -100,6 +104,8 @@ The waypoint keeps the test jetty findable after flying away; **R** restarts the
 Entry/exit currently switches between the seated pose and the same detective's
 normal walking rig with a camera transition. A climbing-in animation, damage,
 and city traffic are outside this playtest. Scene 7 provides the open-world test.
+
+Earlier reference captures of the vehicle and camera layout:
 
 ![Full roll with the chase camera following the bank](reference/spring_roll.png)
 
@@ -218,20 +224,25 @@ whole-frame background differences are not a hole test for this scene.
 
 ## Validation
 
-`tools/upright_check.gd` passes 192 native checks for the default scene-1 trial: full rolls, stationary
-input, recovery at every speed from side-on and inverted poses, powered pitch
-recovery, speed limits and agile response, camera/free-look, collisions, docking
-and reset. Run on macOS:
+The free-manoeuvre controller passed **281 native assertions**. After the chase-boom
+correction, the targeted camera/manoeuvre subset passed **113 assertions**, including
+new checks that the boom stays above the hull through loops, reversals and recovery.
+
+`tools/upright_check.gd` checks the default controller: both-direction full loops
+and rolls at 0/125/350 km/h, real half-roll/pull-through reversals in chase and cockpit,
+local control axes despite chase-camera lag, pole continuity, combined-pose recovery,
+speed/acceleration, collisions, docking/reset, free look and 30/60/144 Hz. Run on macOS:
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud
 ```
 
-Forward+ workshop captures verify a full-roll manoeuvre, the cockpit view and
-subsequent upright recovery. The camera follows the large bank and returns
-upright with the craft. The capture completes 500° of rotation with zero pivot
-drift, then returns body and camera fully upright. All three views have zero
-magenta opaque vehicle back-face pixels and no script errors or warnings.
+Append `--camera-maneuvers-only` for the targeted loop, reversal and camera subset.
+Both native runs have no errors or warnings.
+
+The older spring-roll reference captures above document the vehicle/camera layout.
+Current manoeuvre captures and city integration validation are in
+`openworld/speeder/README.md`.
 
 The earlier full-orientation suites below require `--classic-flight` when using
 scene 1. The bank/free-look suite was rerun in that comparison mode: 83 checks

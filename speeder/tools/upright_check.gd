@@ -1,8 +1,9 @@
 extends SceneTree
-## Integration regression for scene 1's agile flight with full rolls and restoring springs.
+## Integration regression for free 3D manoeuvres with idle self-righting in scenes 1/7.
 ## macOS: GODOT --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud
 ## Windows: use the hidden-desktop runner required by AGENTS.md.
 ## Input handlers are called deterministically; shot mode suppresses unrelated OS mouse events.
+## --camera-maneuvers-only reruns loops, half-roll/pull-up and camera checks after camera-only edits.
 
 const Sim = preload("res://scripts/sim.gd")
 const Vehicle = preload("res://speeder/actors/vehicle.gd")
@@ -32,6 +33,14 @@ func angle(a: Basis, b: Basis) -> float:
 
 func pitch(frame: Basis) -> float:
 	return asin(clampf(-frame.z.y, -1.0, 1.0))
+
+
+func body_frame() -> Basis:
+	return vehicle._flight_frame * Basis(Vector3.BACK, vehicle.roll.angle + vehicle._visual_bank)
+
+
+func chase_height_over_body() -> float:
+	return (rig.camera.global_position - vehicle.focus_position()).dot(body_frame().y)
 
 
 func place() -> void:
@@ -109,16 +118,42 @@ func run() -> void:
 	rig = main.rig
 	vehicle.set_physics_process(false)
 	rig.set_process(false)
+	# Only the explicit handler calls below drive input. OS Escape/scene keys
+	# must not silently end or replace this deterministic test scene.
+	main.set_process_unhandled_input(false)
+	main.menu.set_process_unhandled_input(false)
+	vehicle.set_process_unhandled_input(false)
+	rig.set_process_unhandled_input(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	check(vehicle.upright_flight(), "scene 1 selects the restoring-spring flight profile")
-	await _check_berth()
-	await _check_hover()
-	await _check_rolls()
-	await _check_recovery()
-	await _check_movement()
-	await _check_camera()
-	await _check_collision()
-	await _check_rates()
+	check(vehicle.upright_flight(), "scene 1 selects free manoeuvres with idle self-righting")
+	if OS.get_cmdline_user_args().has("--camera-maneuvers-only"):
+		print("CHECK STAGE loops")
+		await _check_loops()
+		print("CHECK STAGE split_s")
+		await _check_split_s()
+		print("CHECK STAGE camera")
+		await _check_camera()
+	else:
+		print("CHECK STAGE berth")
+		await _check_berth()
+		print("CHECK STAGE hover")
+		await _check_hover()
+		print("CHECK STAGE rolls")
+		await _check_rolls()
+		print("CHECK STAGE loops")
+		await _check_loops()
+		print("CHECK STAGE split_s")
+		await _check_split_s()
+		print("CHECK STAGE recovery")
+		await _check_recovery()
+		print("CHECK STAGE movement")
+		await _check_movement()
+		print("CHECK STAGE camera")
+		await _check_camera()
+		print("CHECK STAGE collision")
+		await _check_collision()
+		print("CHECK STAGE rates")
+		await _check_rates()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	print("UPRIGHT CHECKS ", checks, " / FAILURES ", failures.size())
 	for failure in failures:
@@ -157,12 +192,11 @@ func _check_hover() -> void:
 	for direction in [-1.0, 1.0]:
 		place()
 		var origin: Vector3 = vehicle.focus_position()
-		vehicle.steer_mouse(Vector2(0, -direction * 1000000.0))
+		vehicle.steer_mouse(Vector2(0, -direction * 300.0))
 		var initial_pitch: float = pitch(vehicle.aim_basis())
 		check(initial_pitch * direction > deg_to_rad(15), "stationary mouse pitch is available in both directions")
-		check(initial_pitch <= deg_to_rad(60.01) and initial_pitch >= deg_to_rad(-50.01), "large mouse swipe obeys the pitch envelope")
 		vehicle.steer_mouse(Vector2(0, direction * 40.0))
-		check(pitch(vehicle.aim_basis()) * direction < initial_pitch * direction - .005, "counter-steering immediately leaves the pitch stop")
+		check(pitch(vehicle.aim_basis()) * direction < initial_pitch * direction - .005, "counter-steering immediately reverses the requested pitch")
 		var peak := 0.0
 		for i in 90:
 			if i % 12 == 0:
@@ -208,7 +242,7 @@ func _check_rolls() -> void:
 				max_camera_error = maxf(max_camera_error, absf(wrapf(vehicle.roll.angle + vehicle._visual_bank - rig._chase_roll.angle, -PI, PI)))
 				max_speed = maxf(max_speed, vehicle.velocity.length() * 3.6)
 			var label := "held roll %.0f km/h, direction %.0f: " % [kmh, direction]
-			check(accumulated * direction < -TAU, label + "A/D can complete full rolls against the restoring spring")
+			check(accumulated * direction < -TAU, label + "A/D can complete deliberate full rolls")
 			check(minimum_up < -.95, label + "the manoeuvre passes through inversion")
 			check(max_step < deg_to_rad(4.0), label + "angle wrapping causes no rotation jump")
 			check(max_camera_error < deg_to_rad(60.1), label + "chase camera stays above the hull through a complete roll")
@@ -220,15 +254,121 @@ func _check_rolls() -> void:
 			check(absf(vehicle.roll.rate) < deg_to_rad(.5), label + "release damps roll momentum")
 			check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, label + "camera also returns upright")
 
-	# Active input can overcome the spring, but still feels its upright bias.
-	var excursions: Array[float] = []
-	for degrees in [90.0, -90.0]:
-		place()
-		vehicle.roll.reset(deg_to_rad(degrees))
-		var start: float = vehicle.roll.angle
-		await tick(6, Vector3.ZERO, true, -1.0)
-		excursions.append(wrapf(vehicle.roll.angle - start, -PI, PI))
-	check(excursions[0] > 0.0 and excursions[1] > excursions[0] * 1.2, "held input overcomes but still feels the continuous upright restoring bias")
+	# Releasing A/D gives enough time to begin the next part of a manoeuvre.
+	place()
+	vehicle.roll.reset(PI)
+	vehicle._note_manual_steering()
+	await tick(18, Vector3.ZERO, true)
+	check(body_frame().y.dot(Vector3.UP) < -.99, "a short handoff pause preserves an inverted attitude")
+	await tick(480, Vector3.ZERO, true)
+	check(body_frame().y.dot(Vector3.UP) > .999, "quiet input cannot leave a permanent inverted hover")
+
+
+func _check_loops() -> void:
+	for kmh in [0.0, 125.0, 350.0]:
+		for direction in [-1.0, 1.0]:
+			if kmh == 0.0:
+				place()
+			else:
+				await cruise(kmh)
+			var origin: Vector3 = vehicle.focus_position()
+			var accumulated := 0.0
+			var max_up := -1.0
+			var min_up := 1.0
+			var min_body_up := 1.0
+			var max_step := 0.0
+			var max_camera_step := 0.0
+			var minimum_boom_height := INF
+			var peak_speed := vehicle.velocity.length()
+			for i in 900:
+				var before := body_frame()
+				var camera_before: Basis = rig.camera.global_basis
+				mouse(Vector2(0, -direction * 28.0))
+				await tick(1, Vector3(0, 0, 1) if kmh > 0 else Vector3.ZERO, kmh == 0.0)
+				var after := body_frame()
+				accumulated += before.z.signed_angle_to(after.z, before.x)
+				max_up = maxf(max_up, -after.z.y)
+				min_up = minf(min_up, -after.z.y)
+				min_body_up = minf(min_body_up, after.y.y)
+				max_step = maxf(max_step, angle(before, after))
+				max_camera_step = maxf(max_camera_step, angle(camera_before, rig.camera.global_basis))
+				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
+				peak_speed = maxf(peak_speed, vehicle.velocity.length())
+				if accumulated * direction > TAU + .1:
+					break
+			var label := "pitch loop %.0f km/h, direction %.0f: " % [kmh, direction]
+			check(accumulated * direction > TAU, label + "continued local pitch completes a full loop")
+			check(max_up > .98 and min_up < -.98 and min_body_up < -.98, label + "crosses both vertical poles and inverted flight")
+			check(max_step < deg_to_rad(4.0), label + "body remains continuous through vertical flight")
+			check(max_camera_step < deg_to_rad(6.0), label + "camera has no pole flip")
+			check(peak_speed * 3.6 <= maxf(kmh, .1) + .1, label + "loop cannot create overspeed")
+			if kmh == 0.0:
+				check(origin.distance_to(vehicle.focus_position()) < .02, label + "Space brakes translation without blocking pitch")
+			for i in 600:
+				await tick(1, Vector3(0, 0, 1) if kmh > 0 else Vector3.ZERO, kmh == 0.0)
+				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
+			check(minimum_boom_height > .5, label + "chase boom remains above the hull through pitch and recovery")
+			check(body_frame().y.dot(Vector3.UP) > .999, label + "release returns the complete body upright")
+			check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, label + "camera recovers with the complete body")
+
+
+func _check_split_s() -> void:
+	for cockpit in [false, true]:
+		for kmh in [125.0, 350.0]:
+			await cruise(kmh)
+			rig.first_person = cockpit
+			rig._update_view(0.0, true)
+			var initial_forward := -body_frame().z
+			var start_y: float = vehicle.focus_position().y
+			var accumulated_roll := 0.0
+			var minimum_boom_height := INF
+			# Stop slightly before 180 degrees; angular inertia finishes the roll
+			# during a short human input handoff rather than snapping it to a pose.
+			for i in 300:
+				var old: float = vehicle.roll.angle
+				await tick(1, Vector3(0, 0, 1), false, 1.0)
+				accumulated_roll += wrapf(vehicle.roll.angle - old, -PI, PI)
+				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
+				if absf(accumulated_roll) >= deg_to_rad(170.0):
+					break
+			for i in 9:
+				await tick(1, Vector3(0, 0, 1))
+				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
+			var label := "half roll and pull-up %.0f km/h / %s: " % [kmh, "cockpit" if cockpit else "chase"]
+			check(body_frame().y.dot(Vector3.UP) < -.94, label + "A/D reaches inverted powered flight")
+			var accumulated_pitch := 0.0
+			var early_down := 0.0
+			var minimum_y := start_y
+			var max_step := 0.0
+			var peak_speed := vehicle.velocity.length()
+			for i in 600:
+				var before := body_frame()
+				mouse(Vector2(0, -28))
+				await tick(1, Vector3(0, 0, 1))
+				var after := body_frame()
+				accumulated_pitch += before.z.signed_angle_to(after.z, before.x)
+				if i < 30:
+					early_down = minf(early_down, -after.z.y)
+				minimum_y = minf(minimum_y, vehicle.focus_position().y)
+				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
+				max_step = maxf(max_step, angle(before, after))
+				peak_speed = maxf(peak_speed, vehicle.velocity.length())
+				if accumulated_pitch > PI:
+					break
+			check(early_down < -.15, label + "pulling up while inverted initially points the nose downward")
+			check(accumulated_pitch > PI and (-body_frame().z).dot(initial_forward) < -.9, label + "local half-loop reverses the heading")
+			check(minimum_y < start_y - 10.0, label + "powered reversal follows a descending trajectory")
+			check(max_step < deg_to_rad(4.0), label + "the combined manoeuvre has no attitude snap")
+			check(peak_speed * 3.6 <= kmh + .1, label + "the manoeuvre preserves the speed limit")
+			for i in 600:
+				await tick(1, Vector3(0, 0, 1))
+				minimum_boom_height = minf(minimum_boom_height, chase_height_over_body())
+			if not cockpit:
+				check(minimum_boom_height > .5, label + "chase boom stays above the hull through the reversal and recovery")
+			check(body_frame().y.dot(Vector3.UP) > .999 and (-body_frame().z).dot(initial_forward) < -.9,
+				label + "release settles upright on the reversed course")
+			check(vehicle.velocity.normalized().dot(initial_forward) < -.9,
+				label + "the ship actually travels back along the reversed course")
 
 
 func _check_recovery() -> void:
@@ -246,18 +386,45 @@ func _check_recovery() -> void:
 			check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999 and absf(vehicle.roll.rate) < deg_to_rad(.5), label + "spring cannot rest sideways or upside down")
 			check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, label + "camera recovers with the craft")
 	await cruise(125.0)
-	vehicle.steer_mouse(Vector2(0, -1000000.0))
-	var max_pitch := 0.0
-	var min_pitch := 0.0
 	for i in 600:
-		vehicle.steer_mouse(Vector2(40, -40 if i < 300 else 40))
+		mouse(Vector2(20, -25 if i < 300 else 25))
 		await tick(1, Vector3(0, 0, 1), false, 1.0)
-		max_pitch = maxf(max_pitch, pitch(vehicle._flight_frame))
-		min_pitch = minf(min_pitch, pitch(vehicle._flight_frame))
-	check(max_pitch <= deg_to_rad(60.1) and min_pitch >= deg_to_rad(-50.1), "combined pitch and full roll keeps the pitch frame bounded")
-	await tick(480, Vector3(0, 0, 1))
-	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "combined tilted roll returns horizontal while W remains held")
-	check(absf(vehicle._flight_frame.x.y) < .001, "recovery cannot leave hidden roll inside the yaw/pitch frame")
+	check(body_frame().is_finite() and absf(body_frame().determinant() - 1.0) < .001,
+		"combined local pitch, yaw and roll retain a finite orthonormal attitude")
+	await tick(600, Vector3(0, 0, 1))
+	check(body_frame().y.dot(Vector3.UP) > .999, "combined tilted roll returns horizontal while W remains held")
+	check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, "camera levels the combined pose rather than either component")
+
+	# A half loop plus half roll is already upright. Separate springs on the two
+	# bookkeeping components must not turn it upside down during recovery.
+	place()
+	vehicle._flight_frame = Basis(Vector3.RIGHT, PI)
+	vehicle._aim_frame = vehicle._flight_frame
+	vehicle._store_aim_angles()
+	vehicle.roll.reset(PI)
+	vehicle._update_visual(0.0)
+	rig._update_view(0.0, true)
+	var minimum_up := 1.0
+	for i in 480:
+		await tick(1, Vector3.ZERO, true)
+		minimum_up = minf(minimum_up, body_frame().y.dot(Vector3.UP))
+	check(minimum_up > .999, "already-upright half-loop plus half-roll never rolls over during recovery")
+	check((-body_frame().z).dot(Vector3.BACK) > .999, "combined recovery preserves the reversed course")
+
+	for degrees in [-90.0, 90.0]:
+		place()
+		vehicle._flight_frame = Basis(Vector3.RIGHT, deg_to_rad(degrees))
+		vehicle._aim_frame = vehicle._flight_frame
+		vehicle._store_aim_angles()
+		vehicle._update_visual(0.0)
+		rig._update_view(0.0, true)
+		var max_step := 0.0
+		for i in 600:
+			var before := body_frame()
+			await tick(1, Vector3.ZERO, true)
+			max_step = maxf(max_step, angle(before, body_frame()))
+		check(body_frame().y.dot(Vector3.UP) > .999 and max_step < deg_to_rad(4.0),
+			"exact vertical %.0f-degree release recovers smoothly" % degrees)
 
 
 func _check_movement() -> void:
@@ -285,14 +452,12 @@ func _check_movement() -> void:
 	check(vehicle.velocity.y > 3.0 and Vector2(vehicle.velocity.x, vehicle.velocity.z).length() < .01, "Q/E height thrusters work while level")
 	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "vertical thrusters do not require nose tilt")
 	place()
-	vehicle.steer_mouse(Vector2(0, -500))
-	for i in 180:
-		if i % 10 == 0:
-			vehicle.steer_mouse(Vector2(0, -40))
+	for i in 60:
+		mouse(Vector2(0, -8))
 		await tick(1, Vector3(0, 0, 1))
-	check(pitch(vehicle._flight_frame) > deg_to_rad(25) and vehicle.velocity.y > 1.0, "active vertical steering can sustain a deliberate climb")
-	await tick(480, Vector3(0, 0, 1))
-	check(pitch(vehicle._flight_frame) < .01, "pitch returns toward level after input stops even with W held")
+	check(pitch(vehicle._flight_frame) > deg_to_rad(25) and vehicle.velocity.y > 1.0, "active vertical steering produces a deliberate powered climb")
+	await tick(600, Vector3(0, 0, 1))
+	check(absf(pitch(vehicle._flight_frame)) < .01, "pitch returns toward level after input stops even with W held")
 	var rates: Array[float] = []
 	var banks: Array[float] = []
 	for kmh in [125.0, 350.0]:
@@ -328,22 +493,6 @@ func _check_movement() -> void:
 	await tick(1, Vector3(0, 0, 1))
 	settled_rate = absf(wrapf(vehicle.heading - settled_heading, -PI, PI)) / DT
 	check(settled_rate < deg_to_rad(.1), "released high-speed steering fully settles within two seconds")
-	await cruise(350.0)
-	vehicle.steer_mouse(Vector2(0, -1000000.0))
-	var peak_speed := vehicle.velocity.length()
-	for i in 240:
-		if i % 10 == 0:
-			vehicle.steer_mouse(Vector2(0, -100))
-		await tick(1, Vector3(0, 0, 1))
-		peak_speed = maxf(peak_speed, vehicle.velocity.length())
-	check(pitch(vehicle._flight_frame) > deg_to_rad(59), "active top-speed climb reaches the broader nose-up limit")
-	for i in 480:
-		if pitch(vehicle.aim_basis()) > 0.0:
-			vehicle.steer_mouse(Vector2(0, 20))
-		await tick(1, Vector3(0, 0, 1))
-		peak_speed = maxf(peak_speed, vehicle.velocity.length())
-	check(absf(pitch(vehicle._flight_frame)) < .05, "mouse can level the powered high-speed climb")
-	check(peak_speed * 3.6 <= 350.1, "climbing then levelling never exceeds the 350 km/h limit")
 
 
 func _check_camera() -> void:
@@ -375,18 +524,24 @@ func _check_camera() -> void:
 	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "continuous free look does not postpone hover levelling")
 	right_mouse(false)
 
-	for degrees in [-90.0, 90.0, 160.0]:
-		for input in [Vector2(40, 0), Vector2(0, -40)]:
-			place()
-			vehicle.roll.reset(deg_to_rad(degrees))
-			vehicle._update_visual(0.0)
-			rig.first_person = true
-			rig._update_view(0.0, true)
-			var before: Vector3 = -vehicle.aim_basis().z
-			var expected_axis: Vector3 = rig.camera.global_basis.x if input.x != 0.0 else rig.camera.global_basis.y
-			mouse(input)
-			var change: Vector3 = -vehicle.aim_basis().z - before
-			check(change.dot(expected_axis) > .005, "cockpit mouse axes stay correct at %.0f degrees roll" % degrees)
+	for cockpit in [false, true]:
+		for degrees in [-90.0, 90.0, 160.0]:
+			for input in [Vector2(40, 0), Vector2(0, -40)]:
+				place()
+				vehicle.roll.reset(deg_to_rad(degrees))
+				vehicle._update_visual(0.0)
+				rig.first_person = cockpit
+				rig._update_view(0.0, true)
+				# Deliberately leave chase camera lagging the ship: flight axes must
+				# belong to the aircraft, not drift with the cinematic camera.
+				if not cockpit:
+					rig._chase_roll.angle -= deg_to_rad(40)
+				var before: Vector3 = -vehicle.aim_basis().z
+				var expected_axis: Vector3 = body_frame().x if input.x != 0.0 else body_frame().y
+				mouse(input)
+				var change: Vector3 = -vehicle.aim_basis().z - before
+				check(change.dot(expected_axis) > .005,
+					"%s mouse axes remain aircraft-local at %.0f degrees roll" % ["cockpit" if cockpit else "chase", degrees])
 
 
 func _check_collision() -> void:

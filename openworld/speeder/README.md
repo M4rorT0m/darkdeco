@@ -4,19 +4,19 @@ Start with **7** or `--scene=openworld`. The detective stands beside the parked
 speeder on the MERIDIAN forecourt, just before the bridge with the large central
 opening toward THE COURIER. The parking position leaves the portal axis and routes
 clear. **The flight physics is identical to scene 1**, including full rolls,
-continuous self-righting and the agile acceleration/steering. The city vehicle
+full pitch loops, idle self-righting and the agile acceleration/steering. The city vehicle
 inherits the same controller; only parking, landing and collision surroundings differ.
 
 | Input | Flying | Walking |
 |---|---|---|
 | F | Land / dock / exit when parked | Enter near either side of the speeder |
 | Space | Brake; leave an edge hover berth with a fresh press | — |
-| Mouse | Aim heading and pitch; idle pitch recovers toward level | Orbit camera |
+| Mouse | Local yaw / pitch; full loops and inverted pull-up | Orbit camera |
 | Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then slow reverse | Walk |
-| A / D | Full rolls; release to recover upright, even under thrust | Walk sideways |
+| A / D | Full rolls; quiet attitude input recovers upright, even under thrust | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
 | Q / E | Descend / climb | — |
 | Shift | — | Run |
@@ -32,25 +32,26 @@ the setting survives landing, re-entry and R reset. Reverse retains its 3.2 m/s 
 sideways thrust and Q/E climb 5 m/s; at very low limits their combined movement is
 capped too, for precise manoeuvring.
 
-A/D allows complete rolls in either direction, in hover and at speed. A continuous
-restoring spring acts at 20% strength while a roll key is held and at full strength
-on release. It rights the body even from exactly upside down and while W remains
-held at 350 km/h. Mouse turns add a small purposeful bank (up to 18°). A/D rolls
-about the nose without automatically adding yaw. Manual roll rate rises from
-90°/s in hover to 130°/s at full authority.
+A/D allows complete rolls in either direction, in hover and at speed. Mouse pitch
+is also unrestricted: fly through vertical, inverted and back upright in a full
+loop. Both camera modes steer around the craft's local axes. After a half roll,
+pulling up first points the nose downward and can complete a descending half-loop
+to reverse course. Manual roll speed is 90–130°/s; pitch is limited to 85°/s, with
+no restriction on the angle reached.
 
-Mouse pitch reaches **60° up / 50° down**. After a short vertical-input pause and
-time for the body to catch its target, the nose eases level at every speed;
-continued input can maintain a climb. Space brakes translation while deliberate
-pitch and rolls remain available. Q/E gives world-vertical thrust, including direct
-ground takeoff. Free look does not postpone recovery.
+Stabilisation yields to all deliberate mouse and A/D input. A **0.65-second** quiet
+handoff window allows one manoeuvre to connect to the next, then assistance fades
+in over **0.45 seconds**, after bounded target catch-up (at most 1.2 seconds).
+It levels the combined pitch/roll orientation at every speed, including with W
+held. A half loop plus half roll that is already upright is not rolled over again.
+Mouse turns add up to 18° of bank. Space brakes translation while pitch and rolls
+remain available. Q/E gives world-vertical thrust; RMB free look does not postpone recovery.
 
 The controller uses the same scene-1 acceleration: 32 m/s² forward, 40 m/s² lateral
 correction, 20 m/s² vertical and 50 m/s² Space braking. Horizontal mouse steering
 becomes progressively stiffer at speed, and yaw rate falls from 35°/s to about
 17.4°/s at 350 km/h. Target lead is bounded to 0.6 seconds of attainable rotation,
-so a large swipe does not queue a long turn. Both views compensate mouse axes for
-camera bank. Only actual movement affects steering authority.
+so a large swipe does not queue a long turn. Both views use the same local flight axes, independent of chase-camera lag. Only actual movement affects steering authority.
 
 The chase camera follows large rolls above about 45° relative bank, then returns
 upright with the craft, including at cruising speed. The cockpit and seated
@@ -58,16 +59,17 @@ detective follow the ship's actual orientation. The optional `--classic-flight`
 flag selects the preceding controller for comparison in both scenes.
 
 The third-person camera stays anchored to the current vehicle position, so it keeps
-a constant following distance at full speed and through tight turns. Camera collision
+a constant following distance at full speed and through tight turns. During pitch
+manoeuvres the boom follows the actual body attitude, keeping the view above the hull
+instead of swinging ahead to the steering target. Camera collision
 uses a 0.30 m swept sphere to protect the lens from wall and railing edges. **V**
 switches to a 78-degree perspective view from the existing seated detective's eyes.
-The cockpit camera follows the actual vehicle pitch and roll, with mouse axes adjusted
-for bank. Only the driver's head/hat are hidden; the body, hands, controls and approved
+The cockpit camera follows the actual vehicle pitch and roll. Only the driver's head/hat are hidden; the body, hands, controls and approved
 seat fit remain intact. HUD hints move above the windshield to leave the gauges clear.
 Hold **right mouse** to orbit the ship or look around from the cockpit. Mouse motion
 then changes only the view; thrust, keyboard movement and flight continue. Releasing
 right mouse smoothly returns the view without changing the ship’s aim. Normal mouse
-steering compensates for the camera’s bank. Tab releases the cursor. Menus, focus
+steering follows the vehicle’s local axes. Tab releases the cursor. Menus, focus
 loss, view changes and exits cancel free look safely. Exiting returns to the walking
 camera; re-entering restores the selected flight view.
 
@@ -91,11 +93,17 @@ railings remain solid. Parking direction is chosen from the available clearance.
 
 ![Ground parking, direct W/E takeoff and selected speed limit](reference/direct_start.png)
 
-![Full roll in the city using the shared scene-1 controller](reference/spring_roll.png)
+![Half-roll entry into inverted flight](reference/maneuver_inverted.png)
 
-![Upright recovery at the same city position](reference/spring_recovered.png)
+![Local pull-up through the descending half-loop; the camera stays above the hull](reference/maneuver_down.png)
 
-Earlier reference captures from the preceding controller are retained below:
+![Upright recovery on the reversed course](reference/maneuver_recovered.png)
+
+Earlier reference captures from preceding controllers are retained below:
+
+![Full roll in the city with the earlier restoring spring](reference/spring_roll.png)
+
+![Earlier upright recovery at a fixed city position](reference/spring_recovered.png)
 
 ![Stable third-person framing in a 248 km/h curve](reference/chase_curve.png)
 
@@ -145,7 +153,8 @@ and `--start-flight` are capture helpers; a normal scene starts on foot.
 
 The native Godot 4.7.2 check instantiates the real city and exercises input, roll,
 collision, boarding, assisted docking and safe exits. The promoted controller
-passes 594 native checks and 101 headless landing/lifecycle checks. On macOS:
+passes 594 native city checks and 109 headless landing/lifecycle checks, including
+the connected manoeuvres. On macOS:
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://openworld/speeder/check.gd -- --scene=openworld --no-hud --buildings-watch=0
@@ -168,24 +177,24 @@ walking, visibility/rebuild changes and pitched world collisions:
 The latter also verifies that the city inherits the exact scene-1 controller,
 retains A/D on the first ground-takeoff tick, and completes full rolls followed
 by upright body/camera recovery under W at 125 and 350 km/h. The pitched-collision
-cases use active input at the current 50-degree descent limit at 125 and 350 km/h,
+cases actively maintain a measured 50-degree descent at 125 and 350 km/h,
 checking hull clearance throughout the descent and after ground contact.
-Minimum measured clearance is 0.02499 m at both speeds, with no final hull overlap.
 The sandboxed macOS headless run logs an unrelated system-certificate lookup error;
 all assertions pass and there are no script errors. The native run has no errors or warnings.
 
-The shared controller passed 192 native checks in `speeder/tools/upright_check.gd`
-before promotion to the city: both-direction rolls, recovery from exactly upside
-down, active-input spring force, pitch recovery under thrust, bounded speed,
-quick reversals, camera/RMB/cockpit axes, collisions and 30/60/144 Hz.
-Full-orientation comparison suites in `speeder/tools/` remain available with
-`--classic-flight`; see `speeder/README.md` for their scope.
+The shared manoeuvre suite also checks full pitch loops, input handoffs between
+half rolls and descending reversals, camera continuity at vertical poles and recovery
+of the combined orientation. The city suite repeats the full-pitch and connected
+roll/pitch cases alongside landing tests. Full-orientation comparison suites in
+`speeder/tools/` remain available with `--classic-flight`.
 
-City Forward+ captures show a complete roll followed by upright recovery at the
-same position: 500 degrees of roll, zero pivot drift, no more than 44.7 degrees of
-relative camera bank, then fully upright body and camera. Chase, cockpit and
-recovered frames contain zero magenta opaque vehicle back-face pixels; the
-native capture log contains no errors or warnings.
+The native Forward+ capture performs the actual A/D half roll and mouse pull-through
+at a 125 km/h limit. It reaches nose-down flight, reverses course (forward-vector dot
+-0.99990), then recovers fully upright with the camera. The chase camera remains
+at least 3.037 m above the hull's local mid-plane during the pull-through. All four
+captured phases contain zero magenta opaque vehicle back-face pixels; no errors or
+warnings appear in the capture log.
+
 Physics setup copies 28 meshes (~683k triangles), taking about one second after
 city generation on the test Mac.
 

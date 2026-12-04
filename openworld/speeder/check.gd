@@ -59,6 +59,12 @@ func run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
+	# Keep unrelated OS hotkeys from quitting/switching this input test. The
+	# vehicle and camera still receive the actual captured flight events below.
+	main.set_process_unhandled_input(false)
+	var menu := main.get_node_or_null("SceneMenu")
+	if menu != null:
+		menu.set_process_input(false)
 	vehicle = get_first_node_in_group("speeder_vehicle")
 	registry = get_first_node_in_group("speeder_berths")
 	if vehicle == null or registry == null:
@@ -201,9 +207,11 @@ func _check_full_roll() -> void:
 	await key(KEY_W, false)
 	await tick(180, Vector3(0, 0, 1))
 	var held: float = vehicle.roll.angle
+	var recovered_up: float = vehicle.cockpit_transform().basis.y.dot(Vector3.UP)
 	await tick(120, Vector3(0, 0, 1))
 	if vehicle.upright_flight():
-		check(absf(held) < .02 and absf(vehicle.roll.angle) < .005, "released roll recovers upright at flying speed")
+		check(recovered_up > .995 and vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999,
+			"released combined attitude recovers upright at flying speed")
 	else:
 		check(absf(wrapf(vehicle.roll.angle - held, -PI, PI)) < .00001, "classic released roll holds its angle at flying speed")
 		check(absf(held) > .1, "classic fast flight retains deliberate bank")
@@ -211,8 +219,10 @@ func _check_full_roll() -> void:
 	check(vehicle.driver.global_basis.get_scale().is_equal_approx(Vector3.ONE), "rolling does not scale the driver")
 	var camera := root.get_camera_3d()
 	check(camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y) > .999, "camera settles above the rolled ship")
-	var expected := Basis(Vector3.RIGHT, vehicle.roll.angle)
-	check(vehicle.assembly.basis.is_equal_approx(expected), "visible assembly follows the unrestricted roll angle")
+	var combined: Basis = vehicle._flight_frame * Basis(Vector3.BACK, vehicle.roll.angle + vehicle._visual_bank)
+	check(vehicle.assembly.global_basis.y.dot(combined.y) > .999
+		and (-vehicle.assembly.global_basis.x).dot(-combined.z) > .999,
+		"visible assembly follows the combined flight and roll attitude")
 	check(vehicle.hull_shape.shape is CylinderShape3D, "roll-safe hull envelope is active")
 	vehicle.roll.rate = Roll.MAX_RATE
 	await tick(360, Vector3.ZERO, true)

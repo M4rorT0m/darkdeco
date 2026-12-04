@@ -63,6 +63,7 @@ func run() -> void:
 	await _check_direct_start(Vector3(0, 1, 0), "E climb")
 	await _check_direct_start(Vector3(0, 0, 1), "W forward")
 	await _check_city_roll_recovery()
+	await _check_city_maneuvers()
 
 	var generated: MeshInstance3D = city._build.get_node("surfaces")
 	var decor: MeshInstance3D = city._build.get_node("decor/surfaces")
@@ -131,7 +132,8 @@ func _check_city_roll_recovery() -> void:
 			if absf(turned) > TAU + PI / 2.0:
 				break
 		check(-turned * direction > TAU + PI / 2.0, "city permits a full roll and side-on release at %.0f km/h" % kmh)
-		check(absf(vehicle.roll.angle) > 1.4, "release begins with a visibly tilted world vehicle")
+		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) < .2,
+			"release begins with a visibly tilted world vehicle")
 		await tick(360, Vector3(0, 0, 1))
 		rig._update_view(DT)
 		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999,
@@ -141,6 +143,77 @@ func _check_city_roll_recovery() -> void:
 		check(rig.camera.global_basis.y.dot(Vector3.UP) > .999,
 			"city chase camera settles upright with the body at %.0f km/h" % kmh)
 	vehicle.speed_limit_index = 7
+
+
+func _combined() -> Basis:
+	return vehicle._flight_frame * Basis(Vector3.BACK, vehicle.roll.angle + vehicle._visual_bank)
+
+
+func _check_city_maneuvers() -> void:
+	var rig: Node = main.rig.controller
+	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+	vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
+	var turned := 0.0
+	var min_up := 1.0
+	var max_step := 0.0
+	for i in 600:
+		var before := _combined()
+		vehicle.steer_mouse(Vector2(0, -32))
+		await tick(1, Vector3(0, 0, 1))
+		var after := _combined()
+		var step := before.z.signed_angle_to(after.z, before.x)
+		turned += step
+		max_step = maxf(max_step, absf(step))
+		min_up = minf(min_up, after.y.dot(Vector3.UP))
+		if turned > PI + .2:
+			break
+	check(turned > PI + .2 and min_up < -.98,
+		"city mouse pitch continues through vertical and inverted flight")
+	check(max_step < deg_to_rad(3.0) and _combined().is_finite(),
+		"city pitch passes the vertical pole continuously")
+	await tick(480, Vector3(0, 0, 1))
+	rig._update_view(DT)
+	check(_combined().y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
+		"released city pitch maneuver restores upright body and camera under thrust")
+
+	# Half-roll, then pull through the lower half-loop with actual controls. End
+	# already upright so recovery must not independently undo the two rotations.
+	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+	vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
+	await tick(3, Vector3(0, 0, 1))
+	for i in 300:
+		await tick(1, Vector3(0, 0, 1), false, 1.0)
+		if absf(vehicle.roll.angle) >= PI - deg_to_rad(9.0):
+			break
+	check(_combined().y.dot(Vector3.UP) < -.95,
+		"city half-roll reaches inverted attitude before pull-up")
+	var max_down := 0.0
+	for i in 600:
+		var aim: Basis = vehicle.aim_basis() * Basis(Vector3.BACK, vehicle.roll.angle)
+		var error := (-aim.z).signed_angle_to(Vector3.BACK, aim.x)
+		var pixels := clampf(-error * 250.0, -32.0, 32.0)
+		if absf(pixels) < .01:
+			pixels = .01 if i % 2 == 0 else -.01
+		vehicle.steer_mouse(Vector2(0, pixels))
+		await tick(1, Vector3(0, 0, 1))
+		max_down = maxf(max_down, (-_combined().z).dot(Vector3.DOWN))
+		if i > 240 and (-_combined().z).dot(Vector3.BACK) > .995:
+			break
+	check(max_down > .95, "city inverted pull-up first carries the nose downward")
+	print("CITY SPLIT-S reverse=", (-_combined().z).dot(Vector3.BACK), " up=", _combined().y.dot(Vector3.UP), " bank=", vehicle.roll.angle)
+	# The real half-roll carries a little angular momentum into the pull-up, so
+	# accept a reversal within six degrees rather than requiring an injected axis.
+	check((-_combined().z).dot(Vector3.BACK) > cos(deg_to_rad(6.0)) and _combined().y.dot(Vector3.UP) > .97,
+		"city half-roll and pull-through reverse course and finish upright")
+	var lowest_up := 1.0
+	for i in 360:
+		await tick(1, Vector3(0, 0, 1))
+		lowest_up = minf(lowest_up, _combined().y.dot(Vector3.UP))
+	rig._update_view(DT)
+	check(lowest_up > .95 and _combined().y.dot(Vector3.UP) > .999,
+		"city recovery does not undo an already upright combined maneuver")
+	check((-_combined().z).dot(Vector3.BACK) > .99 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
+		"city recovery retains reversed course and upright chase view")
 
 
 func _place_flight(at: Vector3, yaw: float) -> void:
@@ -283,9 +356,9 @@ func _check_hover_berth() -> void:
 
 
 func _check_vertical_collision() -> void:
-	# The shared roadster profile limits downward pitch and relaxes it when idle.
-	# Continuously command a descent into the real floor rather than injecting an
-	# obsolete -90-degree target and waiting for it to stay there.
+	# Maintain a deliberate 50-degree descent with small measured mouse corrections.
+	# Pitch is unrestricted; holding a large input would now complete a loop instead
+	# of remaining at the old downward stop.
 	for kmh in [125.0, 350.0]:
 		_place_flight(Vector3(10000.0, Plan.ground_y() + 120.0, 0.0), 0.0)
 		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(int(kmh))
@@ -296,7 +369,13 @@ func _check_vertical_collision() -> void:
 		var max_down := 0.0
 		var min_clearance := INF
 		for i in 480:
-			vehicle.steer_mouse(Vector2(0, 400))
+			var aim: Basis = vehicle.aim_basis()
+			var pitch := asin(clampf(-aim.z.y, -1.0, 1.0))
+			var error := -deg_to_rad(50.0) - pitch
+			var pixels := clampf(-error * 250.0, -40.0, 40.0)
+			if absf(pixels) < .01:
+				pixels = .01 if i % 2 == 0 else -.01
+			vehicle.steer_mouse(Vector2(0, pixels))
 			await tick(1, Vector3(0, 0, 1))
 			max_down = maxf(max_down, (-vehicle._flight_frame.z).dot(Vector3.DOWN))
 			var hull: CylinderShape3D = vehicle.hull_shape.shape
@@ -305,8 +384,8 @@ func _check_vertical_collision() -> void:
 			var clearance := pose.origin.y - half_y - Plan.ground_y()
 			min_clearance = minf(min_clearance, clearance)
 			reached_floor = reached_floor or (clearance <= vehicle.safe_margin + .001 and vehicle.velocity.y >= -.0001)
-		check(max_down > sin(deg_to_rad(40)) and max_down <= sin(Roadster.PITCH_DOWN) + .001,
-			"city uses scene-1 nose-down envelope at %.0f km/h" % kmh)
+		check(max_down > sin(deg_to_rad(40)) and max_down < sin(deg_to_rad(55)),
+			"city sustains a deliberately controlled pitched descent at %.0f km/h" % kmh)
 		check(reached_floor, "pitched descent reaches floor clearance and stops sinking at %.0f km/h" % kmh)
 		check(min_clearance >= vehicle.safe_margin - .001,
 			"pitched hull stays above floor throughout descent at %.0f km/h" % kmh)

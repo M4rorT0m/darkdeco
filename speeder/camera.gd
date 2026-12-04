@@ -204,7 +204,11 @@ func _update_view(delta: float, snap := false) -> void:
 	camera.near = _chase_near
 	camera.size = Builder.H * camera.near / Builder.F
 	_distance = lerpf(_distance, WALK_DISTANCE if walking else FLIGHT_DISTANCE, blend)
-	var view_frame: Basis = Basis(Vector3.UP, orbit_yaw) if walking else vehicle.aim_basis() * Basis(Vector3.BACK, _chase_roll.angle) * look_frame
+	# During free pitch manoeuvres the aim can lead the nose by 51 degrees. A boom
+	# on that target crosses below the hull when pulling through a half-loop.
+	# Follow the actual attitude while retaining the established bank-follow spring.
+	var chase_frame: Basis = vehicle._flight_frame if flying and vehicle.upright_flight() else vehicle.aim_basis()
+	var view_frame: Basis = Basis(Vector3.UP, orbit_yaw) if walking else chase_frame * Basis(Vector3.BACK, _chase_roll.angle) * look_frame
 	var desired: Vector3
 	if walking:
 		desired = _focus + view_frame.z * (_distance * cos(orbit_pitch))

@@ -87,7 +87,7 @@ func refresh(status: String, prompt: String, speed: float, height: float, walkin
 	else:
 		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nRechtsklick halten: Umsicht · Mausrad Tempolimit · Leertaste anhalten · F anlegen\nV Cockpit · L Licht · R Start · Tab Maus lösen · F3 Hinweise · M Szenen"
 	if upright and not walking:
-		_keys.text = _keys.text.replace("A/D Rollen", "A/D Rollen · loslassen: aufrichten").replace("A/D rollen", "A/D rollen · loslassen: aufrichten")
+		_keys.text = _keys.text.replace("A/D Rollen", "A/D Rollen · Steuerpause: aufrichten").replace("A/D rollen", "A/D rollen · Steuerpause: aufrichten")
 
 
 func waypoint(screen: Vector2, text: String, show: bool) -> void:

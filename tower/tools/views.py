@@ -75,6 +75,12 @@ def views(gap, depth):
          "north of the service dock, east of the face, looking south along it (dock ref right half)"),
         ("down", (0.0, terrace + EYE, HALF_CASINO + 110.0, 0, 38), "terrace height near the shaft, lens down into the cloud"),
         ("up", (0.0, layer_y(1, gap) + EYE, HALF_SHAFT_A + 45.0, 0, -42), "from L2 looking up the shaft"),
+        # the east grand entry (tower/regions/entry_east.gd), floor at L4; the open world's plaza
+        # lies east of it across the D|E canyon (local x 90 .. 210)
+        ("entry_east", pose_for((60, layer_y(3, gap) + 30, 0), -90, 420), "east face: the grand entry at L4 (entry_east)"),
+        ("entry_plaza", pose_for((60, layer_y(3, gap) + EYE, 0), -90, 150, -17), "the entry from ~150 m east at L4, the plaza's place (entry_east)"),
+        ("entry_close", (65.5, layer_y(3, gap) + EYE, 0.0, -90, -8), "eye height at the stub's open end, looking at the doors (entry_east)"),
+        ("entry_below", (88.0, layer_y(3, gap) - 30, 100.0, -16, -24), "from below in the D|E canyon, looking up at the entry (entry_east)"),
     ]
 
 

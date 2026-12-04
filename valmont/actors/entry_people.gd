@@ -65,7 +65,8 @@ func _dock_workers(baker) -> int:
 	return placed
 
 
-const PAIRS := [[-15.5, 0.2], [-9.0, 0.7], [-5.2, 0.15], [4.6, 0.55], [9.8, 0.1]]
+## (the pair at x -5.2 stands back from the gate's lane, Plan.DOORSTEP_GATE: > 3.5 m from the edge)
+const PAIRS := [[-15.5, 0.2], [-9.0, 0.7], [-5.2, 0.3], [4.6, 0.55], [9.8, 0.1]]
 
 
 func setup(world, opts: Dictionary) -> void:

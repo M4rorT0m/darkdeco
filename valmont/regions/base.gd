@@ -32,8 +32,10 @@ extends RefCounted
 ##   doorstep  Plan.doorstep() at entry_y(): a closed slab (the root's top carries the first 2 m) on
 ##             a cove corbel, a SOLID parapet (Plan.PARAPET_H / PARAPET_T, a lighter cap strip) along
 ##             its three open edges, joined at the corners and ending in the pylons at the wall.
-##             NO OPENING YET: no bridge lands here. A bridge that arrives later cuts the FRONT run
-##             of the parapet (d = doorstep()[2], the run between the corners), centred on x 0.
+##             The FRONT run has a GATE (Plan.DOORSTEP_GATE, x -8 .. 8) where the plaza's north
+##             bridge lands flush on the slab's south face; each run end is closed by a blunt end
+##             block (NEWEL) that reaches in to the bridge parapets' inner faces (x +-7.3). In the
+##             design scene the gate ends open in the air (the bridge belongs to the plaza).
 ## LIGHT (painted, tower/light.gd area sources + tower/paint.gd point sources, see _sources()):
 ##   the glass (lights its reveals, the floor in the arch and on the doorstep), the arch mouth (the
 ##   pylons' inner faces, the parapet), the doors (the floor at the foot), the two lanterns (the
@@ -121,6 +123,10 @@ const PIPE_O := 1.6
 # ---- doorstep -------------------------------------------------------------------------------------
 const STEP_T := 2.0
 const CORBEL_H := 14.0
+## the gate's end blocks: [outer edge past the gate (x), extra depth inward past the parapet,
+## extra height over the parapet]
+const NEWEL := [1.5, 0.5, 0.35]
+const GATE_FADE := 0.45       ## the floor light's strength at the gate's very edge (1 = none)
 
 # ---- colours (final on screen; the design scene has no fog) ---------------------------------------
 const LINTEL_COL := Color("#152127")
@@ -1173,20 +1179,47 @@ func _doorstep() -> void:
 	prof.append(Vector2(o_in + 0.6, yc - 1.2))
 	prof.append(Vector2(o_in, yc - 1.2))
 	_cove(f, e, prof, hw - 1.5)
-	# the parapet: front run between the corners, two side runs ending in the pylons
+	# the parapet: two front runs from the corners to the gate (Plan.DOORSTEP_GATE), each closed
+	# at the gate by a blunt newel; two side runs ending in the pylons
 	var ph: float = Plan.PARAPET_H
 	var pt: float = Plan.PARAPET_T
 	var st := _sh(WALLC)
 	var top := _sh(Plan.DEEP)
-	_fbox(f, e, -hw, hw, out - pt, out, YF, YF + ph, st, st, top, null, true)
-	for sg in [-1.0, 1.0]:
-		_fbox(f, e, sg * (hw - pt), sg * hw, root_o - 0.2, out - pt, YF, YF + ph, st, st, top)
-	# the lighter cap strip along the parapet's faces (outer and inner)
+	var od := odir(f)
+	var sd := sdir(f)
 	var cap := _sh(CAP)
 	var cy0 := YF + ph - 0.16
 	var cy1 := YF + ph
-	_frect(f, e, Vector2(-hw, hw), Vector2(out + 0.02, out + 0.02), Vector2(cy0, cy1), cap, odir(f))
-	_frect(f, e, Vector2(-hw + pt, hw - pt), Vector2(out - pt - 0.02, out - pt - 0.02), Vector2(cy0, cy1), cap, -odir(f))
+	for sg in [-1.0, 1.0]:
+		var gx: float = absf(float(Plan.DOORSTEP_GATE[0 if sg < 0.0 else 1]))
+		var n_in: float = gx - pt                     # the newel's gate face (bridge parapet's inner face)
+		var n_out: float = gx + float(NEWEL[0])       # the newel's far face, where the run begins
+		var n_o0: float = out - pt - float(NEWEL[1])  # the newel's back (inner) face
+		var nh: float = YF + ph + float(NEWEL[2])
+		# the front run: no end face at the newel (it butts into it)
+		_frect(f, e, Vector2(sg * n_out, sg * hw), Vector2(out, out), Vector2(YF, YF + ph), st, od)
+		_frect(f, e, Vector2(sg * n_out, sg * (hw - pt)), Vector2(out - pt, out - pt), Vector2(YF, YF + ph), st, -od)
+		_frect(f, e, Vector2(sg * n_out, sg * hw), Vector2(out - pt, out), Vector2(YF + ph, YF + ph), top, Kit.N_UP)
+		_frect(f, e, Vector2(sg * hw, sg * hw), Vector2(out - pt, out), Vector2(YF, YF + ph), st, sd * sg)
+		# the newel: front flush with the slab's south face, deeper and a little taller than the run
+		_frect(f, e, Vector2(sg * n_in, sg * n_out), Vector2(out, out), Vector2(YF, nh), st, od)
+		_frect(f, e, Vector2(sg * n_in, sg * n_out), Vector2(n_o0, n_o0), Vector2(YF, nh), st, -od)
+		_frect(f, e, Vector2(sg * n_in, sg * n_in), Vector2(n_o0, out), Vector2(YF, nh), st, -sd * sg)
+		_frect(f, e, Vector2(sg * n_out, sg * n_out), Vector2(n_o0, out - pt), Vector2(YF, nh), st, sd * sg)
+		_frect(f, e, Vector2(sg * n_out, sg * n_out), Vector2(out - pt, out), Vector2(YF + ph, nh), st, sd * sg)
+		_frect(f, e, Vector2(sg * n_in, sg * n_out), Vector2(n_o0, out), Vector2(nh, nh), top, Kit.N_UP)
+		# the newel's own cap band at its top, round its four faces
+		var ny0 := nh - 0.16
+		_frect(f, e, Vector2(sg * n_in, sg * n_out), Vector2(out + 0.02, out + 0.02), Vector2(ny0, nh), cap, od)
+		_frect(f, e, Vector2(sg * n_in, sg * n_out), Vector2(n_o0 - 0.02, n_o0 - 0.02), Vector2(ny0, nh), cap, -od)
+		_frect(f, e, Vector2(sg * (n_in - 0.02), sg * (n_in - 0.02)), Vector2(n_o0, out), Vector2(ny0, nh), cap, -sd * sg)
+		_frect(f, e, Vector2(sg * (n_out + 0.02), sg * (n_out + 0.02)), Vector2(n_o0, out), Vector2(ny0, nh), cap, sd * sg)
+		# the run's cap strips (outer and inner), from the newel to the corner
+		_frect(f, e, Vector2(sg * n_out, sg * hw), Vector2(out + 0.02, out + 0.02), Vector2(cy0, cy1), cap, od)
+		_frect(f, e, Vector2(sg * n_out, sg * (hw - pt)), Vector2(out - pt - 0.02, out - pt - 0.02), Vector2(cy0, cy1), cap, -od)
+	for sg in [-1.0, 1.0]:
+		_fbox(f, e, sg * (hw - pt), sg * hw, root_o - 0.2, out - pt, YF, YF + ph, st, st, top)
+	# the side runs' cap strips (outer and inner)
 	for sg in [-1.0, 1.0]:
 		_frect(f, e, Vector2(sg * (hw + 0.02), sg * (hw + 0.02)), Vector2(root_o, out), Vector2(cy0, cy1), cap, sdir(f) * sg)
 		_frect(f, e, Vector2(sg * (hw - pt - 0.02), sg * (hw - pt - 0.02)), Vector2(root_o, out - pt), Vector2(cy0, cy1), cap, -sdir(f) * sg)
@@ -1234,13 +1267,20 @@ func _cove(f: int, e: float, prof: PackedVector2Array, hs: float) -> void:
 
 ## The light on the floor in the arch and on the doorstep: an additive grid laid just above it,
 ## carrying the sources' warm light (as tower/paint.gd spill).
+## It runs on through the gate (Plan.DOORSTEP_GATE) to the doorstep's south edge, between the
+## newels, fading a little toward the edge (GATE_FADE).
 func _floor_light() -> void:
 	var ds: Array = Plan.doorstep()
 	var pt: float = Plan.PARAPET_T
-	var x0: float = float(ds[0]) + pt
-	var x1: float = float(ds[1]) - pt
 	var d0: float = float(ds[2]) + pt
-	var d1: float = float(Plan.FP_PODIUM[2]) + REVEAL - GLASS_O - 0.05
+	_light_grid(float(ds[0]) + pt, float(ds[1]) - pt, d0, float(Plan.FP_PODIUM[2]) + REVEAL - GLASS_O - 0.05, 1.0)
+	# the strip in the gate, from the parapet's inner line out to the edge
+	_light_grid(float(Plan.DOORSTEP_GATE[0]) + pt, float(Plan.DOORSTEP_GATE[1]) - pt, float(ds[2]), d0, GATE_FADE)
+
+
+## One additive light grid over the floor rectangle x0..x1, d0..d1; its alpha is scaled from
+## fade0 at d0 up to 1 at d1.
+func _light_grid(x0: float, x1: float, d0: float, d1: float, fade0: float) -> void:
 	var y := YF + 0.04
 	var nu := int(ceil((x1 - x0) / 0.8))
 	var nv := int(ceil((d1 - d0) / 0.8))
@@ -1258,7 +1298,7 @@ func _floor_light() -> void:
 			var c := Color(0, 0, 0, 0)
 			if mx > 1e-4:
 				var hue := Color(lin.r / mx, lin.g / mx, lin.b / mx).linear_to_srgb()
-				c = Color(hue.r, hue.g, hue.b, clampf(mx, 0.0, 1.0))
+				c = Color(hue.r, hue.g, hue.b, clampf(mx, 0.0, 1.0) * lerpf(fade0, 1.0, float(j) / nv))
 			row.append([p, c])
 		grid.append(row)
 	for j in nv:

@@ -21,6 +21,9 @@ extends RefCounted
 ##   dock   on the east face the service dock (tower/regions/dock.gd) sits in a tall shallow
 ##          round-arched bay (DOCK_BAY_*) on the arcade; inside it a flat wall at the tier's half
 ##          width covers Plan.dock_clear(); the piers and slots run on round it.
+##   entry  EAST GRAND ENTRY (tower/regions/entry_east.gd): on the east face at L4 the entry block
+##          replaces the outer ring's central piers inside Plan.entry_clear(): those piers stop in
+##          its plinth, and no slit, slot or spill is drawn inside the rectangle (_entry_clip).
 ## LIGHT (painted): slit windows in irregular vertical runs (single, pair or triple, off-centre,
 ## varied lengths) on the pier fronts, bright near the heads, few and dim low down, none in the
 ## root; a few long lit SLOTS between piers (LIT, fading downward); one round-arched niche per face
@@ -338,7 +341,13 @@ func _face_row(face: int, ring: Array, heights: Array, n: int, front_h: Array) -
 		for s in spans:
 			var a := _xd(face, s[0], o0)
 			var c := _xd(face, s[1], o1)
-			pier(minf(a.x, c.x), maxf(a.x, c.x), minf(a.y, c.y), maxf(a.y, c.y), Plan.ground_y(), h)
+			# EAST GRAND ENTRY: the outer piers behind the entry block (Plan.entry_clear()) stop
+			# inside its plinth, their heads buried in it; the slits below still use the full
+			# height h, so the random sequence (and every other face) stays exactly as before
+			var hb := h
+			if outer and face == 2 and absf((s[0] + s[1]) * 0.5) < Plan.ENTRY_HW:
+				hb = Plan.entry_block_y0() + HEAD_R + 0.5
+			pier(minf(a.x, c.x), maxf(a.x, c.x), minf(a.y, c.y), maxf(a.y, c.y), Plan.ground_y(), hb)
 			var lo := hidden
 			var tc: float = (s[0] + s[1]) * 0.5
 			var key := "%d:%d" % [face, int(round(tc))]
@@ -451,7 +460,31 @@ func _slits(face: int, t0: float, t1: float, o: float, h: float, lo: float, idx:
 		y = y0 - rng.randf_range(10.0, 40.0) * (3.5 if low else lerpf(2.5, 1.2, k))
 
 
+## EAST GRAND ENTRY: the part of [y0, y1] of a light at ta..tb on face `face` that stays out of
+## the entry block (Plan.entry_clear(), east face only): [y0, y1] clipped, or [] if none is left.
+## Only drawing is clipped, never the random draws, so the other faces do not change.
+static func _entry_clip(face: int, ta: float, tb: float, y0: float, y1: float) -> Array:
+	if face != 2:
+		return [y0, y1]
+	var r := Plan.entry_clear()
+	# along t of the east face is -d; the rectangle is symmetric about d 0
+	if maxf(ta, tb) <= r.position.x or minf(ta, tb) >= r.end.x or y1 <= r.position.y or y0 >= r.end.y:
+		return [y0, y1]
+	if y1 > r.end.y and y0 >= r.position.y:
+		return [r.end.y, y1]
+	if y0 < r.position.y and y1 <= r.end.y:
+		return [y0, r.position.y]
+	return []
+
+
 func _slit(face: int, ta: float, tb: float, o: float, y0: float, y1: float, col: Color, inten: float, rows: int) -> void:
+	var cl := _entry_clip(face, ta, tb, y0, y1)
+	if cl.size() < 2 or float(cl[1]) - float(cl[0]) < 2.0:
+		return
+	if float(cl[1]) - float(cl[0]) < y1 - y0 - 0.01:
+		rows = maxi(1, int(round(rows * (float(cl[1]) - float(cl[0])) / (y1 - y0))))
+		y0 = cl[0]
+		y1 = cl[1]
 	var on := o + 0.06
 	var bl := _w3(face, ta, on, y0)
 	var br := _w3(face, tb, on, y0)
@@ -466,6 +499,11 @@ func _slit(face: int, ta: float, tb: float, o: float, y0: float, y1: float, col:
 ## The light of one slit run (ta..tb, y0..y1 on the pier front t0..t1 at plane o) on the pier
 ## front round it: one warm source along the run, spilled as an additive grid.
 func _slit_spill(face: int, ta: float, tb: float, t0: float, t1: float, o: float, y0: float, y1: float, col: Color, inten: float) -> void:
+	var cl := _entry_clip(face, ta, tb, y0, y1)
+	if cl.size() < 2 or float(cl[1]) - float(cl[0]) < 2.0:
+		return
+	y0 = cl[0]
+	y1 = cl[1]
 	var tc := (ta + tb) * 0.5
 	var src := Paint.segment(_w3(face, tc, o + 0.35, y0), _w3(face, tc, o + 0.35, y1), 3.4, 0.8 * inten, col, 0.6)
 	src.d0 = 0.5 + (tb - ta) * 0.5
@@ -521,6 +559,11 @@ func _lit_slots(face: int) -> void:
 		var t: float = float(c[0]) * (1.0 if rng.randf() < 0.5 else -1.0)
 		var y1: float = c[2]
 		var y0: float = maxf(float(c[3]), y1 - rng.randf_range(60.0, 130.0))
+		var cl := _entry_clip(face, t - SLOT * 0.5, t + SLOT * 0.5, y0, y1)   # EAST GRAND ENTRY
+		if cl.size() < 2 or float(cl[1]) - float(cl[0]) < 6.0:
+			continue
+		y0 = cl[0]
+		y1 = cl[1]
 		var bl := _w3(face, t - SLOT * 0.5, c[1], y0)
 		var br := _w3(face, t + SLOT * 0.5, c[1], y0)
 		var up := Vector3(0, y1 - y0, 0)

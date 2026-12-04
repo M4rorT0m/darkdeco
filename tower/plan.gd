@@ -138,3 +138,66 @@ static func shaft_tiers() -> Array:
 		[layer_y(3), layer_y(5), HALF_SHAFT_B],
 		[layer_y(5), portal_y0(), HALF_SHAFT_C],
 	]
+
+
+# =============================================================================================
+# EAST GRAND ENTRY (tower/regions/entry_east.gd; the shaft keeps entry_clear() free)
+# The casino's main way in from the city: on the EAST face at street level L4, facing the plaza
+# in lot E3 across the D|E canyon (open world: the casino stands in D3, so local x 60 = world
+# x -15). A round-headed portal block of the outer pier ring's depth (x ENTRY_BACK .. 60, d +-20)
+# with nested arch reveals, a column of warm glass with the doors at its foot, the CASINO sign
+# on a band above the arch, two lantern pylons beside it, and the doorstep stub in front.
+# =============================================================================================
+const ENTRY_LAYER := 3            ## the entry floor is walkable layer L4 (index 3)
+const ENTRY_HW := 20.0            ## the portal block along the face: d -20 .. 20
+const ENTRY_BACK := 49.6          ## its back plane (x), just in front of ring 1's pier fronts
+const ENTRY_FRONT := 60.0         ## its front plane (x) = HALF_SHAFT_A
+const ENTRY_BASE := 18.0          ## the block's plinth starts this far below the floor
+const ENTRY_ARCH_HW := 15.0       ## outermost arch opening: 30 m wide ...
+const ENTRY_ARCH_H := 74.0        ## ... and 74 m to its crown above the floor
+const ENTRY_GLASS_HW := 5.0       ## the glass column in the innermost arch: 10 m wide ...
+const ENTRY_GLASS_H := 34.0       ## ... 34 m to its crown
+const ENTRY_SIGN_H := 14.0        ## the sign band between the arch crown and the round head
+## The lantern pylons beside the block (both sides): d range (absolute), front plane x, top above
+## the floor. They stand on the outer ring's third piers (d 20.5 .. 29.5, heads at 242).
+const ENTRY_PYLON_D := [21.5, 27.5]
+const ENTRY_PYLON_X := 62.5
+const ENTRY_PYLON_H := 52.0
+
+## THE DOORSTEP STUB (contract with the plaza, see the plaza brief): x 60 .. 66, d -8 .. 8, floor
+## at entry_y(), slab 2 m deep, solid parapets on its north and south edges (inner faces at
+## d +-7.3), its EAST END (x 66) OPEN: the plaza's west bridge lands there flush.
+const STUB_X0 := 60.0
+const STUB_X1 := 66.0
+const STUB_HW := 8.0
+const STUB_SLAB := 2.0
+const STUB_PARAPET_H := 1.25
+const STUB_PARAPET_T := 0.7
+
+
+static func entry_y() -> float:
+	return OpenPlan.layer_y(ENTRY_LAYER)
+
+
+## The bottom of the entry block (its plinth): the outer piers behind it stop in here.
+static func entry_block_y0() -> float:
+	return entry_y() - ENTRY_BASE
+
+
+## Where the block's round head springs (top of the sign band); the head's radius is ENTRY_HW.
+static func entry_head_y() -> float:
+	return entry_y() + ENTRY_ARCH_H + ENTRY_SIGN_H
+
+
+static func entry_top() -> float:
+	return entry_head_y() + ENTRY_HW
+
+
+## The part of the east face the entry owns: (d_min, y_min, d_size, y_size).
+static func entry_clear() -> Rect2:
+	return Rect2(-ENTRY_HW - 0.5, entry_block_y0() - 2.0, ENTRY_HW * 2.0 + 1.0, entry_top() - entry_block_y0() + 3.0)
+
+
+## The doorstep stub in plan: (x_min, d_min, x_size, d_size).
+static func stub_rect() -> Rect2:
+	return Rect2(STUB_X0, -STUB_HW, STUB_X1 - STUB_X0, STUB_HW * 2.0)

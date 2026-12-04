@@ -335,6 +335,14 @@ static func terrace_lamps(place: String) -> Array:
 const ENTRY_PYLONS := [Vector2(-25.15, -55.0), Vector2(25.15, -55.0)]
 const ENTRY_PYLON_HALF := Vector2(3.85, 1.0)   ## half extents (x, d) of a pylon's footprint
 
+## The gate in the doorstep's south parapet (local x, centred on the axis): the plaza's north
+## bridge (deck 16 m, slab 2 m, parapets PARAPET_T thick inside its edges) lands flush on the
+## doorstep's south edge (doorstep()[2]) between these two x. The parapet run stops at them; a
+## blunt end block (newel) closes each end and reaches in to x = +-(8 - PARAPET_T), in line with
+## the bridge parapets' inner faces, so the two parapets join in a closed corner. Clear walk
+## width through the gate: x -7.3 .. 7.3. Nothing of the doorstep stands south of its edge here.
+const DOORSTEP_GATE := [-8.0, 8.0]
+
 
 # ---- constants added by part "body" (only its owner edits below this line) ---------------------
 

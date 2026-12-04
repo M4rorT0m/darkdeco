@@ -11,13 +11,13 @@ extends RefCounted
 const TITLE := "Casino tower"
 
 const REGION_DIR := "res://tower/regions/"
-const REGIONS := ["env", "shaft", "dock", "portal", "crown"]
+const REGIONS := ["env", "shaft", "dock", "portal", "crown", "entry_east"]   ## entry_east: the grand entry on the east face at L4
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"
 
 const ACTOR_DIR := "res://tower/actors/"
-const ACTORS := ["terrace_people", "dock_people"]
+const ACTORS := ["terrace_people", "dock_people", "entry_people"]
 
 const CONCEPT := "res://tower/reference/concept_exterior.png"
 

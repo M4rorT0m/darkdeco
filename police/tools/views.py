@@ -111,6 +111,15 @@ def views(gap, depth):
         ("foot_root_nw", pose_for((0, layer_y(0, gap) - 110, 0), 135, HALF_FOOT + 280), "foot: the root's north and west faces, ~280 m"),
         ("foot_apron", pose_for((6, layer_y(0, gap) + 4, HALF_FOOT + 4), 205, 45), "foot: the sally port apron close, ~70 m"),
         ("foot_dock", pose_for((-HALF_FOOT, layer_y(0, gap) + 6, 0), 110, 60), "foot: the coroner's dock close, ~60 m"),
+        # the depot's west flank, THE MOTOR POOL (depot_w.gd), added by the depot_w agent
+        ("depot_w_south", pose_for((-150, layer_y(2, gap) - 20, 0), 0, 420), "depot_w: the motor pool from the south, ~420 m"),
+        ("depot_w_corner", pose_for((-150, layer_y(2, gap) - 20, 0), 45, 460), "depot_w: from the south-west, 45 deg"),
+        ("depot_w_west", pose_for((-150, layer_y(2, gap) - 20, 0), 90, 420), "depot_w: the outer west face"),
+        ("depot_w_north", pose_for((-150, layer_y(2, gap) - 20, 0), 180, 420), "depot_w: from the north"),
+        ("depot_w_mouth", pose_for((-150, layer_y(1, gap) + 6, -58), 8, 95), "depot_w: the lit launch mouth (L2), ~95 m"),
+        ("depot_w_hall", pose_for((-112, layer_y(2, gap) + 22, -58), 20, 150), "depot_w: the repair hall's door, ~150 m"),
+        ("depot_w_terrace", pose_for((-70, layer_y(3, gap) + 3, 0), 62, 80)[:1] + (layer_y(3, gap) + 22,) + pose_for((-70, layer_y(3, gap) + 3, 0), 62, 80)[2:4] + (14,), "depot_w: the L4 terrace at the police door, from the south-west above"),
+        ("depot_w_roof", pose_for((-140, layer_y(2, gap) + 40, 0), 40, 330)[:1] + (layer_y(3, gap) + 170,) + pose_for((-140, layer_y(2, gap) + 40, 0), 40, 330)[2:4] + (30,), "depot_w: roofs, pad and fuel yard from the south-west, above"),
     ] + decks_views(gap)
 
 

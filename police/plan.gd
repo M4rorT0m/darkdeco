@@ -24,9 +24,15 @@ extends RefCounted
 ##                            decks: north L5, east and west L6, south (the front) L7. The core
 ##                            runs on to L8, narrows to a neck and carries THE WATCH: a broad flat
 ##                            head that overhangs the neck on all four sides on one clean splayed
-##                            soffit, with one blunt radio block on its roof (no fins, no mast).
-##                            Symmetric from the front (two shoulders, a slim tower, a wide head);
-##                            from the side a stair up from the north deck to the front wing.
+##                            soffit. On its roof one blunt radio block, dishes, short aerials
+##                            and two tall stepped masts off the axis (the user asked for radio
+##                            gear and for aerials sized to the building; flat tops, no spire).
+##                            From the side a stair up from the north deck to the front wing.
+##                            THE DEPOT (see the block at the end): the tower alone read as thin
+##                            ("doesn't yet feel like a giant police headquarters"), so from the
+##                            door's layer down the house spreads over the lot on each side:
+##                            the MOTOR POOL west, the HOLDING HOUSE east, unlike each other
+##                            (two equal shoulders beside a tower would be a church front).
 ##                            Differs from: the casino (pier bundle, fan crown), THE COURIER
 ##                            (stepped slab, clock drum, mast), MERIDIAN (block, hipped roof,
 ##                            corner towers), AURELIAN (sheer shaft, roof temple), VALMONT (cascade
@@ -350,19 +356,55 @@ static func top_mast_y() -> float:
 	return top_head_y1() + TOP_MAST_H
 
 
-## ---- the depot (regions/depot.gd): the broad base either side of the tower (massing trial) ----
-## A block on the neighbouring lot on each side (the lot pitch is LOT + the 30 m side canyon),
-## ground_y() .. depot_y(), and a bridge building over each side canyon from the wing's end face.
-const DEPOT_LAYER := 3         ## L4: the depot blocks' roofs (the door's layer)
-const LINK_LAYER := 2          ## L3: the underside of the bridge buildings over the side canyons
-const DEPOT_X0 := 90.0         ## a block's inner face: LOT / 2 + the 30 m side canyon
+## ---- THE DEPOT: the broad base either side of the tower (the lead's block) ----
+## The user, 2026-12-04, after the detail pass: the tower "doesn't yet feel like a giant police
+## headquarters"; from the main entrance down "it just turns like sideways very thick"; "way more
+## like a full, like dedicated, like garage space of all the different vehicles ... they have all
+## the equipment saved somewhere. They have all the cars stored somewhere. That's probably where
+## they repair them as well. And like bigger, just like holding area"; "I still like how the tower
+## looks. I wouldn't change anything"; "make sure it doesn't look like a church".
+## So the house takes three lots in a row: the tower's lot and the neighbouring lot on each side
+## (lot pitch = LOT + the 30 m side canyon). Two UNLIKE flanks, long and horizontal where the
+## tower is vertical (two equal shoulders beside a middle tower would be the church front):
+##   WEST  regions/depot_w.gd  THE MOTOR POOL: garage decks with launch mouths, the repair hall,
+##         fuel and parts; beside the coroner's dock on the tower's west face.
+##   EAST  regions/depot_e.gd  THE HOLDING HOUSE: the big lock-up (the tower's prisoner bridge
+##         lands in it), the quartermaster's stores and the armoury, a walled yard on the roof.
+## Shared massing of a flank (sx = +1 east, -1 west; distances from the axis):
+##   root + plinth  DEPOT_X0 .. DEPOT_X1, d +-DEPOT_HALF_D, ground_y() .. podium_y() (L3)
+##   lid            HALF_LAB .. DEPOT_X0, portal_y() .. podium_y(): the side canyon runs on as a
+##                  covered police street through the portal under it
+##   upper house    from the tower's wing end (WING_OUT) outward on plinth and lid, podium_y() ..
+##                  depot_y() (L4, the door's layer); its plan and steps are the flank's own
+## Envelope: nothing of a flank above depot_y() + DEPOT_ROOF_MAX, nothing beyond d +-LOT/2 or
+## |x| > DEPOT_X1 + 2, nothing inside |x| < WING_OUT above L3 (the tower is not touched).
+const DEPOT_LAYER := 3         ## L4: the flanks' upper roofs (the door's layer)
+const DEPOT_X0 := 90.0         ## a flank's inner face below the lid: LOT / 2 + the 30 m canyon
 const DEPOT_X1 := 210.0        ## ... and its outer face (one whole lot)
 const DEPOT_HALF_D := 58.0
+const DEPOT_PORTAL_H := 120.0  ## the canyon portal's head above L1 (the lid's underside)
+const DEPOT_ROOF_MAX := 40.0   ## tallest roof item (stacks, yard walls) above depot_y()
+const CRUISER_L := 6.7         ## a patrol cruiser's hull (the friend's speeder, PR #14): length
+const CRUISER_W := 2.6         ## ... and width
 
 
 static func depot_y() -> float:
 	return OpenPlan.layer_y(DEPOT_LAYER)
 
 
-static func link_y0() -> float:
-	return OpenPlan.layer_y(LINK_LAYER)
+static func portal_y() -> float:
+	return OpenPlan.layer_y(CUSTODY_LAYER) + DEPOT_PORTAL_H
+
+
+## +1 for the east flank, -1 for the west one.
+static func flank_sx(side: String) -> float:
+	return 1.0 if side == "e" else -1.0
+
+
+## Game arg --police-depot=both (default) | e | w | 0: which flanks are built (for comparing).
+static func flank_on(side: String) -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--police-depot="):
+			var m := a.get_slice("=", 1)
+			return m == "both" or m == side
+	return true

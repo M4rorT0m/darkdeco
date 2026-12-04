@@ -291,6 +291,8 @@ func _post_layers(side: String) -> Array:
 			continue
 		if side == "s" and i == Plan.ENTRY_LAYER:
 			continue
+		if i == Plan.PODIUM_LAYER and (side == "e" or side == "w") and Plan.flank_on(side):
+			continue   # the depot's upper house stands against the wing end from L3 to L4
 		out.append([i, y])
 	return out
 

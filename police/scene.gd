@@ -7,7 +7,7 @@ extends RefCounted
 const TITLE := "CENTRAL (police headquarters)"
 
 const REGION_DIR := "res://police/regions/"
-const REGIONS := ["env", "foot", "body", "decks", "front", "top", "depot"]
+const REGIONS := ["env", "foot", "body", "decks", "front", "top", "depot_w", "depot_e"]
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky

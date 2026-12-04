@@ -152,7 +152,7 @@ func run() -> void:
 	check(rig.camera.global_basis.z.dot(camera_before.z) > .999 and rig.camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y) > .999, "A/D camera follows bank while preserving forward aim")
 	check((-vehicle._flight_frame.z).distance_to(Vector3.UP) < .001, "A/D roll preserves straight-up flight")
 	for i in 360:
-		vehicle.advance(DT, Vector3.ZERO, true, 1.0)
+		vehicle.advance(DT, Vector3.ZERO, true)
 	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "Space brake returns the slowing speeder to upright hover")
 	# At flying speed, a broad overhead solid still prevents a nose-up rotation.
 	cruise()

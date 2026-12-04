@@ -56,22 +56,25 @@ func cruising(kmh: float) -> void:
 	await tick(3, Vector3(0, 0, 1))
 	check(absf(vehicle.maneuver_speed() * 3.6 - kmh) < .15, "real movement samples %.0f km/h" % kmh)
 
+# Exercise the real camera handler deterministically while shot mode suppresses
+# unrelated desktop input between physics ticks. Native event routing/focus guards
+# are covered separately in lookaround_check.gd and speed_check.gd.
 func mouse_button(pressed: bool) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_RIGHT
 	event.pressed = pressed
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-	await process_frame
-	await process_frame
+	var was_shot: bool = Sim.shot_mode
+	Sim.shot_mode = false
+	rig._unhandled_input(event)
+	Sim.shot_mode = was_shot
 
 func mouse_move(relative: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
 	event.relative = relative
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-	await process_frame
-	await process_frame
+	var was_shot: bool = Sim.shot_mode
+	Sim.shot_mode = false
+	rig._unhandled_input(event)
+	Sim.shot_mode = was_shot
 
 func run() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -96,6 +99,7 @@ func run() -> void:
 	vehicle.adjust_speed_limit(100.0)
 	await _check_hover_recovery()
 	await _check_still_controls()
+	await _check_hover_obstacles_and_reset()
 	await _check_compensated_strafe()
 	await _check_speed_response()
 	await _check_braking()
@@ -151,24 +155,103 @@ func _check_still_controls() -> void:
 	place(0.0, 0.0, 0.0)
 	vehicle.adjust_speed_limit(100.0)
 	await tick(1)
-	check(vehicle.maneuver_speed() < .001 and vehicle.maneuver_authority() < .001, "350 km/h selected limit gives no stationary manoeuvre authority")
+	check(vehicle.maneuver_speed() < .001 and vehicle.maneuver_authority() < .001, "350 km/h selected limit gives no extra stationary manoeuvre authority")
 	var before: Basis = vehicle.aim_basis()
 	vehicle.steer_mouse(Vector2(100, 0))
 	check(angle(before, vehicle.aim_basis()) > .03, "hover yaw remains available for parking")
 	var target: Basis = vehicle.aim_basis()
 	await tick(300)
 	check(angle(target, vehicle._flight_frame) < .01, "hover body follows slow parking yaw")
-	for i in 240:
-		vehicle.steer_mouse(Vector2(0, -50))
-		await tick(1, Vector3.ZERO, false, 1.0)
-	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "held pitch and roll cannot invert a stationary craft")
-	check(absf(vehicle.roll.angle) < .005, "stationary A/D does not accumulate a hidden roll")
-	check(absf(vehicle.aim_basis().z.y) < .005, "stationary mouse pitch does not accumulate a hidden climb")
+	# A single large pull must reach its intended vertical pose before assistance
+	# returns, rather than only moving the camera while the body stays horizontal.
+	for brake in [false, true]:
+		for direction in [-1.0, 1.0]:
+			place(0.0, 0.0, 0.0)
+			var pivot: Vector3 = vehicle.focus_position()
+			vehicle.steer_mouse(Vector2(0, -direction * PI / (2.0 * .0022 * .35)))
+			check((-vehicle.aim_basis().z).dot(Vector3.UP * direction) > .999, "stationary pitch accepts a vertical target, brake %s direction %.0f" % [brake, direction])
+			var max_vertical := 0.0
+			var max_step := 0.0
+			var previous: Basis = vehicle.cockpit_transform().basis
+			for i in 240:
+				await tick(1, Vector3.ZERO, brake)
+				max_vertical = maxf(max_vertical, (-vehicle._flight_frame.z).dot(Vector3.UP * direction))
+				max_step = maxf(max_step, angle(previous, vehicle.cockpit_transform().basis))
+				previous = vehicle.cockpit_transform().basis
+			check(max_vertical > .995, "body reaches vertical before passive recovery, brake %s direction %.0f (dot %.5f)" % [brake, direction, max_vertical])
+			check(max_step < .08, "manual hover pitch remains smooth")
+			check(vehicle.velocity.length() < .001 and vehicle.focus_position().distance_to(pivot) < .01, "pitch while hovering never adds translation")
+			await tick(600, Vector3.ZERO, brake)
+			check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "idle hover restores upright body after deliberate pitch")
+			check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, "idle hover restores camera horizon after deliberate pitch")
+	# A/D can complete full rolls while hovering, including while Space holds the
+	# translation brake. Releasing the control restores the same passive assistance.
+	for direction in [-1.0, 1.0]:
+		place(0.0, 0.0, 0.0)
+		var pivot: Vector3 = vehicle.focus_position()
+		var swept := 0.0
+		var min_top_dot := 1.0
+		for i in 1000:
+			var old: float = vehicle.roll.angle
+			await tick(1, Vector3.ZERO, true, direction)
+			swept += wrapf(vehicle.roll.angle - old, -PI, PI)
+			min_top_dot = minf(min_top_dot, rig.camera.global_basis.y.dot(vehicle.cockpit_transform().basis.y))
+		check(absf(swept) > TAU, "held A/D completes a stationary full roll with Space held")
+		check(vehicle.hover_leveling() < .001, "deliberate roll temporarily overrides passive assistance")
+		check(min_top_dot > .45, "camera stays on the upper side during manual hover roll")
+		check(vehicle.velocity.length() < .001 and vehicle.focus_position().distance_to(pivot) < .01, "stationary roll does not silently strafe or climb")
+		await tick(600, Vector3.ZERO, true)
+		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999, "released hover roll settles body and camera upright")
 	await cruising(10.0)
-	for i in 180:
-		vehicle.steer_mouse(Vector2(0, -30))
-		await tick(1, Vector3(0, 0, 1), false, -1.0)
-	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .995, "slow approach speed retains upright stabilisation under held inputs")
+	for i in 120:
+		vehicle.steer_mouse(Vector2(0, -10))
+		await tick(1, Vector3(0, 0, 1))
+	check((-vehicle._flight_frame.z).y > .5, "slow approach flight can deliberately lift the nose")
+	check(vehicle.hover_leveling() < .001, "continuous slow-speed mouse control wins over assistance")
+	await tick(600)
+	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "slow approach returns to upright hover after controls are released")
+
+func _check_hover_obstacles_and_reset() -> void:
+	place(0.0, 0.0, 0.0)
+	var ceiling := StaticBody3D.new()
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(20, .2, 20)
+	shape_node.shape = shape
+	ceiling.add_child(shape_node)
+	main.add_child(ceiling)
+	ceiling.global_position = Vector3(0, 1003, 0)
+	await physics_frame
+	await physics_frame
+	vehicle.steer_mouse(Vector2(0, -PI / (2.0 * .0022 * .35)))
+	var max_vertical := 0.0
+	for i in 240:
+		await tick(1)
+		max_vertical = maxf(max_vertical, -vehicle._flight_frame.z.y)
+	check(max_vertical > .05 and max_vertical < .8, "hover steering respects the overhead hull clearance")
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = vehicle.hull_shape.shape
+	query.transform = vehicle.hull_shape.global_transform
+	query.collision_mask = vehicle.collision_mask
+	query.exclude = [vehicle.get_rid()]
+	query.margin = 0.0
+	check(root.world_3d.direct_space_state.intersect_shape(query, 1).is_empty(), "manual hover pitch does not penetrate the ceiling")
+	await tick(600)
+	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999 and vehicle.hover_leveling() > .99, "blocked manual target times out into passive recovery")
+	ceiling.queue_free()
+	await process_frame
+	place(0.0, 0.0, 0.0)
+	vehicle.steer_mouse(Vector2(0, -300))
+	check(vehicle.hover_leveling() < .001, "manual input starts the hover grace period")
+	vehicle.reset_at_dock()
+	check(vehicle.hover_leveling() > .99, "reset immediately clears manual grace before any render frame")
+	vehicle._update_visual(0.0)
+	check(vehicle.hover_leveling() > .99, "reset clears pending manual hover grace")
+	vehicle.begin_undock()
+	await tick(180)
+	check(vehicle.is_flying() and vehicle.hover_leveling() > .99, "departure restores idle assistance without stale steering timers")
+	vehicle.steer_mouse(Vector2(0, -100))
+	check(vehicle.hover_leveling() < .001 and -vehicle.aim_basis().z.y > .05, "fresh hover pitch works after reset and departure")
 
 func _check_speed_response() -> void:
 	var yaw_gains: Array[float] = []
@@ -237,7 +320,7 @@ func _check_braking() -> void:
 	vehicle._flight_frame = vehicle.aim_basis()
 	vehicle._update_visual(0.0)
 	rig._update_view(0.0, true)
-	await tick(600, Vector3.ZERO, true, 1.0)
+	await tick(600, Vector3.ZERO, true)
 	check(vehicle.maneuver_speed() < .01 and vehicle.velocity.length() < .01, "Space brakes top-speed flight to a stationary hover")
 	check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "braking from a steep rolled attitude ends upright")
 	check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, "camera finishes upright after braking")
@@ -257,16 +340,16 @@ func _check_collision_speed() -> void:
 	wall.global_position = Vector3(0, 1000, -10)
 	await physics_frame
 	await physics_frame
-	await tick(600, Vector3(0, 0, 1), false, 1.0)
+	await tick(600, Vector3(0, 0, 1), false)
 	check(vehicle.global_position.z > -7.0 and vehicle.get_slide_collision_count() > 0, "collision wall actually blocks full forward thrust")
 	check(vehicle.maneuver_speed() < .1 and vehicle.maneuver_authority() < .01, "blocked movement cannot preserve high-speed manoeuvre authority")
 	var body_up: float = vehicle.cockpit_transform().basis.y.dot(Vector3.UP)
-	check(body_up > .999, "full thrust into a wall still recovers upright despite held roll (up %.5f)" % body_up)
+	check(body_up > .999, "full thrust into a wall still recovers upright after releasing roll (up %.5f)" % body_up)
 	wall.queue_free()
 	await process_frame
 
 func _check_free_look() -> void:
-	Sim.shot_mode = false
+	Sim.shot_mode = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	for cockpit in [false, true]:
 		place(0.0, deg_to_rad(100), 0.0)
@@ -282,11 +365,23 @@ func _check_free_look() -> void:
 		check(rig.free_look and body_up > .999, "hover recovery continues while freely looking around (held %s, up %.5f, cockpit %s)" % [rig.free_look, body_up, cockpit])
 		await mouse_button(false)
 		await tick(180)
-		check(not rig.free_look and rig.camera.global_basis.y.dot(Vector3.UP) > .999, "releasing free look returns to the recovered level view")
+		check(not rig.free_look and rig.camera.global_basis.y.dot(Vector3.UP) > .999, "releasing free look returns to the recovered level view (held %s, up %.5f, cockpit %s)" % [rig.free_look, rig.camera.global_basis.y.dot(Vector3.UP), cockpit])
+		place(0.0, 0.0, 0.0)
+		vehicle.steer_mouse(Vector2(0, -600))
+		rig.first_person = cockpit
+		rig._update_view(0.0, true)
+		await tick(60)
+		await mouse_button(true)
+		for i in 600:
+			if i % 30 == 0:
+				await mouse_move(Vector2(10, 0))
+			await tick(1)
+		check(vehicle.hover_leveling() > .99 and vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999, "continuous RMB looking does not renew manual steering grace")
+		await mouse_button(false)
 	Sim.shot_mode = true
 
 func _check_banked_controls() -> void:
-	Sim.shot_mode = false
+	Sim.shot_mode = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	for cockpit in [false, true]:
 		for bank in [-PI / 4.0, PI / 4.0]:
@@ -302,6 +397,17 @@ func _check_banked_controls() -> void:
 				var along := forward.dot(view.x if horizontal else view.y)
 				var across := absf(forward.dot(view.y if horizontal else view.x))
 				check(along > .02 and across < .001, "125 km/h mouse stays screen-relative at %.0f bank, cockpit %s, horizontal %s" % [rad_to_deg(bank), cockpit, horizontal])
+		for bank in [-PI / 2.0, PI / 4.0, PI]:
+			for horizontal in [false, true]:
+				place(0.0, bank, 0.0)
+				rig.first_person = cockpit
+				rig._update_view(0.0, true)
+				var view: Basis = rig.camera.global_basis
+				await mouse_move(Vector2(60, 0) if horizontal else Vector2(0, -60))
+				var forward: Vector3 = -vehicle.aim_basis().z
+				var along := forward.dot(view.x if horizontal else view.y)
+				var across := absf(forward.dot(view.y if horizontal else view.x))
+				check(along > .04 and across < .001, "stationary mouse remains screen-relative at %.0f bank, cockpit %s, horizontal %s" % [rad_to_deg(bank), cockpit, horizontal])
 		place(PI, PI, 0.7)
 		rig.first_person = cockpit
 		rig._update_view(0.0, true)

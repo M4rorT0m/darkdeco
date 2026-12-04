@@ -187,7 +187,7 @@ func _update_view(delta: float, snap := false) -> void:
 	else:
 		# Hover recovery also removes sub-threshold camera bank. Otherwise a 20°
 		# tilt could remain forever after the ship itself has already levelled.
-		if vehicle.hover_stability() > 0.001:
+		if vehicle.hover_leveling() > 0.001:
 			_chase_roll.following = true
 		_chase_roll.step(delta, bank)
 	var look_frame := Basis(Vector3.UP, _look_yaw) * Basis(Vector3.RIGHT, _look_pitch)

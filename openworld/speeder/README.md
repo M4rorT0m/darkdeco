@@ -30,11 +30,16 @@ the setting survives landing, re-entry and R reset. Reverse retains its 3.2 m/s 
 sideways thrust and Q/E climb 5 m/s; at very low limits their combined movement is
 capped too, for precise manoeuvring.
 
-At rest the speeder gently recovers to an **upright, horizontal hover**, including
-its mouse target and both camera views. Slow yaw remains available for parking.
-Below **15 km/h**, pitch and manual roll are suppressed; between **15 and 60 km/h**
-the hover assistance fades smoothly and manoeuvres gain authority. From **60 km/h**
-full loops and continuous rolls are possible. Pitch and A/D roll still gain response
+At rest the speeder gently recovers to an **upright, horizontal hover when steering
+is idle**, including its mouse target and both camera views. All three orientation
+axes remain manually available at zero speed: mouse up/down and left/right, plus
+A/D roll. This also works while holding Space to brake translation. Hover steering
+is gentler (35% pitch sensitivity, up to 55 degrees/second manual body response and
+about 24 degrees/second roll). Input pauses levelling; the body can first catch the
+requested target, then 0.8 seconds of quiet input followed by a 0.6-second fade
+restores the hover assist. The catch-up wait is capped at 2.5 seconds if geometry
+blocks the turn. Free look does not renew this delay. Idle assistance is strongest
+below **15 km/h** and fades out by **60 km/h**. Pitch and A/D roll still gain response
 along their established curve up to
 **250 km/h** (95 degrees/second roll), retaining that response through the new
 **350 km/h** maximum. Horizontal mouse steering instead becomes exponentially
@@ -169,10 +174,12 @@ passes 83 assertions for thresholded bank follow, continuous rolls, held-RMB inp
 aim isolation, keyboard flight during free look, view return and cancellation on
 pause/focus/boarding transitions. The three bank/free-look city renders contain no
 opaque back-face pixels with the vehicle's inside check enabled.
-`speeder/tools/dynamics_check.gd` adds 144 checks for speed-dependent turning,
+`speeder/tools/dynamics_check.gd` adds 199 checks for speed-dependent turning,
 hover recovery at 30/60/144 Hz, combined loop/roll poses without camera tipping,
 stable horizontal course, collision-limited authority, mouse axes at intermediate
-speed, parking yaw/strafe and the berth handoff. The city recovery capture brakes
+speed, parking yaw/strafe and the berth handoff. Manual stationary pitch/roll,
+Space-held manoeuvres, target catch-up, slow flight, blocked-rotation timeout and
+idle/reset/free-look behaviour are included. The city recovery capture brakes
 from 125 km/h, 35 degrees pitch and 140 degrees bank to a stationary upright hover;
 the camera also levels and the subsequent berth handoff preserves that orientation.
 `speeder/tools/steering_check.gd` adds 78 assertions for stiffness at 125/250/350 km/h,
@@ -181,6 +188,10 @@ physical turn rates, bounded/reversed aim, changing speed without new input,
 The final city turn reaches 349.5 km/h with a 350 km/h limit, 12.6 degrees of
 visible bank, 5.4 degrees of target lead and zero camera-focus lag. Both chase and
 cockpit renders have zero magenta opaque vehicle back-face pixels and no errors.
+The manual-hover city capture holds Space at 0 km/h and pitches the nose to
+64 degrees without translation. After steering is released, both body and camera
+return upright at the same position. Both views have zero magenta opaque vehicle
+back-face pixels and no script errors. See [manual hover](reference/manual_hover.png).
 Physics setup copies
 28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
 

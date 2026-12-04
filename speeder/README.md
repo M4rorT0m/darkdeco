@@ -30,10 +30,15 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
 Releasing movement gives a short coast, then the speeder gently rights itself into
-a horizontal hover. At rest slow mouse yaw remains available for parking; pitch
-and roll require movement. Below **15 km/h** hover assistance is strongest, fading
-smoothly to unrestricted attitude at **60 km/h**. Pitch and A/D roll retain their
-progressive speed response, reaching their full
+a horizontal hover when steering is idle. **All mouse axes and A/D roll remain
+available while stationary**, including when Space holds the translational brake.
+Hover controls are gentler: 35% pitch sensitivity, up to 55 degrees/second manual
+body response and about 24 degrees/second roll at rest. Active steering pauses
+levelling; after the body catches the target, a short quiet interval lets assistance
+fade back in. The catch-up wait is bounded so an obstructed hull cannot hold an
+unreachable aim forever. Held right mouse only looks around and does not postpone
+passive recovery. Below **15 km/h** idle hover assistance is strongest, fading out
+at **60 km/h**. Pitch and A/D roll retain their progressive speed response, reaching their full
 response at **250 km/h** (95 degrees/second roll). Above **60 km/h**, horizontal
 mouse steering instead becomes exponentially stiffer: the same swipe turns the
 aim less and the body also turns more slowly as actual speed rises. At **350 km/h**
@@ -43,7 +48,7 @@ turn after release. Resistance is applied in screen space before bank compensati
 up/down mouse control and held-right-mouse free look keep their existing response.
 The wheel setting alone does not grant manoeuvre authority. At flight speed full
 loops and repeated rolls remain possible, with bank held after releasing A/D.
-Braking restores hover assistance.
+Braking with steering released restores hover assistance.
 The chase camera begins following bank beyond about 45 degrees; during hover
 recovery it also levels smaller residual tilts. Q/E remains available to lift off.
 The wheel sets the speed limit from **5 to 350 km/h**, starting at **125 km/h**, with
@@ -205,9 +210,12 @@ first-person controls/visibility/transitions and camera clearance.
 `speeder/tools/lookaround_check.gd` passes 83 checks for bank following and held-RMB
 free look, including continuous rolls, untouched flight aim, smooth return, keyboard
 flight during free look and pause/focus/input guards. `speeder/tools/dynamics_check.gd`
-adds 144 checks for actual-speed angular response, stable upright recovery from
+adds 199 checks for actual-speed angular response, stable upright recovery from
 combined attitudes, wall contact, parking yaw/strafe, free look during recovery and
-the handoff to berth animation. Recoveries are checked at 30/60/144 Hz. Six Forward+ views of the
+the handoff to berth animation. It also checks manual 3D hover steering with and
+without Space, target catch-up before recovery, slow manoeuvres, idle reset,
+blocked-rotation timeout and free look without renewed steering grace. Recoveries
+are checked at 30/60/144 Hz. Six Forward+ views of the
 berth, flight, walker, underside and original workshop report no script errors or
 visible opaque back faces with `--inside-check`.
 `speeder/tools/steering_check.gd` adds 78 checks for exponential horizontal response,

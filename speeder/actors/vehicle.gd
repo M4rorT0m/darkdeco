@@ -65,6 +65,9 @@ var _level_heading := PI / 2.0
 var _hover_heading := PI / 2.0
 var _hover_active := false
 var _steering_view_bank := 0.0
+var _steering_idle := 10.0
+var _level_idle := 10.0
+var _hover_level_strength := 1.0
 
 
 func setup(world, opts: Dictionary) -> void:
@@ -124,6 +127,9 @@ func setup(world, opts: Dictionary) -> void:
 
 
 func reset_at_dock() -> void:
+	_steering_idle = 10.0
+	_level_idle = 10.0
+	_hover_level_strength = 1.0
 	state = State.Docked
 	global_position = Dock.BERTH
 	heading = PI / 2.0
@@ -230,19 +236,39 @@ func hover_stability() -> float:
 	return Dynamics.stability(_motion_speed)
 
 
+func hover_leveling() -> float:
+	# Movement updates the measured speed after this tick's attitude step.
+	# Do not force camera levelling from a stale hover value after accelerating.
+	return minf(_hover_level_strength, hover_stability())
+
+
 func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> void:
 	if not _flight_ready:
 		_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 		_flight_ready = true
 	var authority := maneuver_authority()
 	var stability := hover_stability()
-	var roll_authority := lerpf(0.25, 1.0, authority) * (1.0 - stability)
-	roll.step(delta, roll_input, brake, roll_authority)
-	# Correct the aim as well as the body: a stopped craft must not retain an
-	# inverted mouse target that pulls the ship and chase camera back over again.
 	var new_aim := _aim_dirty
 	var target := aim_basis()
-	if stability > 0.0:
+	var rolling := absf(roll_input) > 0.001
+	if rolling:
+		_note_manual_steering()
+	else:
+		_steering_idle += delta
+		# Let a substantial stationary swipe actually reach the body before
+		# starting the quiet-time countdown. A blocked hull cannot hold this forever.
+		var catching_aim := _steering_idle < Dynamics.HOVER_AIM_CATCHUP and _flight_frame.get_rotation_quaternion().angle_to(target.get_rotation_quaternion()) > deg_to_rad(3.0)
+		_level_idle = 0.0 if catching_aim else _level_idle + delta
+	var idle_blend := smoothstep(Dynamics.HOVER_INPUT_GRACE, Dynamics.HOVER_INPUT_GRACE + Dynamics.HOVER_LEVEL_FADE, _level_idle)
+	var level_strength := stability * idle_blend
+	_hover_level_strength = level_strength
+	# Hover has gentle manual roll authority too. Space stops translation while
+	# deliberate A/D input remains available; on release it damps angular momentum.
+	var roll_authority := lerpf(0.25, 1.0, authority)
+	roll.step(delta, roll_input, brake and not rolling, roll_authority)
+	# Correct the aim as well as the body: a stopped craft must not retain an
+	# inverted mouse target that pulls the ship and chase camera back over again.
+	if level_strength > 0.0:
 		# A half loop plus half roll may already be upright. Level their combined
 		# pose, not each component independently (which would tilt the camera again).
 		var bank_frame := Basis(Vector3.BACK, roll.angle)
@@ -252,10 +278,10 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 		# Keep this recovery course fixed until deliberate mouse input changes it.
 		# Reprojecting every intermediate quaternion would gradually drift the nose.
 		var level := Basis(Vector3.UP, _hover_heading)
-		_aim_frame = (combined.slerp(level, 1.0 - exp(-Dynamics.LEVEL_RESPONSE * stability * delta)) * bank_frame.inverse()).orthonormalized()
+		_aim_frame = (combined.slerp(level, 1.0 - exp(-Dynamics.LEVEL_RESPONSE * level_strength * delta)) * bank_frame.inverse()).orthonormalized()
 		_store_aim_angles()
 		target = _aim_frame
-	_hover_active = stability > 0.0
+	_hover_active = level_strength > 0.0
 	# Maintain the current limit even without another mouse event, e.g. while
 	# accelerating alongside a wall that prevents the nose from catching its aim.
 	if stability == 0.0:
@@ -271,13 +297,14 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 		# Pitch keeps its progressive authority; horizontal steering has its own
 		# falling rate cap. Hover recovery still rights an inverted stationary ship.
 		var turn_rate := lerpf(deg_to_rad(25.0), 2.2, authority)
+		turn_rate = maxf(turn_rate, Dynamics.HOVER_MANUAL_RATE * stability * (1.0 - idle_blend))
 		if stability == 0.0:
 			var yaw_share := _horizontal_turn_share(from_q, target_q, _steering_view_bank)
 			if yaw_share > 0.0001:
 				turn_rate = minf(turn_rate, Dynamics.yaw_rate(_motion_speed) / yaw_share)
 		var combined_up := (_flight_frame * Basis(Vector3.BACK, roll.angle)).y
 		var level_error := acos(clampf(combined_up.dot(Vector3.UP), -1.0, 1.0))
-		turn_rate = maxf(turn_rate, minf(deg_to_rad(85.0), level_error * Dynamics.LEVEL_RESPONSE) * stability)
+		turn_rate = maxf(turn_rate, minf(deg_to_rad(85.0), level_error * Dynamics.LEVEL_RESPONSE) * level_strength)
 		blend = minf(blend, turn_rate * delta / angle)
 	var proposed := Basis(from_q.slerp(target_q, blend)).orthonormalized()
 	var pivot_world := to_global(BODY_PIVOT)
@@ -336,12 +363,13 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 	if is_flying() and _flight_ready and hover_stability() == 0.0:
 		weighted.x = clampf(weighted.x, -Dynamics.yaw_lead(_motion_speed), Dynamics.yaw_lead(_motion_speed))
 	weighted = weighted.rotated(-view_bank)
-	# Filter the world rotation vector: hover permits yaw about world-up even when an old manoeuvre
-	# leaves compensating roll in the aim frame.
+	# Every axis remains available at zero travel speed. Passive hover recovery
+	# waits for quiet input instead of projecting away deliberate pitch commands.
 	var turn := frame.y * -weighted.x + frame.x * -weighted.y
-	turn = (Vector3.UP * turn.dot(Vector3.UP)).lerp(turn, 1.0 - hover_stability())
 	if turn.length_squared() < 0.000000000001:
 		return
+	if is_flying():
+		_note_manual_steering()
 	_aim_frame = (Basis(turn.normalized(), turn.length()) * frame).orthonormalized()
 	if is_flying() and _flight_ready and hover_stability() == 0.0:
 		# Discard excess horizontal target lead rather than queueing mouse travel.
@@ -350,6 +378,12 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 	if _hover_active:
 		_hover_heading = Dynamics.horizontal_heading(_aim_frame, _hover_heading)
 	_store_aim_angles()
+
+
+func _note_manual_steering() -> void:
+	_steering_idle = 0.0
+	_level_idle = 0.0
+	_hover_level_strength = 0.0
 
 
 func _limited_steering_target(target: Basis) -> Basis:
@@ -400,6 +434,9 @@ func reset_attitude() -> void:
 	_hover_heading = heading
 	_hover_active = false
 	_steering_view_bank = 0.0
+	_steering_idle = 10.0
+	_level_idle = 10.0
+	_hover_level_strength = 1.0
 	_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 	_flight_ready = state == State.Flight
 	if is_instance_valid(assembly):
@@ -614,6 +651,9 @@ func _update_visual(_delta: float) -> void:
 		_level_heading = heading
 		_hover_heading = heading
 		_hover_active = false
+		_steering_idle = 10.0
+		_level_idle = 10.0
+		_hover_level_strength = 1.0
 		attitude = Basis(Vector3.BACK, _visual_pitch) * Basis(Vector3.RIGHT, roll.angle + _visual_bank)
 		if is_instance_valid(hull_shape):
 			hull_shape.basis = Basis(Vector3.BACK, PI / 2.0 + _visual_pitch)

@@ -77,10 +77,16 @@ static func generate() -> Array:
 	return out
 
 
-static func _lot(c: int, r: int, centre: float) -> Dictionary:
-	if Plan.is_handbuilt(c, r):
-		return {"c": c, "r": r, "name": Plan.lot_name(c, r), "district": Plan.district_of(c, r),
+## as_generated: build the lot's generated spec even when it is hand-built (Plan.DEPTH_AS_GENERATED).
+static func _lot(c: int, r: int, centre: float, as_generated := false) -> Dictionary:
+	if Plan.is_handbuilt(c, r) and not as_generated:
+		var hb := {"c": c, "r": r, "name": Plan.lot_name(c, r), "district": Plan.district_of(c, r),
 			"type": "handbuilt", "solids": [], "spire": {}, "spires": [], "layers": [], "stairs": [], "lifts": []}
+		# the generated tower it replaces, for the depth dressing's main-canyon rules only
+		# (gen/backdrop_depth.gd viaducts and free towers), so the seed-1 canyon stays as it was
+		if Plan.DEPTH_AS_GENERATED.has(hb["name"]):
+			hb["gen"] = _lot(c, r, centre, true)
+		return hb
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Plan.lot_seed(c, r)
 	var district := Plan.district_of(c, r)

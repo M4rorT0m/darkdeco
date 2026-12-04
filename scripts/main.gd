@@ -33,6 +33,7 @@ const Builder = preload("res://scripts/builder.gd")
 
 const SCENES := {
 	"city": "res://scripts/scenes/city.gd",
+	"speeder": "res://speeder/scene.gd",   ## playable speeder prototype (key 1)
 	"cornertest_b": "res://cornertest_b/junction/scene.gd",
 	"rooftops": "res://rooftops/scene.gd",
 	"undercity": "res://undercity/scene.gd",
@@ -42,14 +43,19 @@ const SCENES := {
 	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
 	"openworld": "res://openworld/scene.gd",   ## the open city at true scale, free fly (key 7)
 	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (menu, no key)
+	"police": "res://police/scene.gd",   ## WIP: one building, the police headquarters CENTRAL (menu, no key)
 	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (menu, no key)
 	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (menu, no key)
+	"bank": "res://bank/scene.gd",   ## AUREL RESERVE: a stepped bank with a rooftop temple (key 4)
+	"valmont": "res://valmont/scene.gd",   ## WIP: one building, VALMONT, a billionaire's party tower, free fly (menu, no key)
+	"plaza": "res://plaza/scene.gd",   ## WIP: THE PLAZA in lot E3 (a square at L2, a flight garage whose roof at L4 is the casino's and VALMONT's flight deck), free fly (menu, no key)
 	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
 	"station": "res://station/scene.gd",   ## WIP: a broad department store (MERIDIAN) with a train station at its foot, free fly (menu, no key)
 	"powerplant": "res://powerplant/scene.gd",   ## WIP: the power plant, a megastructure on the outskirts, free fly (menu, no key)
+	"mailyard": "res://mailyard/scene.gd",   ## WIP: the Mail Yard, the air-mail complex outside the city (hall, air yard, sheds, HQ, tube exchange), free fly (menu, no key)
 	"station_hall": "res://station_hall/scene.gd",   ## WIP: inside STATION WEST, walkable, a rail camera (menu, no key)
 }
-const SCENE_KEYS := ["city", "rooftops", "undercity", "interior", "casino", "cornertest", "openworld"]   ## keys 1-7; every scene is in the menu (M)
+const SCENE_KEYS := ["speeder", "rooftops", "undercity", "bank", "casino", "cornertest", "openworld"]   ## keys 1-7; every scene is in the menu (M)
 ## The scene menu (scripts/scene_menu.gd): its headings, and per scene [group, one-line description].
 ## A scene of SCENES missing here still appears, under "Other", with its config TITLE only.
 const SCENE_GROUPS := [["game", "The game"], ["world", "The open world and its buildings"], ["dev", "Tests and dev"]]
@@ -60,16 +66,22 @@ const SCENE_INFO := {
 	"interior": ["game", "A Hopper-style room through a doorway: the murder"],
 	"casino": ["game", "The grand hall and the poker table, a rail camera"],
 	"station_hall": ["game", "Inside STATION WEST: platforms, trains, a rail camera"],
-	"openworld": ["world", "The whole city at true scale, walked as the detective (F flies)"],
+	"openworld": ["world", "Start beside the speeder at MERIDIAN; fly, dock and explore on foot"],
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
+	"police": ["world", "CENTRAL: the police headquarters, watch head to cell block"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],
+	"bank": ["world", "AUREL RESERVE: rooftop temple, terraces and an air dock"],
+	"valmont": ["world", "VALMONT, a billionaire's party tower, free fly"],
+	"plaza": ["world", "THE PLAZA: a square at station level and the shared flight deck above it, free fly"],
 	"backdrop": ["world", "Five plain background buildings in a row, free fly"],
 	"station": ["world", "MERIDIAN: a department store, a train station at its foot"],
 	"powerplant": ["world", "The power plant: a megastructure on the outskirts"],
+	"mailyard": ["world", "The Mail Yard: the air-mail complex outside the city, free fly"],
 	"cornertest": ["dev", "Scene 1 as closed solids, a travelling camera"],
 	"cornertest_b": ["dev", "Spike: the junction as solids, a hand-over camera"],
 	"charsheet": ["dev", "The detective's character sheet"],
+	"speeder": ["dev", "Fly the speeder, dock at the test jetty and walk on the platform"],
 }
 const SceneMenu = preload("res://scripts/scene_menu.gd")
 const FADE_TIME := 0.45

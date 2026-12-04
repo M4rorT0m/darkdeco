@@ -33,7 +33,8 @@ extends "res://openworld/lots/kreuzung/world_shim.gd"
 ##
 ## Game args (all optional), <name> = the building's name in BUILDINGS:
 ##   --<name>=0           build nothing (its lot stays empty)
-##   --<name>-tone=<k>    tone factor for dark surface colours (default TONE; 1 = the scene's colours)
+##   --<name>-tone=<k>    tone factor for dark surface colours (default: the entry's "tone" in
+##                        handbuilt.gd BUILDINGS, else TONE; 1 = the scene's colours)
 ##   --buildings-watch=0|1  live update off / on (default: on unless in shot mode)
 ##   --buildings-shots=DIR  (test) save a frame at start and after every live rebuild into DIR
 ##   --no-figures         no figures (the buildings' own actors honour it)
@@ -78,7 +79,7 @@ var _shot_n := 0
 var _shot_wait := -1
 
 
-## cfg = {"name", "scene", "lot": "F3" | "at": Vector3, "front": "south"|"east"|"north"|"west"}
+## cfg = {"name", "scene", "lot": "F3" | "at": Vector3, "front": "south"|"east"|"north"|"west", "tone" (optional)}
 func setup(p_mats: Dictionary, p_opts: Dictionary, cfg: Dictionary) -> void:
 	mats = p_mats
 	opts = p_opts
@@ -89,9 +90,8 @@ func setup(p_mats: Dictionary, p_opts: Dictionary, cfg: Dictionary) -> void:
 	if cfg.has("at"):
 		at = cfg["at"]
 	else:
-		var ln := String(cfg["lot"])
-		lot = Vector2i(Plan.LETTERS.find(ln[0]), int(ln.substr(1)) - 1)
-	tone = float(opts.get(bname + "-tone", TONE))
+		set_lot(String(cfg["lot"]))
+	tone = float(opts.get(bname + "-tone", cfg.get("tone", TONE)))
 	_place()
 	for f in _files():
 		_hash[f] = FileAccess.get_md5(f)
@@ -107,6 +107,11 @@ func setup(p_mats: Dictionary, p_opts: Dictionary, cfg: Dictionary) -> void:
 	set_process(_watch or _shots_dir != "")
 	if _watch:
 		print("[buildings] %s: watching %d files in %s" % [bname, _hash.size(), scene_path.get_base_dir()])
+
+
+## Stand in lot ln ("E2"); the caller places the node (_place) or rebuilds the city, which does.
+func set_lot(ln: String) -> void:
+	lot = Vector2i(Plan.LETTERS.find(ln[0]), int(ln.substr(1)) - 1)
 
 
 ## The lot centre (or the test position): world (x, 0, -d). Heights are absolute.

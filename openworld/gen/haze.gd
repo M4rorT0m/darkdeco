@@ -10,21 +10,23 @@ const Plan = preload("res://openworld/plan.gd")
 const LookParams = preload("res://openworld/look_params.gd")
 const Clouds = preload("res://openworld/gen/clouds.gd")
 const SKY_SHADER := "res://openworld/shaders/sky.gdshader"
+const OUTSKIRTS := "res://openworld/gen/outskirts.gd"
 
 static var _sky: Sky
 static var _mat: ShaderMaterial
 static var _clouds: Node
+static var _outskirts: Node
+## outskirts factor of the current camera (Plan.outskirts), set every frame by gen/outskirts.gd
+static var _out_t := 0.0
 
 
 static func apply(host: Node, opts: Dictionary) -> void:
-	var base := float(Plan.tune["base_density"])
+	var base := _set_fog(_out_t)
 	var b0 := Plan.bank(0)
 	var b1 := Plan.bank(1)
-	RenderingServer.global_shader_parameter_set("fog_density", base)
 	RenderingServer.global_shader_parameter_set("fog_bank0", b0)
 	RenderingServer.global_shader_parameter_set("fog_bank1", b1)
-	RenderingServer.global_shader_parameter_set("fog_below", Vector4(float(Plan.tune["below_density"]),
-		float(Plan.tune["below_off"]), float(Plan.tune["below_ramp"]), 0.0))
+	_ensure_outskirts(host)
 	var gap_test := opts.has("gap-color")   # the hole test needs the flat background colour
 	_apply_clouds(host, b0, b1, base, not gap_test and bool(Plan.tune["clouds"]))
 	if gap_test:
@@ -56,6 +58,47 @@ static func apply(host: Node, opts: Dictionary) -> void:
 	_mat.set_shader_parameter("streak_low", _lin(LookParams.STREAKS[2]))
 	if _clouds != null and is_instance_valid(_clouds):
 		_clouds.sky_mat = _mat
+
+
+## OUTSKIRTS: the fog terms that thin out away from the city, blended by t (Plan.outskirts of the
+## camera): t = 0 sets exactly the city values (Plan.tune base_density, below_*, LookParams FOG
+## max), t = 1 the outskirts values (x tune.out_density, x tune.out_below, tune.out_max).
+## Returns the base density.
+static func _set_fog(t: float) -> float:
+	var base := float(Plan.tune["base_density"])
+	var below := float(Plan.tune["below_density"])
+	var cap := float(LookParams.FOG["max"])
+	if t > 0.0:
+		base *= lerpf(1.0, float(Plan.tune["out_density"]), t)
+		below *= lerpf(1.0, float(Plan.tune["out_below"]), t)
+		cap = lerpf(cap, float(Plan.tune["out_max"]), t)
+	RenderingServer.global_shader_parameter_set("fog_density", base)
+	RenderingServer.global_shader_parameter_set("fog_below", Vector4(below,
+		float(Plan.tune["below_off"]), float(Plan.tune["below_ramp"]), 0.0))
+	RenderingServer.global_shader_parameter_set("fog_max", cap)
+	return base
+
+
+## Called every frame by gen/outskirts.gd with the camera's outskirts factor; only writes the
+## globals (and the clouds' base density) when t changed.
+static func set_outskirts(t: float) -> void:
+	if t == _out_t:
+		return
+	_out_t = t
+	var base := _set_fog(t)
+	if _clouds != null and is_instance_valid(_clouds) and _clouds.visible:
+		_clouds.configure({"base_density": base})
+
+
+static func _ensure_outskirts(host: Node) -> void:
+	if _outskirts != null and is_instance_valid(_outskirts):
+		return
+	_outskirts = null
+	if host == null:
+		return
+	_outskirts = load(OUTSKIRTS).new()
+	_outskirts.name = "outskirts_fog"
+	host.add_child(_outskirts)
 
 
 ## Create the cloud node once (under the host, which survives rebuilds), then only set parameters.

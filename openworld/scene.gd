@@ -11,13 +11,13 @@ const OPTIONAL_REGIONS := []
 const LOOK := "res://openworld/look_params.gd"
 
 const ACTOR_DIR := "res://openworld/actors/"
-const ACTORS := ["figures"]
+const ACTORS := ["figures", "speeder"]
 
 const CONCEPT := "res://reference/concept.jpg"
 
-## Walk mode (the default: scene 1's detective and scene 6's follow camera) and fly mode (F, or
-## --pose / --fly: openworld/fly_cam.gd). openworld/walk/rig.gd.
-const CAMERA_RIG := "res://openworld/walk/rig.gd"
+## Default: walk beside the speeder on MERIDIAN's forecourt, F enters / docks / exits.
+## --no-speeder and the established --pose / --fly / --walk-* tools keep the legacy camera.
+const CAMERA_RIG := "res://openworld/speeder/rig.gd"
 const PLAYER_HOME := Vector3.ZERO
 const FOLLOW_GAIN := Vector3.ZERO
 const PARALLAX := Vector2.ZERO

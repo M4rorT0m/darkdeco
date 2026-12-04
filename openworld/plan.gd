@@ -41,7 +41,28 @@ const SPAWN_X := -225.0
 ## (scene "station"), across the main canyon from THE COURIER, its front turned north to face it;
 ## its bridge at L4 lands on the Courier's doorstep. F4's generated tower was capped at L4 and
 ## carried one deck there.
-const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4"]
+## E2 and E3 (user decisions, 2026-12-04): E2 = VALMONT (scene "valmont"), a fixed building now,
+## front south; E3 = THE PLAZA (scene "plaza"): a public square at L2 (the level of STATION WEST)
+## on a low podium, and on it an L-shaped flight garage whose roof at L4 is the flight deck shared
+## by the casino (D3) and VALMONT (E2), with short necks to their entrances. E3's generated tower
+## carried walkways at L2-L5 (stairs, doors, two docks, a shop) that no bridge reached.
+## H1, H2, H3 (2026-12-04): the police headquarters CENTRAL (scene "police", BUILDINGS "police"),
+## one scene over three lots of column H, north of the main canyon at the city's east edge: the
+## tower in H2, the depot's flanks in H1 and H3 (front west, onto the G|H canyon). Chosen by
+## sightline from the start on MERIDIAN's forecourt (F4): about 400 m north-east, its head and
+## POLICE letters stand free against the sky over the Courier's east shoulder, and its lit door
+## shows at L4 down the G|H canyon. The two side canyons inside it (H1|H2, H2|H3) stay empty by the
+## generator's own rules (no generated bridge, crossing or deck lands on a hand-built lot; free
+## towers stand only in the main canyon); its lid, prisoner bridge and dock are the scene's own.
+## G1-G3 simply lose any bridge to column H (their walkway runs are planned from the features
+## that remain, railed all round, as next to every other hand-built lot).
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "H1", "H2", "H3"]
+## Hand-built lots the depth dressing still rolls as their generated towers for the main canyon's
+## viaducts and free towers (gen/backdrop_depth.gd by_gen), so adding them re-rolls nothing there:
+## H3 is the first hand-built lot in its column on the main canyon, and as an empty lot it made
+## the seed-1 viaduct H3-H4 (y about -77) and every later canyon tower roll differently. That
+## viaduct now lands on CENTRAL's south flank wall (its generated end is hidden inside the flank).
+const DEPTH_AS_GENERATED := ["H1", "H2", "H3"]
 ## CANYON KEEP-CLEAR (user decision, 2026-12-01): plan rectangles (x, d, width, depth) in which no
 ## free canyon tower (gen/backdrop_depth.gd _free_towers) may stand: the main canyon under the F3 /
 ## F4 bridge, where one looks down through the bridge's opening at STATION WEST's concourse (scene
@@ -51,6 +72,12 @@ const TOWER_KEEP_CLEAR := [Rect2(190.0, -46.0, 70.0, 92.0)]
 
 
 ## True when a free canyon tower's footprint [x0, x1, d0, d1] touches a TOWER_KEEP_CLEAR rectangle.
+## The far skyline (gen/backdrop_far.gd) leaves these (x, d) rects empty: the
+## Mail Yard west of the city (openworld/lots/handbuilt.gd YARD_AT) with its short link stubs, and
+## the corridor of its rail viaduct / tube trunk A from there to the outer city's edge.
+const FAR_KEEP_CLEAR := [Rect2(-4315.0, -380.0, 1715.0, 1280.0), Rect2(-2600.0, -120.0, 1200.0, 240.0)]
+
+
 static func tower_keep_clear(f: Array) -> bool:
 	var r := Rect2(float(f[0]), float(f[2]), float(f[1]) - float(f[0]), float(f[3]) - float(f[2]))
 	for k: Rect2 in TOWER_KEEP_CLEAR:
@@ -126,10 +153,16 @@ const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ## (m), cloud_density = extinction per m inside the cloud (opacity), --ow-perf prints the GPU time.
 ## base_density and below_* (haze below the viewer: extra density, offset under the eye, ramp)
 ## default to openworld/look_params.gd FOG (the hand-built lots pre-compensate against those).
+## OUTSKIRTS (gen/haze.gd set_outskirts, every frame from the camera, outskirts()): the open
+## places outside the grid get clearer air. t = 0 inside the grid and up to out_near m outside its
+## rectangle (exactly the city values), smoothstep to t = 1 at out_far m; at t = 1 the base density
+## is x out_density, the below-the-viewer density x out_below and the fog cap out_max.
+## --ow-out_density=1 --ow-out_below=1 --ow-out_max=0.7 = the city's fog everywhere (old look).
 static var tune := {"layer_gap": 80.0, "depth": 450.0, "veil_up": 180.0, "decor": 0, "bank_density": 0.03, "bank_half": 200.0, "bank_soft": 190.0,
 		"base_density": float(LookParams.FOG["density"]), "below_density": (LookParams.FOG["below"] as Vector4).x,
 		"below_off": (LookParams.FOG["below"] as Vector4).y, "below_ramp": (LookParams.FOG["below"] as Vector4).z, "seed": 1, "labels": true, "dump": false,
-		"clouds": false, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false}
+		"clouds": false, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false,
+		"out_density": 0.4, "out_below": 0.2, "out_max": 0.6, "out_near": 250.0, "out_far": 1000.0}
 static var _inited := false
 
 
@@ -162,6 +195,19 @@ static func city_rect() -> Rect2:
 	var w := COLS * LOT + (COLS - 1) * SIDE
 	var h := ROWS * LOT + (ROWS - 2) * SIDE + MAIN
 	return Rect2(X0, -D_TOP, w, h)
+
+
+## Outskirts factor of a world position (only x and z count): 0 inside the grid and up to
+## tune.out_near m outside city_rect(), smoothstep to 1 at tune.out_far m outside it.
+static func outskirts(p: Vector3) -> float:
+	var r := city_rect()
+	var d := -p.z
+	var dx := maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0)
+	var dd := maxf(maxf(r.position.y - d, d - r.end.y), 0.0)
+	var out := Vector2(dx, dd).length()
+	var n := float(tune["out_near"])
+	var f := maxf(float(tune["out_far"]), n + 1.0)
+	return smoothstep(n, f, out)
 
 
 ## position = (x_min, d_min), size = (LOT, LOT). Valid outside the grid too (same pitch;
@@ -202,9 +248,15 @@ static func layer_cap(c: int, r: int) -> int:
 	return clampi(int(LAYER_CAPS.get(lot_name(c, r), LAYER_COUNT - 1)), 0, LAYER_COUNT - 1)
 
 
-## True for the hand-built lots (HANDBUILT_LOTS).
+## Lots taken at run time by a hand-built building that can be moved between lots in game
+## (openworld/lots/handbuilt.gd, BUILDINGS entries with "lots"): the generator leaves them empty too.
+static var extra_handbuilt: Array = []
+
+
+## True for the hand-built lots (HANDBUILT_LOTS, plus the run-time ones in extra_handbuilt).
 static func is_handbuilt(c: int, r: int) -> bool:
-	return HANDBUILT_LOTS.has(lot_name(c, r))
+	var n := lot_name(c, r)
+	return HANDBUILT_LOTS.has(n) or extra_handbuilt.has(n)
 
 
 ## District name of a grid lot, "" if none.

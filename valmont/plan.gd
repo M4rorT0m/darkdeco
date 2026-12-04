@@ -11,27 +11,30 @@ extends RefCounted
 ##   silhouette ............. a CASCADE: four blocks that step back toward the NORTH, so the
 ##                            south front is a giant staircase of terraces and the north face one
 ##                            sheer cliff (the side views show a staircase profile, the front a
-##                            slim stepped tower). On the roof a small penthouse sits inside THE
-##                            HALO: two great crossed rings (an armillary sphere, 72 m across)
-##                            with a lit inner rim. Blunt forms only: no spire, no pyramid, no
+##                            slim stepped tower). On the roof stands the penthouse: a tall glass
+##                            PAVILION, glazed on all four sides between columns, and on its
+##                            roof a deco statue backed by a fan (a hinted shell, as the casino
+##                            has one). The first design's two crossed rings were rejected by
+##                            the user on 2026-12-04. Blunt forms only: no spire, no pyramid, no
 ##                            rows of teeth along an edge. Differs from the casino (a bundle of
 ##                            organ-pipe piers with a fan crown) and THE COURIER (a broad slab
 ##                            with a clock drum and a mast).
-##   signature features ..... 1. THE HALO on the roof, its inner rims lit (reads from 600 m).
+##   signature features ..... 1. The lit glass pavilion on the roof with its statue (reads from 600 m).
 ##                            2. The lit axis up the south front: entrance arch (L2), the
 ##                               ballroom's great arched glass (L4), the loggia (L6), the
-##                               penthouse glass (L8), each standing on its terrace.
+##                               pavilion (L8), each standing on its terrace.
 ##                            3. Four giant gargoyles (deco eagle heads, as on the Chrysler
 ##                               building) on the corners of ONE setback, L7; nowhere else.
 ##                            4. The name VALMONT in lit capitals over the entrance and as a
 ##                               vertical sign on the north cliff; two slow searchlights.
 ##   human-scale places ..... entrance   L2 south   nested arch, marquee with the name, pylons
-##                            grand terrace L4 south (34 m deep) + sides: the ballroom glass in
-##                               nested reveals behind it, lamp pylons, the big crowd
+##                            grand terrace L4 south (34 m deep) + sides: a COURT between two lit
+##                               colonnades, a fountain on the axis, the ballroom glass in
+##                               nested reveals behind it, torcheres, the big crowd
 ##                            upper terrace L6 south + sides: a loggia of three tall lit arches
 ##                            gargoyle ledge L7: narrow, a few guests between the gargoyles
 ##                            roof L8: the penthouse; the host alone at the parapet
-##   what is lit ............ the four glass compositions of the axis, the halo rims, the name,
+##   what is lit ............ the four glass compositions of the axis (the pavilion on all four sides), the name,
 ##                            lamps on the terraces (few, big), a handful of tall narrow window
 ##                            strips on the side and north faces. Everything else dark stone.
 ##                            Lit share about the casino's (tools/lit_share.py).
@@ -46,15 +49,19 @@ extends RefCounted
 ## L8 568.
 ##
 ## SIZE: the lot is LOT = 120 m square. Every solid stays inside +-60 m; only named add-ons (the
-## doorstep and marquee, the gargoyles, the halo) reach out of their tier.
+## doorstep and marquee, the gargoyles) reach out of their tier.
 ##
 ## PARTS: one region file and one owner each, flat seams between them. Each part builds only
 ## between its seams and closes its OWN top and bottom.
 ##   base  ground_y() .. grand_y()   the root, the podium, the entrance on L2 (regions/base.gd)
 ##   body  grand_y()  .. ledge_y()   tiers B and C, everything standing on the grand terrace (L4)
 ##                                   and the upper terrace (L6), the north sign (regions/body.gd)
-##   top   ledge_y()  .. halo top    tier D, the gargoyle ledge (L7), the gargoyles, the roof
-##                                   terrace (L8), the penthouse, the halo (regions/top.gd)
+##   top   ledge_y()  .. top_y()     tier D, the gargoyle ledge (L7), the gargoyles, the roof
+##                                   terrace (L8), the pavilion, its statue (regions/top.gd)
+##   works ground_y() .. entry_y()   the industrial dressing on the root's four faces: ducts,
+##                                   louvres, fan drums, a service dock (regions/works.gd)
+##   court grand_y()  .. + COLONNADE_H  the two colonnades and the fountain standing on the grand
+##                                   terrace (regions/court.gd); parapet, lamps, torcheres: body
 ##   life  actors/                   figures on every terrace and at the entrance, searchlights
 ## A terrace FLOOR is the roof of the part below (it closes it, DEEP); everything standing ON a
 ## terrace (parapet, lamps, glass, the wall behind) belongs to the part above the seam.
@@ -90,19 +97,22 @@ const FP_PODIUM := [-52.0, 52.0, -54.0, 54.0]    ## L2 .. L4   (tier A)
 const FP_B := [-38.0, 38.0, -20.0, 50.0]         ## L4 .. L6   (the ballroom block)
 const FP_C := [-29.0, 29.0, -8.0, 44.0]          ## L6 .. L7
 const FP_D := [-21.0, 21.0, 0.0, 38.0]           ## L7 .. L8
-const FP_PENT := [-11.0, 11.0, 10.0, 28.0]       ## the penthouse, on the roof
+const FP_PENT := [-12.0, 12.0, 7.0, 31.0]        ## the penthouse PAVILION, on the roof (24 m square)
 const HALF_A := 54.0           ## the podium's south reach (fly_cam.gd aims with it)
 
 ## Terraces: the parapet every walkable edge gets (a SOLID low wall, no balusters, no teeth).
 const PARAPET_H := 1.25
 const PARAPET_T := 0.7
 
-## The penthouse and the halo.
-const PENT_H := 18.0           ## the penthouse above roof_y()
-const HALO_R := 36.0           ## outer radius of both rings
-const HALO_BAND := 4.2         ## radial width of the band
-const HALO_T := 3.0            ## thickness of the band
-const HALO_LIFT := 40.0        ## the rings' centre above roof_y()
+## The penthouse pavilion and its crown piece.
+const PENT_H := 30.0           ## the pavilion's walls and cornice above roof_y()
+const PENT_ROOF_H := 5.0       ## its blunt stepped roof above that
+const STATUE_H := 28.0         ## the crown piece standing on the roof (a deco statue with a fan)
+## The pavilion is glazed on ALL FOUR sides: PAV_BAYS tall panes per side with columns between.
+const PAV_BAYS := 3
+const PAV_GLASS := [2.7, 22.0]         ## [half width, height] of one pane, standing on roof_y() + PAV_SILL
+const PAV_SILL := 1.2
+const PAV_PITCH := 7.2                 ## pane centres along a side: -PAV_PITCH, 0, +PAV_PITCH from its middle
 
 ## The four lit glass compositions of the south axis, all centred on x = 0, each standing on its
 ## terrace floor: [half width, height] of the GLASS itself (the reveals round it are the part's).
@@ -110,15 +120,23 @@ const DOOR_GLASS := [7.0, 30.0]        ## entrance, on the podium's south face, 
 const BALLROOM_GLASS := [8.0, 80.0]    ## on block B's south face, floor grand_y()
 const LOGGIA_GLASS := [3.0, 34.0]      ## each of three arches on block C's south face, floor upper_y()
 const LOGGIA_PITCH := 11.0             ## their centres: x = -11, 0, +11
-const PENT_GLASS := [7.0, 11.0]        ## on the penthouse's south face, floor roof_y()
+const PENT_GLASS := [2.7, 22.0]        ## = PAV_GLASS: the middle pane of the pavilion's south side (the door)
 
 ## The gargoyles: on the four corners of block C's top (the L7 ledge), pointing diagonally out.
 const GARGOYLE_OUT := 13.0     ## how far a head reaches past the corner, along the diagonal
 const GARGOYLE_H := 9.0        ## the height of the head block (it hangs BELOW ledge_y() + 2)
 
-## The two searchlights (actors/searchlights.gd builds drum and beam): (x, d) on the grand
-## terrace's south corners; the body keeps a 3 m circle round each free.
-const SEARCHLIGHTS := [Vector2(-46.0, -48.0), Vector2(46.0, -48.0)]
+## The grand terrace is a COURT (user, 2026-12-04: the bare terrace was "too open, large and
+## empty", and the whole building should be more opulent): two open COLONNADES stand on its east
+## and west ends (giant columns carrying a heavy entablature and a flat roof, lit from their
+## ceilings, walkable underneath), a FOUNTAIN stands on the axis. All built by the body.
+const FP_COLONNADES := [[-52.0, -38.0, -54.0, -20.0], [38.0, 52.0, -54.0, -20.0]]   ## [x0, x1, d0, d1]
+const COLONNADE_H := 26.0      ## top of the entablature (its flat roof) above grand_y()
+const GRAND_FOUNTAIN := [0.0, -41.0, 7.0]   ## x, d, outer radius of the basin (figures keep 1 m off)
+
+## The two searchlights (actors/searchlights.gd builds drum and beam): (x, d); they stand on the
+## colonnades' ROOFS, at searchlight_y(). The body keeps a 3 m circle round each free.
+const SEARCHLIGHTS := [Vector2(-45.0, -47.0), Vector2(45.0, -47.0)]
 
 ## Who may stand where on a terrace, so furniture and guests never overlap:
 ##   the owning PART puts lamps / pylons / urns only within FURNITURE_EDGE of the parapet's inner
@@ -168,15 +186,25 @@ static func pent_y1() -> float:
 	return roof_y() + PENT_H
 
 
-## The halo: both rings share this centre (x, y, d); one ring stands in the x-y plane (seen from
-## south / north), the other in the d-y plane (seen from east / west).
-static func halo_centre() -> Vector3:
-	return Vector3(0.0, roof_y() + HALO_LIFT, 0.5 * (FP_PENT[2] + FP_PENT[3]))
+## The floor the searchlights stand on: the colonnades' roofs.
+static func searchlight_y() -> float:
+	return grand_y() + COLONNADE_H
 
 
 ## The highest point of the building.
 static func top_y() -> float:
-	return roof_y() + HALO_LIFT + HALO_R
+	return statue_y0() + STATUE_H
+
+
+## Where the crown piece stands: the top of the pavilion's stepped roof; its axis is the
+## pavilion's centre, pent_centre().
+static func statue_y0() -> float:
+	return pent_y1() + PENT_ROOF_H
+
+
+## The pavilion's centre (x, d).
+static func pent_centre() -> Vector2:
+	return Vector2(0.5 * (FP_PENT[0] + FP_PENT[1]), 0.5 * (FP_PENT[2] + FP_PENT[3]))
 
 
 ## The unlit stone's soft height gradient (tower/light.gd Light.stone): [y, extra brightness]
@@ -268,6 +296,9 @@ static func terrace_lamps(place: String) -> Array:
 		var inset: float = PARAPET_T + 0.6
 		var x0: float = f[0] + inset
 		var x1: float = f[1] - inset
+		if place == "grand":          # only along the court's edge, between the two colonnades
+			x0 = FP_COLONNADES[0][1] + inset
+			x1 = FP_COLONNADES[1][0] - inset
 		var d: float = f[2] + inset
 		var n: int = maxi(1, int(round((x1 - x0) / LAMP_PITCH)))
 		var out: Array = []
@@ -279,11 +310,68 @@ static func terrace_lamps(place: String) -> Array:
 
 # ---- constants added by part "base" (only its owner edits below this line) ---------------------
 
+## The two entrance pylons, giant torcheres (x, d of their footprint's centre): they stand on the
+## root's 2 m ledge against the podium's south face, flanking the arch, from x +-21.3 to +-29.0 and
+## d -56 .. -54 (only their inner 0.7 m overlaps the doorstep, where its side parapets end in
+## them); cup, lantern and cap reach out to d -56.9 above 30 m. The lantern is 33.5 .. 41.5 m
+## above entry_y(). Figures keep away from them.
+const ENTRY_PYLONS := [Vector2(-25.15, -55.0), Vector2(25.15, -55.0)]
+const ENTRY_PYLON_HALF := Vector2(3.85, 1.0)   ## half extents (x, d) of a pylon's footprint
+
 
 # ---- constants added by part "body" (only its owner edits below this line) ---------------------
+
+## The ballroom glass does NOT stand on block B's outer face: it sits 7 m back in its nested
+## reveals, in the plane d = BALLROOM_D (glass_foot("grand") gives the face, d = FP_B[2]). The
+## same for the loggia's three arches on block C (plane d = LOGGIA_D, 3.5 m behind FP_C[2]).
+const BALLROOM_D := -13.0
+const LOGGIA_D := -4.5
+## Furniture on the terraces besides the lamps, as [x0, x1, d0, d1] (figures keep out): on the
+## grand terrace two giant torcheres (~16.5 m, a lit fan head) at the feet of the flanking piers
+## beside the ballroom arch; on the upper terrace a smaller pair (~10 m) at the ends of the
+## loggia wall, in front of block C's south bays.
+const GRAND_FURNITURE := [[-28.0, -24.0, -22.45, -20.0], [24.0, 28.0, -22.45, -20.0]]
+const UPPER_FURNITURE := [[-23.7, -21.3, -9.5, -8.0], [21.3, 23.7, -9.5, -8.0]]
+
+
+## The floor in the ballroom arch's opening in front of the glass [x0, x1, d0, d1] (y grand_y()):
+## guests may stand here, silhouetted against the glass (the reveals step in round it).
+static func ballroom_alcove() -> Array:
+	return [-BALLROOM_GLASS[0], BALLROOM_GLASS[0], FP_B[2], BALLROOM_D - 0.1]
+
+
+## The floors in the loggia's three arch openings, [x0, x1, d0, d1] each (y upper_y()).
+static func loggia_alcoves() -> Array:
+	var out: Array = []
+	for i in 3:
+		var xc: float = (float(i) - 1.0) * LOGGIA_PITCH
+		out.append([xc - LOGGIA_GLASS[0], xc + LOGGIA_GLASS[0], FP_C[2], LOGGIA_D - 0.1])
+	return out
+
+
+# ---- constants added by part "works" (only its owner edits below this line) --------------------
+
+
+# ---- constants added by part "court" (only its owner edits below this line) --------------------
+
+## The colonnades' giant columns: two rows (x centres +-49.5 outer, +-39.8 inner) of five (d
+## centres below), each standing on a square plinth 3.4 m wide. COURT_COLUMNS: the plinths' foot
+## rectangles [x0, x1, d0, d1], both colonnades (figures keep out; the hall between the rows,
+## x +-41.5 .. +-47.8, is free floor).
+const COURT_COL_X := [49.5, 39.8]
+const COURT_COL_D := [-51.5, -44.075, -36.65, -29.225, -21.8]
+const COURT_COLUMNS := [
+	[-51.2, -47.8, -53.2, -49.8], [-51.2, -47.8, -45.775, -42.375], [-51.2, -47.8, -38.35, -34.95], [-51.2, -47.8, -30.925, -27.525], [-51.2, -47.8, -23.5, -20.1],
+	[-41.5, -38.1, -53.2, -49.8], [-41.5, -38.1, -45.775, -42.375], [-41.5, -38.1, -38.35, -34.95], [-41.5, -38.1, -30.925, -27.525], [-41.5, -38.1, -23.5, -20.1],
+	[47.8, 51.2, -53.2, -49.8], [47.8, 51.2, -45.775, -42.375], [47.8, 51.2, -38.35, -34.95], [47.8, 51.2, -30.925, -27.525], [47.8, 51.2, -23.5, -20.1],
+	[38.1, 41.5, -53.2, -49.8], [38.1, 41.5, -45.775, -42.375], [38.1, 41.5, -38.35, -34.95], [38.1, 41.5, -30.925, -27.525], [38.1, 41.5, -23.5, -20.1],
+]
+## Nothing else of the court stands on the floor besides the columns and the fountain.
+const COURT_FURNITURE := []
 
 
 # ---- constants added by part "top" (only its owner edits below this line) ----------------------
 
 
 # ---- constants added by "life" (actors; only its owner edits below this line) ------------------
+

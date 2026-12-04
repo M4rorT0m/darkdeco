@@ -7,7 +7,7 @@ extends RefCounted
 const TITLE := "VALMONT (party tower)"
 
 const REGION_DIR := "res://valmont/regions/"
-const REGIONS := ["env", "base", "body", "top"]
+const REGIONS := ["env", "base", "works", "body", "court", "top"]
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky

@@ -42,7 +42,7 @@ HALF_FOOT = 56.0                   # FP_ROOT
 HALF_A = 54.0                      # the podium's south reach
 BODY_LAYER = 1                     # L2: the entrance
 TOP_LAYER = 6                      # L7: the gargoyle ledge (seam body | top)
-TOP_SPAN = 88.0 + 40.0 + 36.0      # L7 .. L8, HALO_LIFT, HALO_R: ledge_y() .. top_y()
+TOP_SPAN = 88.0 + 30.0 + 5.0 + 28.0   # L7 .. L8, PENT_H, PENT_ROOF_H, STATUE_H: ledge_y() .. top_y()
 B_SOUTH, C_SOUTH, PENT_SOUTH = 20.0, 8.0, -10.0   # world z of the south faces of blocks B, C, penthouse
 
 
@@ -70,7 +70,7 @@ def views(gap, depth):
     top0 = layer_y(TOP_LAYER, gap)
     mast = top0 + TOP_SPAN
     mid = 0.5 * (ground + mast)
-    far = (mast - ground) * 1.12
+    far = (mast - ground) * 1.22      # the lens centre sits a little above mid-frame: leave air above the top
     tp = pose_for((0, top0 + 60, 0), 38, 380)
     tp = (tp[0], top0 + 20, tp[2], tp[3], -9)
     return [
@@ -89,8 +89,26 @@ def views(gap, depth):
         ("grand", pose_for((0, layer_y(3, gap) + 30, -B_SOUTH), 0, 150), "the grand terrace on L4, ~150 m"),
         ("grand_near", pose_for((0, layer_y(3, gap) + 5, -B_SOUTH), 20, 60), "grand terrace, the crowd, ~60 m"),
         ("upper", pose_for((0, layer_y(5, gap) + 16, -C_SOUTH), 0, 110), "the upper terrace on L6, ~110 m"),
-        ("crown", pose_for((0, layer_y(7, gap) + 20, 19), 25, 230), "ledge, gargoyles, penthouse and halo"),
+        ("crown", pose_for((0, layer_y(7, gap) + 20, 19), 25, 230), "ledge, gargoyles, pavilion and statue"),
         ("gargoyle", pose_for((29, layer_y(6, gap) - 2, -8), -30, 70), "the south-east gargoyle, ~70 m"),
+        ("entry_near", pose_for((0, layer_y(1, gap) + 9, -HALF_A - 4), 22, 62), "base: doorstep, pylons, glass from the south-west, ~62 m"),  # base
+        ("podium", pose_for((0, layer_y(1, gap) + 95, -HALF_A), 28, 250), "base: the podium's south and west faces, frieze, ~250 m"),  # base
+        ("podium_ne", pose_for((0, layer_y(1, gap) + 95, 0), 225, 330), "base: the podium's north and east faces, windows, ~330 m"),  # base
+        ("life_group", (-22.0, layer_y(3, gap) + 2.0, 27.0, 90, 3), "grand terrace along the glass, the dancers"),  # life
+        ("life_crowd", (-4.0, layer_y(3, gap) + 12.0, 84.0, 0, 12), "grand terrace crowd from 30 m south"),  # life
+        ("life_host", (0.0, layer_y(7, gap) + 5.0, 13.0, 0, 14), "the host at the roof parapet, ~14 m"),  # life
+        ("life_entry", (0.0, layer_y(1, gap) + 9.0, 94.0, 0, 8), "the arrivals at the entrance, ~35 m"),  # life
+        ("garg_side", pose_for((33.2, layer_y(6, gap) - 3, -12.2), 45, 55), "SE gargoyle in profile, ~55 m"),  # top
+        ("garg_low", pose_for((33.2, layer_y(6, gap) - 3, -12.2), -60, 60, -14), "SE gargoyle from below-east"),  # top
+        ("pent_front", pose_for((0, layer_y(7, gap) + 22, 7), 0, 120), "the pavilion's front and the roof terrace"),  # top
+        ("crown_east", pose_for((0, layer_y(7, gap) + 30, 19), -90, 200), "the crown from the east, ~200 m"),  # top
+        ("statue_s", pose_for((0, layer_y(7, gap) + 49, 19), 0, 70), "the statue from the south, ~70 m"),  # top
+        ("statue_45", pose_for((0, layer_y(7, gap) + 49, 19), 45, 70), "the statue from the south-west, ~70 m"),  # top
+        ("north_sign", pose_for((0, layer_y(3, gap) + 110, 50), 180, 190), "body: the north cliff with the VALMONT blade, ~190 m"),  # body
+        ("ballroom_sw", pose_for((0, layer_y(3, gap) + 40, -20), 35, 120), "body: the ballroom arch and grand terrace from the south-west, ~120 m"),  # body
+        ("court_col", pose_for((-45, layer_y(3, gap) + 11, -37), -68, 40), "court: the west colonnade from inside the court, ~40 m"),  # court
+        ("court_hall", (-44.65, layer_y(3, gap) + 1.7, 17.0, 180, -12), "court: inside the west colonnade's hall, looking south"),  # court
+        ("court_fountain", pose_for((0, layer_y(3, gap) + 5, -41), 18, 30), "court: the fountain, ~30 m"),  # court
     ]
 
 

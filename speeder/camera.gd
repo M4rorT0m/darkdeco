@@ -97,7 +97,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				vehicle.steer_cockpit_mouse(event.relative, SENS)
 			else:
 				# Normal steering remains relative to the now-rolling chase view.
-				vehicle.steer_mouse(event.relative.rotated(-_chase_roll.angle), SENS)
+				vehicle.steer_mouse(event.relative, SENS, _chase_roll.angle)
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not vehicle.is_walking() and not vehicle.inspection:

@@ -206,7 +206,7 @@ func _check_free_look(cockpit: bool) -> void:
 	check(angle(rig.camera.global_basis, centered) < .005, label + ": release returns to normal forward view")
 	check(angle(vehicle.aim_basis(), aim) < .001, label + ": recentering never changes aim")
 	await mouse_move(Vector2(25, 0))
-	check(angle(vehicle.aim_basis(), aim) > .02, label + ": normal mouse steering resumes after release")
+	check(angle(vehicle.aim_basis(), aim) > .005, label + ": normal mouse steering resumes after release")
 
 func _check_input_guards() -> void:
 	place()
@@ -270,4 +270,4 @@ func _check_rolled_steering() -> void:
 			var direction: Vector3 = -vehicle.aim_basis().z
 			var along := direction.dot(view.x if horizontal else view.y)
 			var across := absf(direction.dot(view.y if horizontal else view.x))
-			check(along > .03 and across < .02, "rolled chase mouse remains screen-relative at %.0f degrees" % rad_to_deg(bank))
+			check(along > .007 and across < .002, "rolled chase mouse remains screen-relative at %.0f degrees" % rad_to_deg(bank))

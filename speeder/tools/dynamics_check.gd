@@ -151,7 +151,7 @@ func _check_still_controls() -> void:
 	place(0.0, 0.0, 0.0)
 	vehicle.adjust_speed_limit(100.0)
 	await tick(1)
-	check(vehicle.maneuver_speed() < .001 and vehicle.maneuver_authority() < .001, "250 km/h selected limit gives no stationary manoeuvre authority")
+	check(vehicle.maneuver_speed() < .001 and vehicle.maneuver_authority() < .001, "350 km/h selected limit gives no stationary manoeuvre authority")
 	var before: Basis = vehicle.aim_basis()
 	vehicle.steer_mouse(Vector2(100, 0))
 	check(angle(before, vehicle.aim_basis()) > .03, "hover yaw remains available for parking")
@@ -194,8 +194,10 @@ func _check_speed_response() -> void:
 		vehicle.aim_yaw = PI / 2.0
 		await tick(1, Vector3(0, 0, 1))
 		body_turns.append(angle(before, vehicle._flight_frame))
-	for values in [yaw_gains, pitch_gains, roll_rates, body_turns]:
+	for values in [pitch_gains, roll_rates]:
 		check(values[0] > 0.0 and values[1] > values[0] * 1.05 and values[2] > values[1] * 1.05, "actual speed progressively increases angular response " + str(values))
+	check(yaw_gains[0] > yaw_gains[1] * 1.05 and yaw_gains[1] > yaw_gains[2] * 1.05, "actual speed progressively stiffens horizontal mouse input " + str(yaw_gains))
+	check(body_turns[2] < body_turns[1] * .8 and body_turns[2] > 0.0, "fast horizontal body turns are rate limited " + str(body_turns))
 	check((authority[2] - authority[1]) / 125.0 > (authority[1] - authority[0]) / 50.0, "manoeuvre authority grows progressively instead of linearly")
 	check(roll_rates[2] > deg_to_rad(90.0) and roll_rates[2] < deg_to_rad(96.0), "250 km/h retains the approved full roll speed")
 	await cruising(250.0)

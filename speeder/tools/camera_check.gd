@@ -131,7 +131,7 @@ func _check_chase(fps: int, turning: bool) -> void:
 		min_distance = minf(min_distance, distance)
 		max_distance = maxf(max_distance, distance)
 		max_aim_error = maxf(max_aim_error, angle(rig.camera.global_basis, vehicle.aim_basis()))
-	var label := "%s at %d Hz" % ["tight curves" if turning else "250 km/h straight", fps]
+	var label := "%s at %d Hz" % ["tight curves" if turning else "350 km/h straight", fps]
 	print("CHASE ",label," focus=",max_focus_error," px=",max_screen_error," distance=",min_distance,"..",max_distance)
 	check(max_focus_error < 0.05, label + ": focus does not trail vehicle")
 	check(max_screen_error < 1.0, label + ": actual vehicle remains centred")
@@ -153,7 +153,7 @@ func _check_input_and_modes() -> void:
 	check(visible_meshes(vehicle.driver.get("neck")) == 0, "cockpit hides own head and hat")
 	check(vehicle.driver.is_visible_in_tree() and visible_meshes(vehicle.driver) > 0, "cockpit retains driver body and arms")
 	check(vehicle.driver.transform.is_equal_approx(driver_pose), "switching does not move accepted driver pose")
-	check(is_equal_approx(vehicle.speed_limit_kmh(), 250.0), "switching preserves selected speed limit")
+	check(is_equal_approx(vehicle.speed_limit_kmh(), 350.0), "switching preserves selected speed limit")
 	await key(true, true)
 	check(rig.first_person, "key repeat does not repeatedly toggle views")
 	await key(false)
@@ -214,7 +214,7 @@ func _check_cockpit_controls() -> void:
 			var direction: Vector3 = -vehicle.aim_basis().z
 			var wanted := direction.dot(view.x if horizontal else view.y)
 			var cross_axis := absf(direction.dot(view.y if horizontal else view.x))
-			check(wanted > .03 and cross_axis < .02, "cockpit mouse %s remains screen-relative at bank %.0f" % ["right" if horizontal else "up", rad_to_deg(bank)])
+			check(wanted > .007 and cross_axis < .002, "cockpit mouse %s remains screen-relative at bank %.0f" % ["right" if horizontal else "up", rad_to_deg(bank)])
 	Sim.shot_mode = true
 
 func _check_cockpit_motion() -> void:

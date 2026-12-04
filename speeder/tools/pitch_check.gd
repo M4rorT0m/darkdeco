@@ -89,7 +89,7 @@ func run() -> void:
 			vehicle.advance(DT, Vector3(0, 0, 1), false)
 			if i % 30 == 0:
 				await physics_frame
-		check(vehicle.velocity.distance_to(expected * Vehicle.MAX_SPEED) < .03, "250 km/h at pitch %s" % pitch)
+		check(vehicle.velocity.distance_to(expected * Vehicle.MAX_SPEED) < .03, "350 km/h at pitch %s" % pitch)
 		check((-vehicle._flight_frame.z).distance_to(expected) < .001, "body nose follows pitch %s" % pitch)
 		var hull_axis: Vector3 = vehicle.hull_shape.global_basis.y.normalized()
 		var nose: Vector3 = (vehicle.assembly.global_basis * Vector3.LEFT).normalized()
@@ -143,7 +143,7 @@ func run() -> void:
 	cruise(PI / 2.0)
 	var before: Vector3 = -vehicle.aim_basis().z
 	vehicle.steer_mouse(Vector2(100, 0), CameraRig.SENS)
-	check((-vehicle.aim_basis().z).distance_to(before) > .2, "horizontal mouse effective at vertical pole")
+	check((-vehicle.aim_basis().z).distance_to(before) > .02, "horizontal mouse effective at vertical pole")
 	cruise(PI / 2.0)
 	var camera_before: Basis = rig.camera.global_basis
 	for i in 600:

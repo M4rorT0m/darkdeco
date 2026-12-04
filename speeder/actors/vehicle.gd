@@ -10,8 +10,8 @@ const Dynamics = preload("res://speeder/flight_dynamics.gd")
 const BODY_PIVOT := Vector3(0.3428, 0.93, 0.0)
 enum State { Flight, Docking, Docked, Undocking, Walking }
 const HOVER_HEIGHT := 0.72 * Model.SCALE
-const MAX_SPEED := 250.0 / 3.6
-const SPEED_LIMITS_KMH := [5, 10, 20, 35, 50, 75, 100, 125, 150, 175, 200, 225, 250]
+const MAX_SPEED := Dynamics.MAX_SPEED_KMH / 3.6
+const SPEED_LIMITS_KMH := [5, 10, 20, 35, 50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300, 325, 350]
 const REVERSE_SPEED := 3.2
 const STRAFE_SPEED := 5.0
 const CLIMB_SPEED := 5.0
@@ -64,6 +64,7 @@ var _motion_speed := 0.0
 var _level_heading := PI / 2.0
 var _hover_heading := PI / 2.0
 var _hover_active := false
+var _steering_view_bank := 0.0
 
 
 func setup(world, opts: Dictionary) -> void:
@@ -255,15 +256,25 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 		_store_aim_angles()
 		target = _aim_frame
 	_hover_active = stability > 0.0
+	# Maintain the current limit even without another mouse event, e.g. while
+	# accelerating alongside a wall that prevents the nose from catching its aim.
+	if stability == 0.0:
+		_aim_frame = _limited_steering_target(target)
+		_store_aim_angles()
+		target = _aim_frame
 	var previous := _flight_frame
 	var from_q := _flight_frame.get_rotation_quaternion()
 	var target_q := target.get_rotation_quaternion()
 	var angle := from_q.angle_to(target_q)
 	var blend := 1.0 - exp(-4.0 * delta)
 	if angle > 0.001:
-		# Hover recovery has enough authority to right an inverted stationary ship;
-		# deliberate flight turns become faster along the same progressive curve.
+		# Pitch keeps its progressive authority; horizontal steering has its own
+		# falling rate cap. Hover recovery still rights an inverted stationary ship.
 		var turn_rate := lerpf(deg_to_rad(25.0), 2.2, authority)
+		if stability == 0.0:
+			var yaw_share := _horizontal_turn_share(from_q, target_q, _steering_view_bank)
+			if yaw_share > 0.0001:
+				turn_rate = minf(turn_rate, Dynamics.yaw_rate(_motion_speed) / yaw_share)
 		var combined_up := (_flight_frame * Basis(Vector3.BACK, roll.angle)).y
 		var level_error := acos(clampf(combined_up.dot(Vector3.UP), -1.0, 1.0))
 		turn_rate = maxf(turn_rate, minf(deg_to_rad(85.0), level_error * Dynamics.LEVEL_RESPONSE) * stability)
@@ -314,22 +325,50 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 
 ## Local rotations remain effective even when looking exactly up or down. A/D roll
 ## is deliberately separate, so rolling the model does not roll mouse steering.
-func steer_mouse(relative: Vector2, sensitivity := 0.0022) -> void:
+func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> void:
 	var frame := aim_basis()
 	var authority := maneuver_authority()
 	var gain := lerpf(0.35, 1.0, authority)
-	# Camera input has already been unbanked into this frame. Filter its world
-	# rotation vector: hover permits yaw about world-up even when an old manoeuvre
-	# leaves compensating roll in the aim frame. Above hover speed both screen
-	# axes share one gain, preserving their directions at intermediate speeds.
-	var turn := (frame.y * -relative.x + frame.x * -relative.y) * sensitivity * gain
+	_steering_view_bank = view_bank
+	# Apply resistance in screen space BEFORE unbanking. Otherwise a 90° bank
+	# would swap the stiff horizontal axis with the freely controlled vertical one.
+	var weighted := Vector2(relative.x * Dynamics.yaw_gain(_motion_speed), relative.y * gain) * sensitivity
+	if is_flying() and _flight_ready and hover_stability() == 0.0:
+		weighted.x = clampf(weighted.x, -Dynamics.yaw_lead(_motion_speed), Dynamics.yaw_lead(_motion_speed))
+	weighted = weighted.rotated(-view_bank)
+	# Filter the world rotation vector: hover permits yaw about world-up even when an old manoeuvre
+	# leaves compensating roll in the aim frame.
+	var turn := frame.y * -weighted.x + frame.x * -weighted.y
 	turn = (Vector3.UP * turn.dot(Vector3.UP)).lerp(turn, 1.0 - hover_stability())
 	if turn.length_squared() < 0.000000000001:
 		return
 	_aim_frame = (Basis(turn.normalized(), turn.length()) * frame).orthonormalized()
+	if is_flying() and _flight_ready and hover_stability() == 0.0:
+		# Discard excess horizontal target lead rather than queueing mouse travel.
+		# The chase camera then stays close to the nose and release settles promptly.
+		_aim_frame = _limited_steering_target(_aim_frame)
 	if _hover_active:
 		_hover_heading = Dynamics.horizontal_heading(_aim_frame, _hover_heading)
 	_store_aim_angles()
+
+
+func _limited_steering_target(target: Basis) -> Basis:
+	var from_q := _flight_frame.get_rotation_quaternion()
+	var target_q := target.get_rotation_quaternion()
+	var lead := from_q.angle_to(target_q) * _horizontal_turn_share(from_q, target_q, _steering_view_bank)
+	if lead > Dynamics.yaw_lead(_motion_speed):
+		return Basis(from_q.slerp(target_q, Dynamics.yaw_lead(_motion_speed) / lead)).orthonormalized()
+	return target
+
+
+func _horizontal_turn_share(from_q: Quaternion, target_q: Quaternion, view_bank: float) -> float:
+	var difference := (from_q.inverse() * target_q).normalized()
+	if difference.w < 0.0:
+		difference = -difference
+	if difference.get_angle() < 0.0001:
+		return 0.0
+	var screen_up := Basis(Vector3.BACK, view_bank).y
+	return absf(difference.get_axis().dot(screen_up))
 
 
 func _store_aim_angles() -> void:
@@ -342,7 +381,7 @@ func _store_aim_angles() -> void:
 ## The cockpit rolls with the body. Map its screen axes back into the unrolled aim
 ## frame so mouse-right still turns toward the right-hand side of the windscreen.
 func steer_cockpit_mouse(relative: Vector2, sensitivity := 0.0022) -> void:
-	steer_mouse(relative.rotated(-(roll.angle + _visual_bank)), sensitivity)
+	steer_mouse(relative, sensitivity, roll.angle + _visual_bank)
 
 
 func aim_basis() -> Basis:
@@ -360,6 +399,7 @@ func reset_attitude() -> void:
 	_level_heading = heading
 	_hover_heading = heading
 	_hover_active = false
+	_steering_view_bank = 0.0
 	_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 	_flight_ready = state == State.Flight
 	if is_instance_valid(assembly):

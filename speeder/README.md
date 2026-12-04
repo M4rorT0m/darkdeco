@@ -14,7 +14,7 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | Input | Flying | On the jetty |
 |---|---|---|
 | Mouse | Aim heading and climb angle; the nose follows smoothly | Orbit the character |
-| Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
+| Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
@@ -32,21 +32,28 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 Releasing movement gives a short coast, then the speeder gently rights itself into
 a horizontal hover. At rest slow mouse yaw remains available for parking; pitch
 and roll require movement. Below **15 km/h** hover assistance is strongest, fading
-smoothly to unrestricted attitude at **60 km/h**. Mouse response and turn/roll rates
-increase along an exponential curve based on actual travel speed, reaching full
-response at **250 km/h** (95 degrees/second roll). The wheel setting alone does not
-grant manoeuvre authority. At flight speed full loops and repeated rolls remain
-possible, with bank held after releasing A/D. Braking restores hover assistance.
+smoothly to unrestricted attitude at **60 km/h**. Pitch and A/D roll retain their
+progressive speed response, reaching their full
+response at **250 km/h** (95 degrees/second roll). Above **60 km/h**, horizontal
+mouse steering instead becomes exponentially stiffer: the same swipe turns the
+aim less and the body also turns more slowly as actual speed rises. At **350 km/h**
+the horizontal turn cap is about **17.4 degrees/second**. Target lead is bounded
+(40 degrees at 60 km/h, falling to 15 at 350), so rapid swipes cannot queue a long
+turn after release. Resistance is applied in screen space before bank compensation;
+up/down mouse control and held-right-mouse free look keep their existing response.
+The wheel setting alone does not grant manoeuvre authority. At flight speed full
+loops and repeated rolls remain possible, with bank held after releasing A/D.
+Braking restores hover assistance.
 The chase camera begins following bank beyond about 45 degrees; during hover
 recovery it also levels smaller residual tilts. Q/E remains available to lift off.
-The wheel sets the speed limit from **5 to 250 km/h**, starting at **125 km/h**, with
+The wheel sets the speed limit from **5 to 350 km/h**, starting at **125 km/h**, with
 finer steps at the low end. The HUD shows actual speed and the selected limit. W
 still gives thrust; lowering the limit decelerates smoothly. Parking, re-entry and R
 keep the selected limit. Reverse remains 3.2 m/s, lateral/vertical 5 m/s; the selected
 limit also caps combined movement at low settings for precise manoeuvring.
 
 The chase view shares the current vehicle position, keeping the ship centred and at
-a steady distance even at 250 km/h and through curves. A sphere sweep protects the
+a steady distance even at 350 km/h and through curves. A sphere sweep protects the
 camera's near plane around obstacles. **V** switches to the existing driver's eye
 point, using a 78-degree perspective lens and a 4 cm near plane. The cockpit follows
 full pitch and bank; mouse steering stays relative to the rolled view. Head/hat are
@@ -190,7 +197,7 @@ Run it with the project’s Godot 4.7.2 executable on macOS:
 It needs a native display: Godot’s headless display does not support captured mouse
 input. On Windows use the existing hidden-desktop runner, per `AGENTS.md`.
 `speeder/tools/pitch_check.gd` additionally checks unrestricted mouse steering,
-vertical flight at 250 km/h, continuous loops, centred framing, full-orientation hull
+vertical flight at 350 km/h, continuous loops, centred framing, full-orientation hull
 collision and independent walking orbit. `speeder/tools/speed_check.gd` checks wheel
 input guards, both ends of the speed range, deceleration and high-speed collisions.
 `speeder/tools/camera_check.gd` adds 72 checks for high-speed following at 30/60/144 Hz,
@@ -203,3 +210,6 @@ combined attitudes, wall contact, parking yaw/strafe, free look during recovery 
 the handoff to berth animation. Recoveries are checked at 30/60/144 Hz. Six Forward+ views of the
 berth, flight, walker, underside and original workshop report no script errors or
 visible opaque back faces with `--inside-check`.
+`speeder/tools/steering_check.gd` adds 78 checks for exponential horizontal response,
+physical turn radii at 125/250/350 km/h, bounded target lead and reversals, acceleration
+without further mouse input, bank/pole/cockpit axes and unchanged free-look sensitivity.

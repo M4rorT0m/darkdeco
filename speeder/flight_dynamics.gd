@@ -6,6 +6,9 @@ const FREE_FLIGHT_KMH := 60.0
 const FULL_RATE_KMH := 250.0
 const CURVE := 1.7
 const LEVEL_RESPONSE := 2.8
+const MAX_SPEED_KMH := 350.0
+const YAW_RESISTANCE := 1.4
+const YAW_RATE_RESISTANCE := 0.7
 
 
 static func authority(speed: float) -> float:
@@ -19,6 +22,25 @@ static func manoeuvres(speed: float) -> float:
 
 static func stability(speed: float) -> float:
 	return 1.0 - manoeuvres(speed)
+
+
+static func high_speed_fraction(speed: float) -> float:
+	return clampf((speed * 3.6 - FREE_FLIGHT_KMH) / (MAX_SPEED_KMH - FREE_FLIGHT_KMH), 0.0, 1.0)
+
+
+static func yaw_gain(speed: float) -> float:
+	# More mouse travel is needed as actual flight speed rises. Parking yaw stays
+	# gentle; pitch and A/D retain their separate, established authority curve.
+	var hover_gain := lerpf(0.35, 0.65, smoothstep(0.0, FREE_FLIGHT_KMH, speed * 3.6))
+	return hover_gain * exp(-YAW_RESISTANCE * high_speed_fraction(speed))
+
+
+static func yaw_rate(speed: float) -> float:
+	return deg_to_rad(35.0) * exp(-YAW_RATE_RESISTANCE * high_speed_fraction(speed))
+
+
+static func yaw_lead(speed: float) -> float:
+	return deg_to_rad(lerpf(40.0, 15.0, high_speed_fraction(speed)))
 
 
 static func level_frame(frame: Basis, fallback_heading: float) -> Basis:

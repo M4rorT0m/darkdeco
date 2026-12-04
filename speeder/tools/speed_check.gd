@@ -86,9 +86,9 @@ func run() -> void:
 	await wheel(true, .5)
 	check(is_equal_approx(vehicle.speed_limit_kmh(), 150.0), "fractional wheel input accumulates")
 	await wheel(true, 100.0)
-	check(is_equal_approx(vehicle.speed_limit_kmh(), 250.0), "upper wheel bound is 250 km/h")
+	check(is_equal_approx(vehicle.speed_limit_kmh(), 350.0), "upper wheel bound is 350 km/h")
 	await wheel(false)
-	check(is_equal_approx(vehicle.speed_limit_kmh(), 225.0), "overscroll at upper bound creates no scroll debt")
+	check(is_equal_approx(vehicle.speed_limit_kmh(), 325.0), "overscroll at upper bound creates no scroll debt")
 	await wheel(false, 100.0)
 	check(is_equal_approx(vehicle.speed_limit_kmh(), 5.0), "lower wheel bound is 5 km/h")
 	await wheel(true)
@@ -122,7 +122,7 @@ func run() -> void:
 	await tick(60)
 	check(vehicle.velocity.is_zero_approx(), "scrolling during hover does not add thrust")
 	await tick(480, Vector3(0, 0, 1))
-	check(absf(vehicle.velocity.length() * 3.6 - 250.0) < .1, "forward thrust reaches 250 km/h")
+	check(absf(vehicle.velocity.length() * 3.6 - 350.0) < .1, "forward thrust reaches 350 km/h")
 	var before: Vector3 = vehicle.velocity
 	await wheel(false, 100.0)
 	check(vehicle.velocity.is_equal_approx(before), "lowering limit does not snap velocity")
@@ -136,7 +136,7 @@ func run() -> void:
 	check(vehicle.velocity.length() <= vehicle.speed_limit() + .01, "combined movement respects selected low cap")
 	await wheel(true, 100.0)
 	await tick(480, Vector3(1, 1, 1))
-	check(vehicle.velocity.length() <= Vehicle.MAX_SPEED + .01, "combined movement cannot exceed 250 km/h")
+	check(vehicle.velocity.length() <= Vehicle.MAX_SPEED + .01, "combined movement cannot exceed 350 km/h")
 	await tick(120, Vector3.ZERO, true)
 	check(vehicle.velocity.is_zero_approx(), "Space brake stops top-speed flight")
 	place()
@@ -152,12 +152,12 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	await tick(30, Vector3(0, 0, 1))
-	check(vehicle.global_position.z > -7.0 and vehicle.global_position.z < -5.0, "250 km/h hull sweep stops at thin wall")
+	check(vehicle.global_position.z > -7.0 and vehicle.global_position.z < -5.0, "350 km/h hull sweep stops at thin wall")
 	check(vehicle.get_real_velocity().length() < .1 and vehicle.get_slide_collision_count() > 0, "thin-wall contact stops actual forward movement")
 	rig.hud.visible = true
 	rig._update_hud()
 	check(rig.hud._telemetry.text.begins_with("0 km/h"), "HUD shows actual zero speed while blocked at full thrust")
-	check(rig.hud._telemetry.text.contains("250"), "HUD displays selected 250 km/h limit")
+	check(rig.hud._telemetry.text.contains("350"), "HUD displays selected 350 km/h limit")
 	check(rig.hud._keys.text.contains("Mausrad"), "HUD explains mouse-wheel adjustment")
 	wall.queue_free()
 	await process_frame

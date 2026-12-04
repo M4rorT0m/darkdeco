@@ -10,7 +10,7 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 | F | Land / dock / exit when parked | Enter near either side of the speeder |
 | Space | Brake; leave an edge hover berth with a fresh press | — |
 | Mouse | Aim; full 3D manoeuvres become available with speed | Orbit camera |
-| Wheel up / down | Raise / lower the speed limit (5–250 km/h) | — |
+| Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then slow reverse | Walk |
@@ -22,7 +22,7 @@ clear. Scene 1 remains the separate vehicle workshop/test jetty.
 | Tab | Release/capture mouse; brakes while released | Release/capture mouse |
 | F3 / M | Hints / scene menu | Same |
 
-The mouse wheel selects a **5–250 km/h** speed limit, starting at **125 km/h**.
+The mouse wheel selects a **5–350 km/h** speed limit, starting at **125 km/h**.
 Wheel up raises the limit; wheel down lowers it, with finer steps near landing speed.
 The HUD shows current speed and the chosen limit separately. W still provides thrust;
 scrolling alone does not accelerate. Lowering the limit slows the ship smoothly, and
@@ -34,9 +34,17 @@ At rest the speeder gently recovers to an **upright, horizontal hover**, includi
 its mouse target and both camera views. Slow yaw remains available for parking.
 Below **15 km/h**, pitch and manual roll are suppressed; between **15 and 60 km/h**
 the hover assistance fades smoothly and manoeuvres gain authority. From **60 km/h**
-full loops and continuous rolls are possible. Turn response continues to increase
-along a normalized exponential curve up to **250 km/h** (95 degrees/second roll at
-full speed). Both mouse response and the body's turn rate use actual movement,
+full loops and continuous rolls are possible. Pitch and A/D roll still gain response
+along their established curve up to
+**250 km/h** (95 degrees/second roll), retaining that response through the new
+**350 km/h** maximum. Horizontal mouse steering instead becomes exponentially
+stiffer above **60 km/h**: the same swipe changes heading less, and the physical
+horizontal turn cap falls from 35 to about 17.4 degrees/second by 350 km/h. Rapid
+swipes have a bounded target lead of 40 to 15 degrees as speed rises; excess input
+is discarded so a large turn does not remain queued. This limit also updates while
+accelerating without new mouse input. Screen-space X is weighted before bank
+compensation, preserving horizontal/vertical directions in both views. Pitch and
+held-right-mouse free look retain their existing sensitivity. Steering uses actual movement,
 not the wheel setting or thrust held against a wall. Braking and coasting back down
 restore the hover assistance without an abrupt mode switch. Q/E still provides
 vertical thrust for lifting off before accelerating.
@@ -96,6 +104,10 @@ railings remain solid. Parking direction is chosen from the available clearance.
 
 ![Speeder and camera level themselves after braking from a steep rolled flight](reference/hover_level.png)
 
+![Wider high-speed turn at 349 km/h with the 350 km/h limit](reference/curve_350.png)
+
+![Cockpit view during the same high-speed turn](reference/cockpit_350.png)
+
 ## Implementation
 
 `actors/speeder.gd` creates the berth registry, collision service and vehicle, and
@@ -145,13 +157,13 @@ visibility/rebuild changes and full-pitch world collisions (81 assertions):
 ```
 
 The native `speeder/tools/pitch_check.gd` checks unrestricted steering, vertical
-speed at the full 250 km/h setting, continuous loops, camera framing and full-orientation hull collision. The
+speed at the full 350 km/h setting, continuous loops, camera framing and full-orientation hull collision. The
 workshop regression remains in `speeder/tools/flight_check.gd` (59 assertions); the
 pitch check passes 84 assertions including continuous loop sweeps.
 `speeder/tools/speed_check.gd` passes 34 assertions for captured wheel input, range
 limits, precise low-speed control, smooth deceleration, high-speed collision and
 actual HUD speed while blocked. `speeder/tools/camera_check.gd` passes 72 assertions
-for 250 km/h tracking and curves at 30/60/144 Hz, cockpit eye/roll alignment, input,
+for 350 km/h tracking and curves at 30/60/144 Hz, cockpit eye/roll alignment, input,
 view restoration, and direct/grazing camera collisions. `speeder/tools/lookaround_check.gd`
 passes 83 assertions for thresholded bank follow, continuous rolls, held-RMB input,
 aim isolation, keyboard flight during free look, view return and cancellation on
@@ -163,6 +175,12 @@ stable horizontal course, collision-limited authority, mouse axes at intermediat
 speed, parking yaw/strafe and the berth handoff. The city recovery capture brakes
 from 125 km/h, 35 degrees pitch and 140 degrees bank to a stationary upright hover;
 the camera also levels and the subsequent berth handoff preserves that orientation.
+`speeder/tools/steering_check.gd` adds 78 assertions for stiffness at 125/250/350 km/h,
+physical turn rates, bounded/reversed aim, changing speed without new input,
+30/60/144 Hz, banked and vertical camera axes, and unaffected RMB free look.
+The final city turn reaches 349.5 km/h with a 350 km/h limit, 12.6 degrees of
+visible bank, 5.4 degrees of target lead and zero camera-focus lag. Both chase and
+cockpit renders have zero magenta opaque vehicle back-face pixels and no errors.
 Physics setup copies
 28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
 

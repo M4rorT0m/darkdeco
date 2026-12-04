@@ -41,7 +41,7 @@ W, F, U0 = 1672.0, 1000.0, 530.0                     # = scripts/builder.gd
 SLOTS = ["works", "slab", "octagon", "twin", "ziggurat"]
 SLOT_PITCH = 150.0
 # roof layer index (0 = L1) and metres above it of the very top: only aims the cameras
-TOPS = {"works": (2, 182.0), "slab": (5, 48.0), "octagon": (7, 75.0), "twin": (4, 12.0), "ziggurat": (3, 56.0)}
+TOPS = {"works": (2, 170.0), "slab": (5, 48.0), "octagon": (7, 62.0), "twin": (4, 12.0), "ziggurat": (3, -18.0)}
 
 LIT_LIMIT = 0.6   # percent of the building's pixels (measured 2026-12-01: THE COURIER 2.1-3.2, the casino tower 1.3-2.7)
 

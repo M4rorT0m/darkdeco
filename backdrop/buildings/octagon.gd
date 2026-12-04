@@ -1,23 +1,30 @@
 extends "res://backdrop/base.gd"
-## OCTAGON: the slimmest and the tallest of the five: a narrow chamfered shaft (38 m across)
-## that ends in a blunt, stepped, flat-topped crown, like a telescope pulled out.
+## OCTAGON = THE BEACON TOWER: the city's air traffic and weather bureau.
 ##
-## FORM (all closed convex solids round x 0, d 0):
-##   foot     ground .. L1 + BASE_H: the plain chamfered shaft (H, CH), no relief, no windows.
-##   shaft A  L1 .. L7 at half width H: on each of the four main faces one central recessed
-##            CHANNEL (CHANNEL_W wide, RECESS deep) between two broad flat PIERS whose fronts are
-##            the main face; a plain HEAD band (full outline) closes it under L7.
-##   shaft B  L7 .. L8, set in to half width H_B, the same channel and piers, a head band under
-##            the main roof at L8.
-##   crown    four plain eight-sided DRUMS above L8 telescoping in (each clearly narrower and a
-##            bit shorter than the one below, all flat-topped, the last a small cap), then one
-##            short thin plain MAST on the cap. No sloped faces.
-##   The four chamfer faces stay plain stone (a value between WALL and WALL_X); a thin lighter
-##   edge strip runs where each chamfer face meets a main face (8 per shaft). The piers carry
-##   edge strips along the channel.
-## WINDOWS: each channel holds tall dark window runs stacked with stone between them.
-## LIGHT: four short lit strips (LIGHTS) on the south, east and west faces at different heights;
-##   the north face stays fully dark. No lit crown.
+## CONCEPT
+##   The tallest thing in its district on purpose: the flying cars and the airships steer by it.
+##   It needs nothing but height, so it is the slimmest shaft in the city (38 m, chamfered).
+##   Housed: bureau offices in the shaft L1..L7 (few windows, all dark at night); the forecasters'
+##   and plotting rooms in the set-in upper shaft L7..L8; lift machinery and the water tank in a
+##   closed stone head over L8 where the shaft's piers end; above it the CONTROL ROOM, the one
+##   place awake at night: a ring of tall dark glass between eight stone piers that carry a flat
+##   lid; above that the closed beacon drum with the beacon slot ring near its flat top.
+##   Architect's reasoning: the crown is a stack of rooms, each looking like its job: stone for
+##   machines, glass for eyes, a blunt drum for the lamp. Three decisive steps in (shaft head 33 m,
+##   control room 27 m, beacon drum 23 m), nothing wider than the shaft, no point, no mast: a
+##   pointed top would hide the beacon and an air-traffic tower is read by its lit ring, not a spike.
+##
+## FORM (closed convex solids round x 0, d 0)
+##   foot      ground .. L1: plain chamfered shaft; a base course BASE proud of it round L1.
+##   shaft A   L1 .. L7, half width H: four main faces each a recessed channel between broad split
+##             piers, a plain head band under L7.
+##   shaft B   L7 .. L8 + HEAD0, set in to H_B: the same piers and channels.
+##   head      L8 + HEAD0 .. L8 + CTRL0: closed stone, flush with shaft B; its piers stop under it.
+##   control   CTRL0 .. CTRL1: regular octagon, glass core R_GLASS, eight corner piers and one thin
+##             mullion per side out to R_CTRL; a closed stone lid (LID) flush with the piers.
+##   beacon    a regular octagon drum R_BEACON with a recessed slot band near its flat top.
+## LIGHT (Plan.LIT_MAX = 6): two control-room panes (south, east) and the beacon slot on each of
+##   the four main faces (hot). The shaft and the head stay fully dark: the bureau sleeps.
 
 const H := 19.0              ## shaft A half width (footprint 38 m)
 const CH := 6.6              ## its chamfer (> 2 x RECESS, so the core keeps its own chamfer)
@@ -27,20 +34,27 @@ const RECESS := 2.2          ## channel floor behind the pier fronts
 const CHANNEL_W := 6.0
 const RUN_W := 2.4
 const SLIT_W := 1.2          ## the narrow deep slit splitting each broad pier
-## The crown over L8: drums [half width, height], telescoping in, then the mast.
-const DRUMS := [[14.0, 21.0], [11.5, 17.0], [9.0, 13.0], [6.8, 9.0]]
-const SINK := 0.5            ## each crown part sinks this far into the part under it
-const MAST_W := 0.5          ## half width of the mast
-const MAST_H := 15.0         ## the mast above the cap
-const BASE_H := 8.0          ## the foot runs up past L1 as a plain base band
+const BASE := 0.9            ## base course: how far it stands proud of the foot
+const BASE_Y := Vector2(-4.0, 7.0)   ## base course round L1 (below / above)
 const HEAD_A := 10.0         ## head band of shaft A under L7
-const HEAD_B := 8.0          ## head band of shaft B under L8
+const HEAD0 := -4.0          ## shaft B's piers end here (from L8) under the closed head
+const CTRL0 := 12.0          ## control room glass from L8 + CTRL0 ..
+const CTRL1 := 34.0          ## .. to L8 + CTRL1
+const LID := 6.0             ## the stone lid on the control room piers
+const R_CTRL := 13.5         ## control room: pier fronts (apothem of a regular octagon)
+const R_GLASS := 12.6        ## control room: the glass
+const PIER_W := 1.4          ## corner pier: width on each side of the corner
+const PIER_IN := 1.1         ## how far the piers reach in from R_CTRL
+const MULL_W := 0.6
+const R_BEACON := 11.5       ## the beacon drum
+const R_SLOT := 10.5         ## its recessed slot band
+const BEACON := [0.0, 22.0]  ## beacon drum from LID top, its height
+const SLOT := [15.0, 19.0]   ## slot band, from the drum's foot
+const SINK := 0.5            ## each crown part sinks this far into the part under it
 const EDGE_IN := 0.5         ## chamfer edge strip: width on each face
 const RUN_LEN := Vector2(26.0, 52.0)
 const RUN_GAP := Vector2(8.0, 13.0)
-
-## The lit strips: [face, shaft (0 A, 1 B), y centre, length]. North (face 0) stays dark.
-const LIGHTS := [[1, 0, 262.0, 16.0], [2, 0, 344.0, 13.0], [3, 0, 158.0, 18.0], [1, 1, 515.0, 12.0]]
+const OCT := 0.41421356      ## tan(22.5 deg): half side of a regular octagon per unit apothem
 
 
 func build(p_b) -> void:
@@ -48,30 +62,70 @@ func build(p_b) -> void:
 	var y1 := Plan.layer_y(0)
 	var y7 := Plan.layer_y(6)
 	var y8 := Plan.layer_y(7)
-	begin(p_b, y8, 303, [y1 + BASE_H, y7 - HEAD_A, y7, y8 - HEAD_B])
+	var yc0 := y8 + CTRL0
+	var yc1 := y8 + CTRL1
+	var yb0 := yc1 + LID
+	var yb1 := yb0 + float(BEACON[1])
+	begin(p_b, y8, 303, [y1 + BASE_Y.y, y7 - HEAD_A, y7, y8 + HEAD0, yc0, yc1, yb0])
 	var plain := Callable(self, "plain_col")
 	var outer := Callable(self, "outer_col")
 
-	# ---- foot: plain shaft from the ground up to the base band
-	prism(chamfered(H, CH), yg, y1 + BASE_H, outer, true, true)
+	# ---- foot and base course round L1
+	prism(chamfered(H, CH), yg, y1 + BASE_Y.y, outer, true, true)
+	prism(chamfered(H + BASE, CH + BASE * 0.4142), y1 + BASE_Y.x, y1 + BASE_Y.y, outer, true, true)
 
-	# ---- shaft A
-	_shaft(H, CH, y1 + BASE_H, y7 - HEAD_A, 0)
+	# ---- shaft A: bureau offices
+	_shaft(H, CH, y1 + BASE_Y.y, y7 - HEAD_A)
 	prism(chamfered(H, CH), y7 - HEAD_A, y7, outer, true, true)
-	_chamfer_edges(H, CH, y1, y7, true)
+	_chamfer_edges(H, CH, y1 + BASE_Y.y, y7, true)
 
-	# ---- shaft B (set in)
-	_shaft(H_B, CH_B, y7, y8 - HEAD_B, 1)
-	prism(chamfered(H_B, CH_B), y8 - HEAD_B, y8, outer, true, true)
-	_chamfer_edges(H_B, CH_B, y7, y8, false)
+	# ---- shaft B: plotting rooms; its piers end under the closed head (lift machinery, tank)
+	_shaft(H_B, CH_B, y7, y8 + HEAD0)
+	prism(chamfered(H_B, CH_B), y8 + HEAD0, yc0, outer, true, true)
+	_chamfer_edges(H_B, CH_B, y7, yc0, false)
 
-	# ---- crown: plain drums telescoping in, flat-topped, and a short mast on the cap
-	var y := y8
-	for s in DRUMS:
-		var hd: float = s[0]
-		prism(chamfered(hd, hd * CH_B / H_B), y - SINK, y + float(s[1]), plain, true, true)
-		y += float(s[1])
-	block(MAST_W, MAST_W, y - SINK, y + MAST_H, plain, true, true)
+	# ---- control room: glass core, eight corner piers, a mullion per side, the lid
+	prism(_oct_pts(R_GLASS), yc0 - SINK, yc1 + SINK, Callable(self, "ctrl_glass_col"), true, true)
+	var psh := Callable(self, "pier_col")
+	var s := R_CTRL * OCT
+	for k in 8:
+		var a := _op(k, s - PIER_W, R_CTRL)
+		var v := _op(k, s, R_CTRL)
+		var b2 := _op(k + 1, -s + PIER_W, R_CTRL)
+		var bi := _op(k + 1, -s + PIER_W, R_CTRL - PIER_IN)
+		var ai := _op(k, s - PIER_W, R_CTRL - PIER_IN)
+		prism([a, v, b2, bi, ai], yc0 - SINK, yc1 + SINK, psh, true, true)
+		var m := MULL_W * 0.5
+		prism([_op(k, -m, R_CTRL - PIER_IN), _op(k, m, R_CTRL - PIER_IN), _op(k, m, R_CTRL - 0.35), _op(k, -m, R_CTRL - 0.35)],
+			yc0 - SINK, yc1 + SINK, psh, true, true)
+	prism(_oct_pts(R_CTRL), yc1, yb0, plain, true, true)
+	# the two lit panes (south, east), between a corner pier and the mullion, lit at desk height
+	var pc := (s - PIER_W + MULL_W * 0.5) * 0.5
+	var pw := (s - PIER_W) - MULL_W * 0.5 - 0.3
+	lit_run(1, -pc, R_GLASS, yc0 + 1.5, yc0 + 9.5, pw)
+	lit_run(2, pc, R_GLASS, yc0 + 1.5, yc0 + 9.5, pw)
+
+	# ---- beacon drum: closed stone, a recessed slot band near the flat top, lit on four faces
+	var ys0 := yb0 + float(SLOT[0])
+	var ys1 := yb0 + float(SLOT[1])
+	prism(_oct_pts(R_BEACON), yb0 - SINK, ys0, plain, true, true)
+	prism(_oct_pts(R_SLOT), ys0 - SINK, ys1 + SINK, Callable(self, "core_col"), true, true)
+	prism(_oct_pts(R_BEACON), ys1, yb1, plain, true, true)
+	var sw := R_SLOT * OCT * 2.0 * 0.42
+	for face in 4:
+		lit_run(face, 0.0, R_SLOT, ys0 + 0.9, ys1 - 0.9, sw, true)
+
+
+## A regular octagon of apothem r, main faces on the axes (plan points for prism()).
+static func _oct_pts(r: float) -> Array:
+	return chamfered(r, r * 2.0 / (2.0 + sqrt(2.0)))
+
+
+## Point on side k of a regular octagon (k 0 east, counting toward north): t along, o out.
+static func _op(k: int, t: float, o: float) -> Vector2:
+	var a := float(k % 8) * PI * 0.25
+	var n := Vector2(cos(a), sin(a))
+	return n * o + Vector2(-n.y, n.x) * t
 
 
 # -------------------------------------------------------------------------------------------
@@ -92,6 +146,13 @@ func edge_col(p: Vector3, n: Vector3) -> Color:
 		return Plan.DEEP
 	var k := clampf((p.y - Plan.layer_y(0)) / (y_top - Plan.layer_y(0)), 0.0, 1.0)
 	return pier_col(p, n).lerp(Plan.EDGE, 0.3 + 0.12 * k)
+
+
+## Control room glass: dark glass on every side, DEEP above and below.
+func ctrl_glass_col(p: Vector3, n: Vector3) -> Color:
+	if absf(n.y) > 0.5:
+		return Plan.DEEP
+	return glass_col(p, n)
 
 
 ## Foot and cap: wall stone on the main faces.
@@ -131,7 +192,7 @@ func _pt(face: int, t: float, o: float) -> Vector2:
 ## One shaft section y0..y1 at half width h, chamfer ch: the recessed core, two piers per main
 ## face, their channel-side edge strips and the window runs in the channels. Tops and bottoms
 ## stay open (bands / the foot / the lower shaft close them).
-func _shaft(h: float, ch: float, y0: float, y1: float, si: int) -> void:
+func _shaft(h: float, ch: float, y0: float, y1: float) -> void:
 	var core := h - RECESS
 	var k := 2.0 * h - ch             # the chamfer lines: |x| + |d| = k
 	prism(chamfered(core, core - (k - core)), y0, y1, Callable(self, "core_col"), false, false)
@@ -148,7 +209,7 @@ func _shaft(h: float, ch: float, y0: float, y1: float, si: int) -> void:
 			prism([_pt(face, s * sb, ob), _pt(face, s * (k - ob), ob), _pt(face, s * (k - h), h), _pt(face, s * sb, h)], y0, y1, psh, false, false)
 		face_quad(face, hw, hw + EDGE_W, h + 0.04, y0, y1, esh)
 		face_quad(face, -hw - EDGE_W, -hw, h + 0.04, y0, y1, esh)
-		_runs(face, si, core, y0, y1)
+		_runs(face, core, y0, y1)
 
 
 ## The thin lighter strips where each chamfer face meets a main face, y0..y1: small convex
@@ -175,40 +236,12 @@ func _chamfer_edges(h: float, ch: float, y0: float, y1: float, bottom: bool) -> 
 # -------------------------------------------------------------------------------------------
 # windows
 
-## The window runs of one channel: tall dark slots stacked top-down with stone between them;
-## a LIGHTS entry for this face and shaft turns one short piece into a lit strip.
-func _runs(face: int, si: int, core: float, y0: float, y1: float) -> void:
-	var segs: Array = []
+## The window runs of one channel: tall dark slots stacked top-down with stone between them.
+## All dark: at night the bureau's offices are empty.
+func _runs(face: int, core: float, y0: float, y1: float) -> void:
 	var y := y1 - rng.randf_range(3.0, 6.0)
 	while y > y0 + 8.0:
 		var ya := maxf(y - rng.randf_range(RUN_LEN.x, RUN_LEN.y), y0 + 3.0)
 		if y - ya > 6.0:
-			segs.append([ya, y])
+			dark_run(face, 0.0, core, ya, y, RUN_W)
 		y = ya - rng.randf_range(RUN_GAP.x, RUN_GAP.y)
-	# each light of this face and shaft goes to the run nearest its y centre
-	var lit := {}
-	for l in LIGHTS:
-		if int(l[0]) != face or int(l[1]) != si or segs.is_empty():
-			continue
-		var best := 0
-		var bd := INF
-		for i in segs.size():
-			var d := absf((float(segs[i][0]) + float(segs[i][1])) * 0.5 - float(l[2]))
-			if d < bd:
-				bd = d
-				best = i
-		lit[best] = l
-	for i in segs.size():
-		var ya: float = segs[i][0]
-		var yb: float = segs[i][1]
-		if not lit.has(i):
-			dark_run(face, 0.0, core, ya, yb, RUN_W)
-			continue
-		var ln: float = minf(float(lit[i][3]), yb - ya)
-		var la := clampf(float(lit[i][2]) - ln * 0.5, ya, yb - ln)
-		var lb := la + ln
-		lit_run(face, 0.0, core, la, lb, RUN_W)
-		if la - 4.0 - ya > 6.0:
-			dark_run(face, 0.0, core, ya, la - 4.0, RUN_W)
-		if yb - (lb + 4.0) > 6.0:
-			dark_run(face, 0.0, core, lb + 4.0, yb, RUN_W)

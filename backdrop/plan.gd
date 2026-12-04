@@ -6,18 +6,23 @@ extends RefCounted
 ## light (a handful of tall lit strips per building, most faces fully dark), so they sit back.
 ## Statics only; every other script of the scene preloads this file.
 ##
-## The five (reshaped 2026-12-04 for more variety in roof and size; one file each in backdrop/buildings/, modelled round x 0, d 0, front = SOUTH face):
-##   works      a low, heavy works hall (90 x 112 m): a round barrel roof whose gable
-##              ends face south / north, two chimney stacks of unequal height      crown L3 + 72, stack L3 + 182
-##   slab       a broad thin slab (110 x 26 m): the top steps up to the east end
-##              in three steps and ends in a blade fin                             steps to L6 - 6, fin L6 + 48
-##   octagon    the slimmest and tallest (38 m, chamfered corners): a blunt crown
-##              of four drums telescoping in to a flat cap, a short mast           L8 + 75
-##   twin       THE GATE: two shafts on a lower block, joined by a heavy lintel,
-##              a 48 x 164 m opening right through (L2 .. L4), a flat bar roof    L5 + 12
-##   ziggurat   the biggest mass (112 m square base): two heavy setbacks with
-##              clean edges, a plain terrace and one broad flat stele on top       L4 + 56
-## The five must keep five different outlines and sizes: no two share a roof shape.
+## The five (2026-12-04: each built from a concept of what it houses, written as the CONCEPT block
+## in its file header; one file each in backdrop/buildings/, modelled round x 0, d 0, front = SOUTH):
+##   works      THE STEAM WORKS, a district heating plant (90 x 112 m, the lowest): one boiler
+##              hall under a barrel vault, a great arched window in the south gable, a boiler
+##              house at the north end with a pair of stacks                vault L3 + 72, stacks L3 + 170
+##   slab       THE CENTRAL EXCHANGE, telephone and telegraph (110 x 26 m): windowless switch
+##              floors, the roof climbs east in three steps to the relay pylon with its
+##              air beacon                                                   steps to L5 + 84, pylon L6 + 48
+##   octagon    THE BEACON TOWER, air traffic and weather bureau (38 m, the slimmest and
+##              tallest): a closed head, a glazed control room, a blunt beacon drum   L8 + 62
+##   twin       THE TRANSIT AUTHORITY, astride an air lane: two legs, a 46 x 164 m opening
+##              right through (L2 .. L4) under a stepped arch, the dispatch hall in the
+##              lintel, a flat landing deck                                  deck L5, lift heads L5 + 12
+##   ziggurat   THE HALL OF RECORDS, the city archive (112 m square base, the broadest): four
+##              stages stepping back by one rule, ending in a sealed flat-topped vault block   L4 - 18
+## The five keep five different outlines and sizes: no two share a roof shape. No sharp points,
+## no pyramid roofs, no teeth along a roof edge (rejected by the user: "too pointy", "like a castle").
 ##
 ## TWO WAYS TO SEE THEM
 ##   the lineup   scene "backdrop" (backdrop/scene.gd): all five in a row along x, SLOT_PITCH

@@ -15,13 +15,14 @@ extends RefCounted
 ##   inside its arch recess up to the doors (tower/plan.gd stub_rect(), ENTRY_BACK: the casino has no
 ##   colliders of its own) and VALMONT's doorstep (valmont/plan.gd doorstep(): x -22 .. 22, d -64 ..
 ##   -54 there; no colliders of its own either). Blockers: the deck's and necks' parapets, the lift
-##   tower, the parked cars, the casino recess's sides and doors, VALMONT's gate newels, parapet
+##   tower, the parked cars, the canopy posts, the necks' pylon lamps, the casino recess's sides and doors, VALMONT's gate newels, parapet
 ##   runs, side ends and glass doors.
 ## THE LIFT: the open world has no working lift or stair mechanism for the walker; the lift tower
 ##   has its doors at both levels but carries nobody yet (blocked like a wall).
 ## Axes: x east, d north (world z = -d), y up.
 
 const Plan = preload("res://plaza/plan.gd")
+const Garage = preload("res://plaza/regions/garage.gd")    ## the canopy posts
 const TowerPlan = preload("res://tower/plan.gd")     ## the casino's east entry (section EAST GRAND ENTRY)
 
 const FLOOR_T := 1.0
@@ -92,7 +93,7 @@ func _plaza() -> void:
 	_wall(float(k[0]) - float(ks[0]) * 0.5, float(k[0]) + float(ks[0]) * 0.5 + 0.45, float(k[1]) - float(ks[1]) * 0.5,
 		float(k[1]) + float(ks[1]) * 0.5, WALL_H)
 	var c: Array = Plan.CLOCK
-	_wall(float(c[0]) - 0.7, float(c[0]) + 0.7, float(c[1]) - 0.7, float(c[1]) + 0.7, WALL_H)
+	_wall(float(c[0]) - 1.0, float(c[0]) + 1.0, float(c[1]) - 1.0, float(c[1]) + 1.0, WALL_H)
 
 
 func _deck() -> void:
@@ -125,6 +126,11 @@ func _deck() -> void:
 		var ex: float = hl if along_x else hw
 		var ed: float = hw if along_x else hl
 		_wall(float(pc[0]) - ex, float(pc[0]) + ex, float(pc[1]) - ed, float(pc[1]) + ed, 3.0)
+	for nl in Plan.NECK_LAMPS:
+		_wall(float(nl[0]) - 0.8, float(nl[0]) + 0.8, float(nl[1]) - 0.8, float(nl[1]) + 0.8, WALL_H)
+	for cn in Plan.CANOPY:
+		for q: Vector2 in Garage._canopy_posts(cn):
+			_wall(q.x - 0.25, q.x + 0.25, q.y - 0.25, q.y + 0.25, WALL_H)
 	# ---- the necks' parapets (= plaza/bridge.gd), on over the stub's parapets (from x 59.3
 	# casino-local); inside the casino's arch recess the walk is closed on the same lines up to
 	# the doors, and a wall stands at the doors

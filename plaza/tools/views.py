@@ -79,6 +79,10 @@ def views(gap, depth):
         ("deck_west", (-75.0, y4 + 1.7, 0.0, 90, 0), "eye height on the west neck, looking east onto the deck"),
         ("deck_north", (0.0, y4 + 1.7, -80.0, 180, 0), "eye height on the north neck, looking south onto the deck"),
         ("necks_side", (-110.0, y4 + 4.0, 110.0, 25, 4), "the west neck from the south"),
+        # the open world (scene "openworld", world poses at the default layer stack)
+        ("ow_air", (150.0, 430.0, 0.0, -45, 30), "open world: from the air, south-east", "openworld"),
+        ("ow_deck", (86.0, 248.0, -149.0, -90, 2), "open world: on the flight deck, looking west", "openworld"),
+        ("ow_square", (122.0, 92.0, -58.0, -52, -12), "open world: on the square at station level", "openworld"),
     ]
 
 
@@ -126,11 +130,13 @@ def main():
     tag = a.name + ("_inside" if a.inside_check else "")
     done = []
     errors = 0
-    for name, pose, label in views(a.layer_gap, a.depth):
+    for v in views(a.layer_gap, a.depth):
+        name, pose, label = v[0], v[1], v[2]
+        scene = v[3] if len(v) > 3 else SCENE
         if only and name not in only:
             continue
         extra = list(a.extra) + (["--inside-check"] if a.inside_check else [])
-        out, bad = render(os.path.join(out_dir, "%s_%s.png" % (tag, name)), pose, extra, a.size, a.layer_gap, a.depth)
+        out, bad = render(os.path.join(out_dir, "%s_%s.png" % (tag, name)), pose, extra, a.size, a.layer_gap, a.depth, scene)
         errors += len(bad)
         print("%-12s %s%s" % (name, "ok" if out else "FAILED", "  " + bad[0] if bad else ""))
         if out:

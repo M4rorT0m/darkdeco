@@ -68,11 +68,25 @@ const BAY_DEPTH := 7.0         ## the hangar bays' depth into the faces toward t
 ## hangar bays: [face "w" (the west arm's east face) | "n" (the north arm's south face), u0, u1
 ## (d on "w", x on "n"), y0, y1 above the plaza, lit (0..1)]
 const BAYS := [
-	["w", -12.0, 8.0, 0.0, 22.0, 1.0],
-	["w", -12.0, 8.0, 96.0, 118.0, 0.0],
-	["n", -16.0, 4.0, 52.0, 74.0, 0.7],
-	["n", -2.0, 14.0, 124.0, 144.0, 0.0],
+	["w", -8.0, 8.0, 0.0, 22.0, 0.55],
+	["w", -8.0, 8.0, 96.0, 118.0, 0.0],
+	["n", -16.0, -4.0, 52.0, 74.0, 0.35],
+	["n", -16.0, -4.0, 124.0, 144.0, 0.0],
 ]
+## THE FACES' COMPOSITION (the casino's language): broad stepped piers full height with blunt
+## stepped heads standing PIER_HEAD over the deck's edge; the bays in two stepped reveals; on the
+## north arm's south face (the face the square looks at) one tall lit sign.
+## piers: [face "w" (x -30, looking east) | "n" (d 30, looking south) | "ww" (x -58, west) |
+## "nn" (d 58, north), u (d on w/ww, x on n/nn)]
+const PIERS := [["w", -13.0], ["w", 13.0], ["n", -20.0], ["n", 0.0], ["n", 14.2],
+	["ww", 22.0], ["ww", 42.0], ["nn", -40.0], ["nn", -21.0], ["nn", 12.4]]
+const PIER_W := [3.6, 2.0]     ## the pier's two steps: widths ...
+const PIER_P := [1.0, 2.0]     ## ... and how far each stands proud of the face
+const PIER_HEAD := [1.8, 3.2]  ## the head's two steps above the deck (m)
+const REVEAL := [[2.0, 0.5], [1.0, 1.0]]   ## the bays' reveal frames: [width, proud] outer, inner
+const SIGN := "GARAGE"
+const SIGN_SLAB := [2.6, 11.6, 1.2, 12.0, 76.0]   ## x0, x1, proud, y0, y1 above the plaza (face "n")
+const SIGN_H := 7.0            ## the letters' height
 ## the lift tower at the inner corner [x0, x1, d0, d1]; it rises LIFT_TOP above the deck
 const LIFT := [-33.0, -22.0, 19.0, 33.0]
 const LIFT_TOP := 7.0
@@ -86,32 +100,52 @@ const NECK_W_X0 := -84.0       ## the west neck's west end (world x -9: the casi
 const NECK_N_D1 := 86.0        ## the north neck's north end (world d 191: VALMONT's gate)
 
 ## The deck's furniture (local x, d).
-const PAD := [-50.0, -36.0, -12.0, 22.0]       ## a landing pad on the west arm [x0, x1, d0, d1] (painted)
+const PAD := [-53.0, -41.0, -12.0, 22.0]       ## a landing pad on the west arm [x0, x1, d0, d1] (painted)
 ## parking bays: [x, d, yaw deg (0 = the car's nose north)]; the cars stand in them (cars.gd)
+## [x, d, yaw deg, lit (head lamps and cabin: the ones by the canopy)]
 const PARKED := [
-	[-50.0, 38.0, 90.0], [-36.0, 51.5, 180.0], [-22.0, 51.5, 180.0], [10.0, 51.5, 180.0], [-12.0, 36.5, 0.0],
+	[-50.0, 38.0, 90.0, 0.0], [-50.0, 28.0, 90.0, 0.0], [-36.0, 51.5, 180.0, 0.0], [-22.0, 51.5, 180.0, 0.0],
+	[-12.0, 37.2, 270.0, 1.0],
 ]
-const BAY_LINES := [[-43.0, -29.0, -15.0, 3.0, 17.0], 45.5]   ## x of the north row's bay dividers, their d0
-const ARRIVING := [-43.0, 5.0, 9.0, 60.0]      ## a car hovering over the pad: x, d, height, yaw deg
+const BAY_LINES := [[-43.0, -29.0, -15.0], 45.5]   ## x of the north row's bay dividers, their d0
+const ARRIVING := [-47.0, 6.0, 6.5, 0.0]       ## a car hovering over the pad: x, d, height, yaw deg (along the arm)
+## THE CANOPY: a long flat covered drop-off along the route between the necks, in two runs that
+## meet the lift tower (its deck door is under it): [x0, x1, d0, d1] each; slab at CANOPY_Y over the
+## deck, CANOPY_T thick; slim posts along the open side every CANOPY_POST m.
+const CANOPY := [[-39.0, -30.7, -6.0, 19.0], [-33.0, -3.0, 33.0, 41.0]]
+const CANOPY_Y := 5.5
+const CANOPY_T := 0.7
+const CANOPY_POST := 8.0
+## pylon lamps at the necks' heads (on the deck): [x, d]
+const NECK_LAMPS := [[-55.0, -10.6], [-55.0, 10.6], [-10.6, 55.0], [10.6, 55.0]]
+const NECK_LAMP_H := 7.5
 const CAR_LEN := 8.4
 const CAR_HALF_W := 1.15
 ## low marker lamps on the deck: short lit lines [x0, d0, x1, d1] at the pad's corners
-const MARKERS := [[-50.0, -12.0, -46.0, -12.0], [-40.0, -12.0, -36.0, -12.0], [-50.0, 22.0, -46.0, 22.0], [-40.0, 22.0, -36.0, 22.0]]
+const MARKERS := [[-53.0, -12.0, -49.0, -12.0], [-45.0, -12.0, -41.0, -12.0], [-53.0, 22.0, -49.0, 22.0], [-45.0, 22.0, -41.0, 22.0]]
 
-## THE PLAZA at L2: its furniture (local x, d).
-const BASIN := [2.0, 26.0, -30.0, -16.0]       ## a low basin [x0, x1, d0, d1] (outer kerb)
+## THE PLAZA at L2: its furniture (local x, d). The main route runs from the lift's plaza door
+## (x -27.5, d 19) straight south to the south edge, between two rows of tall street lamps.
+const ROUTE_X := -27.5
+const BASIN := [-10.0, 14.0, -30.0, -14.0]     ## a low basin [x0, x1, d0, d1] (outer kerb)
 const KERB := [0.5, 0.45]                       ## the kerb: thickness, height
 const WATER_Y := 0.3
-## street lamps (the kind STATION WEST's forecourt has): [x, d]
-const LAMPS := [[-1.0, -13.0], [29.0, -13.0], [-1.0, -33.0], [29.0, -33.0], [-14.0, 8.0], [40.0, 22.0], [-40.0, -40.0], [44.0, -46.0]]
-const LAMP_H := 6.0
-## benches [x, d, along "x" | "d"]
-const BENCHES := [[14.0, -11.5, "x"], [14.0, -34.5, "x"], [-3.5, -23.0, "d"], [31.5, -23.0, "d"], [36.0, 22.0, "x"], [-44.0, -46.0, "x"]]
-const BENCH_HALF := 1.6
-const KIOSK := [-40.0, -30.0]                   ## centre; its window faces east
-const KIOSK_SIZE := [4.0, 5.0, 3.4]             ## x, d, height
-const CLOCK := [40.0, -6.0]                     ## a clock post
-const CLOCK_H := 7.5
+## street lamps, two rows of four along the route: [x, d]
+const LAMPS := [[-36.0, 6.0], [-36.0, -10.0], [-36.0, -26.0], [-36.0, -42.0],
+	[-19.0, 6.0], [-19.0, -10.0], [-19.0, -26.0], [-19.0, -42.0]]
+const LAMP_H := 9.5
+## long plain benches round the basin [x, d, along "x" | "d"]
+const BENCHES := [[2.0, -10.6, "x"], [2.0, -33.4, "x"], [17.6, -22.0, "d"]]
+const BENCH_HALF := 4.0
+const KIOSK := [-45.0, -18.0]                   ## centre; its window faces east onto the route
+const KIOSK_SIZE := [5.0, 7.0, 4.4]             ## x, d, height
+const CLOCK := [-27.5, -49.0]                   ## a clock post on the route near the south edge
+const CLOCK_H := 11.0
+## THE WALKWAY SPOT: the later walkway east to STATION WEST's concourse (about 76 m at L2, along the
+## main canyon's north edge to the concourse head's west face, world x 209) opens the south
+## parapet here, x WALKWAY_SPOT[0] .. [1] at d -HALF. Not open yet; keep furniture off this corner
+## (x > WALKWAY_SPOT[0] - 6, d < -HALF + 16).
+const WALKWAY_SPOT := [42.0, 57.3]
 
 
 static func ground_y() -> float:

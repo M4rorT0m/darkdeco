@@ -14,24 +14,32 @@ const TP = preload("res://valmont/actors/terrace_people.gd")
 
 ## standing: [level "p" (the plaza, L2) | "d" (the flight deck, L4), look, pose, x, d, face toward (x, d)]
 const STANDING := [
-	# on the plaza: at the kiosk, the clock, a bench, the basin, the lift door, the lit hangar bay
-	["p", "man", "stance", -36.6, -30.6, [-38.5, -30.2]], ["p", "woman", "stance_b", -36.4, -28.9, [-38.5, -29.3]],
-	["p", "woman_b", "stance", 38.4, -4.4, [40.0, -6.0]],
-	["p", "man_b", "stance", 13.0, -9.6, [14.0, -11.5]],
-	["p", "man_bare", "behind", 15.0, -32.4, [15.0, -24.0]],
+	# on the plaza: at the kiosk's window
+	["p", "man", "stance", -41.2, -17.0, [-43.0, -17.2]], ["p", "woman", "stance_b", -41.0, -19.2, [-43.0, -19.0]],
+	["p", "man_b", "behind", -39.8, -15.4, [-41.2, -17.0]], ["p", "woman_b", "talk", -39.4, -18.6, [-41.0, -19.2]],
+	# round the basin and its benches
+	["p", "man_bare", "behind", 0.0, -8.6, [0.0, -16.0]], ["p", "woman", "stance", 1.6, -8.3, [1.0, -16.0]],
+	["p", "man", "stance_b", 19.4, -20.0, [12.0, -21.0]], ["p", "woman_b", "talk", 19.3, -23.6, [19.4, -20.0]],
+	["p", "man_b", "behind", 8.0, -35.4, [8.0, -28.0]],
+	["p", "woman", "stance", -12.4, -22.0, [-8.0, -22.0]],
+	# at the clock near the south edge
+	["p", "man", "talk", -25.0, -47.4, [-24.4, -49.8]], ["p", "woman_b", "talk", -24.4, -49.8, [-25.0, -47.4]],
+	["p", "man_bare", "stance", -30.4, -50.6, [-27.5, -49.0]],
+	# by the lift's plaza door and at the lit hangar bay
 	["p", "man", "talk", -25.6, 13.8, [-27.4, 12.9]], ["p", "woman", "talk", -27.4, 12.9, [-25.6, 13.8]],
 	["p", "man_b", "stance_b", -26.5, -3.0, [-35.0, -2.0]],
-	# on the deck: a valet by the car across the west bay, a couple walking off from theirs, a valet
-	# waiting at the pad for the car coming down
+	# on the deck: valets by the cars and the pad, guests walking off and under the canopy
 	["d", "man", "stance_b", -46.0, 33.0, [-50.0, 38.0]],
 	["d", "woman", "stance", -30.0, 43.6, [-36.0, 47.0]], ["d", "man_b", "talk", -31.2, 45.2, [-30.0, 43.6]],
-	["d", "man_bare", "stance", -33.8, 1.0, [-43.0, 5.0]],
+	["d", "man_bare", "stance", -33.8, 1.0, [-47.0, 6.0]],
+	["d", "woman_b", "stance", -17.6, 35.2, [-12.0, 37.2]],
 ]
 ## strollers: [level, look, path [[x, d], ...], start fraction]
 const STROLLERS := [
-	["p", "man", [[-14.0, -52.0], [50.0, -52.0]], 0.3],
-	["p", "woman_b", [[46.0, -40.0], [46.0, 40.0]], 0.6],
-	["p", "man_b", [[-20.0, 4.0], [-20.0, -50.0]], 0.15],
+	["p", "man", [[-26.0, 15.0], [-26.0, -44.0]], 0.3],
+	["p", "woman_b", [[-29.0, -44.0], [-29.0, 10.0]], 0.6],
+	["p", "man_b", [[-14.0, -52.0], [40.0, -52.0]], 0.15],
+	["p", "woman", [[30.0, -40.0], [30.0, 40.0]], 0.5],
 	["d", "woman", [[-70.0, 1.0], [-44.0, 1.0], [-44.0, 43.0], [-3.0, 43.0], [-3.0, 80.0]], 0.45],
 ]
 
@@ -86,10 +94,14 @@ static func light_key(feet: Vector3) -> Array:
 		for m in Plan.MARKERS:
 			cands.append([Vector3((float(m[0]) + float(m[2])) * 0.5, yd + 0.3, -(float(m[1]) + float(m[3])) * 0.5), 8.0])
 		cands.append([Vector3(-27.5, yd + 2.0, -float(Plan.LIFT[3]) - 0.5), 8.0])
+		for l in Plan.NECK_LAMPS:
+			cands.append([Vector3(float(l[0]), yd + Plan.NECK_LAMP_H - 1.0, -float(l[1])), 11.0])
+		for c in Plan.CANOPY:
+			cands.append([Vector3(clampf(feet.x, float(c[0]), float(c[1])), yd + Plan.CANOPY_Y, clampf(feet.z, -float(c[3]), -float(c[2]))), 9.0])
 	else:
 		for l in Plan.LAMPS:
-			cands.append([Vector3(float(l[0]), yp + Plan.LAMP_H - 0.8, -float(l[1])), 9.0])
-		cands.append([Vector3(float(Plan.KIOSK[0]) + 2.5, yp + 1.7, -float(Plan.KIOSK[1])), 6.0])
+			cands.append([Vector3(float(l[0]), yp + Plan.LAMP_H - 1.2, -float(l[1])), 13.0])
+		cands.append([Vector3(float(Plan.KIOSK[0]) + 3.0, yp + 1.7, -float(Plan.KIOSK[1])), 6.0])
 		cands.append([Vector3(-33.0, yp + 18.0, 2.0), 14.0])
 		cands.append([Vector3(-27.5, yp + 2.0, -float(Plan.LIFT[2]) + 0.5), 7.0])
 	var best := 0.0

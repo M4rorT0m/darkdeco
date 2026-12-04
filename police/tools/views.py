@@ -103,14 +103,14 @@ def views(gap, depth):
         ("front_step", (-(W * 0.5 - U0) * 45.0 / F, layer_y(3, gap) + 14.0, HALF_A + 12.0 + 33.0, 0, 15), "front: the doorstep from above the parapet, 45 m south, L4 + 14, lens down"),
         # the foot (foot.gd), added by the foot agent
         ("foot_north", pose_for((0, layer_y(0, gap) + 62, 0), 180, HALF_FOOT + 200), "foot: sally port + autopsy window, ~200 m north"),
-        ("foot_west", pose_for((0, layer_y(0, gap) + 62, 0), 90, HALF_FOOT + 200), "foot: coroner's dock + cell slits, from the west"),
-        ("foot_east", pose_for((0, layer_y(0, gap) + 62, 0), -90, HALF_FOOT + 200), "foot: prisoner bridge stub + cell slits, from the east"),
+        ("foot_west", pose_for((-72, layer_y(0, gap) + 50, 0), 8, 110, centre=False), "foot: the west canyon from its south portal (coroner's dock, cell slits; the motor pool on the left)"),
+        ("foot_east", pose_for((72, layer_y(0, gap) + 70, 0), -8, 110, centre=False), "foot: the east canyon from its south portal (prisoner bridge, cell slits; the holding house on the right)"),
         ("foot_yards", pose_for((0, body0 + 30, 0), 225, 330)[:1] + (body0 + 190,) + pose_for((0, body0 + 30, 0), 225, 330)[2:4] + (28,), "foot: podium roof and corner yards from the north-east, above"),
         ("foot_root_s", pose_for((0, layer_y(0, gap) - 110, 0), 0, HALF_FOOT + 280), "foot: the root's south face (plant), ~280 m"),
         ("foot_root_e", pose_for((0, layer_y(0, gap) - 110, 0), -60, HALF_FOOT + 280), "foot: the root's south and east faces, ~280 m"),
         ("foot_root_nw", pose_for((0, layer_y(0, gap) - 110, 0), 135, HALF_FOOT + 280), "foot: the root's north and west faces, ~280 m"),
         ("foot_apron", pose_for((6, layer_y(0, gap) + 4, HALF_FOOT + 4), 205, 45), "foot: the sally port apron close, ~70 m"),
-        ("foot_dock", pose_for((-HALF_FOOT, layer_y(0, gap) + 6, 0), 110, 60), "foot: the coroner's dock close, ~60 m"),
+        ("foot_dock", pose_for((-74, layer_y(0, gap) + 8, 0), 12, 50, centre=False), "foot: the coroner's dock from inside the covered street, ~50 m"),
         # the depot's west flank, THE MOTOR POOL (depot_w.gd), added by the depot_w agent
         ("depot_w_south", pose_for((-150, layer_y(2, gap) - 20, 0), 0, 420), "depot_w: the motor pool from the south, ~420 m"),
         ("depot_w_corner", pose_for((-150, layer_y(2, gap) - 20, 0), 45, 460), "depot_w: from the south-west, 45 deg"),
@@ -228,6 +228,32 @@ def main():
     print(out)
     if a.post:
         subprocess.run([sys.executable, POST, out, a.agent, a.post])
+
+
+# ---- depot_e: THE HOLDING HOUSE (the east flank), added by the depot_e agent ----
+def depot_e_views(gap):
+    y1 = layer_y(0, gap)
+    y3 = layer_y(2, gap)
+    y4 = layer_y(3, gap)
+    yard = pose_for((190, y3 + 10, 0), -30, 210)
+    terr = pose_for((64, y4 + 2, 0), -62, 75)
+    return [
+        ("depot_e_south", pose_for((140, y1 + 95, 0), 0, 540), "depot_e: the east flank from the south, ~540 m"),
+        ("depot_e_corner", pose_for((130, y1 + 90, 0), -40, 560), "depot_e: from the south-east, 40 deg, ~560 m"),
+        ("depot_e_east", pose_for((150, y1 + 60, 0), -90, 470), "depot_e: from the east, ~470 m"),
+        ("depot_e_north", pose_for((140, y1 + 60, 0), 180, 470), "depot_e: from the north, ~470 m"),
+        ("depot_e_dock", pose_for((150, y1 + 13, -50), 0, 95, 2), "depot_e: the intake dock at L1, ~80 m"),
+        ("depot_e_terrace", (terr[0], y4 + 26, terr[2], terr[3], 20), "depot_e: the L4 terrace by the police door"),
+        ("depot_e_yard", (yard[0], y3 + 130, yard[2], yard[3], 30), "depot_e: the yard and the stores from above, south-east"),
+        ("depot_e_canyon", pose_for((76, y1 + 108, -20), 0, 140), "depot_e: the covered canyon, the bridge and the intake"),
+    ]
+
+
+_views_before_depot_e = views
+
+
+def views(gap, depth):   # noqa: F811 (appends the depot_e views)
+    return _views_before_depot_e(gap, depth) + depot_e_views(gap)
 
 
 if __name__ == "__main__":

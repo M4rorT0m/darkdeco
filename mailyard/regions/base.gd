@@ -45,7 +45,7 @@ const COPING_H := 3.0
 const COPING_P := 1.5                  ## coping stands out of both faces
 const PARAPET_H := 1.3
 const PARAPET_T := 0.6
-const BUTTRESS_HW := 6.0
+const BUTTRESS_HW := 8.0
 const PILASTER_HW := 7.0
 const PILASTER_P := 1.2
 
@@ -74,7 +74,7 @@ const LANE_EDGE_COL := Color("#34474f")
 
 # --- lamp standards ------------------------------------------------------------------------------
 const LAMPS := [Vector2(127.0, 48.0), Vector2(195.0, 46.0), Vector2(272.0, 46.0),
-	Vector2(127.0, 14.0), Vector2(287.0, -80.0), Vector2(313.0, -80.0)]
+	Vector2(127.0, 14.0), Vector2(255.0, -80.0), Vector2(281.0, -80.0)]
 const LAMP_H := 15.0
 
 var deep_sh: Callable
@@ -321,11 +321,19 @@ func _walls() -> void:
 	_wall_body(2, g1, gh[2] + s, y - s)
 	_wall_body(2, gh[3] - s, dk[3] - cw + s, y - s)
 	_wall_body(2, g0 - s, g1 + s, y + P.RAIL_GATE_H)
+	# buttresses only over the plinth's piers (pairs and triples, plain bays between), so wall and
+	# rock read as one order; the inner pilasters keep the even 60 m grid
+	for f in [0, 3, 2]:
+		var groups: Array = [ORDER_N, [], ORDER_E, ORDER_W][f]
+		for g in groups:
+			for tc in g:
+				if f == 2 and (absf(tc - P.RAIL_GATE_D) < 30.0 or (tc > gh[2] - 10.0 and tc < gh[3] + 10.0)):
+					continue   # the gate frame's own piers / the gatehouse (hq's)
+				_bpier(f, dk, [tc - BUTTRESS_HW, tc + BUTTRESS_HW], [tc - BUTTRESS_HW, tc + BUTTRESS_HW],
+					-9.0, 6.0, -3.0, y - s, y1 - COPING_H + s)
 	for f in [0, 3, 2]:
 		var grid: Array = [WALL_GRID_N, [], WALL_GRID_E, WALL_GRID_W][f]
 		for tc in grid:
-			_bpier(f, dk, [tc - BUTTRESS_HW, tc + BUTTRESS_HW], [tc - BUTTRESS_HW, tc + BUTTRESS_HW],
-				-9.0, 5.0, -3.0, y - s, y1 - COPING_H + s)
 			_fbox(f, dk, tc - PILASTER_HW, tc + PILASTER_HW, -P.WALL_T + 1.0, -P.WALL_T - PILASTER_P,
 				y - s, y1 - COPING_H + s, pier_sh)
 
@@ -477,6 +485,8 @@ func _keep_out() -> Array:
 	var r: Array = P.footprints().duplicate()
 	r.append(P.RAIL_HEAD)
 	r.append(QUAY_ROAD)
+	r.append(P.GATE_COURT)                                                       # hq paves the court
+	r.append([P.GATEHOUSE[0], P.X1 + 1.0, P.GATE_D[0], P.GATE_D[1]])             # and the gate passage
 	r.append([420.0, P.X1, P.RAIL_GATE_D - P.RAIL_W * 0.5 - 2.0, P.RAIL_GATE_D + P.RAIL_W * 0.5 + 2.0])   # the track run to the gate
 	for cb in P.CRATE_BLOCKS:
 		r.append([cb[0], cb[1], P.CRATE_D0, P.CRATE_D1])
@@ -489,10 +499,10 @@ func _lanes() -> Array:
 	# order matters: a lane's body is clipped by the lanes before it, its edge lines by all others
 	var r: Array = [
 		[97.0, 121.0, 24.0, 245.4],                 # north past the hall's east door to the spine
-		[109.0, P.GATEHOUSE[0], 24.0, 36.0],        # from the gate west along the gate's axis
+		[109.0, P.GATE_COURT[0] - LANE_EDGE, 24.0, 36.0],   # from the gate court west along the gate's axis
 		[P.HALL[1] + 0.5, 109.0, 74.0, 86.0],       # the turn into the east door
 		[-519.0, 109.0, 234.0, 246.0],              # along the spine, between it and the sheds
-		[294.0, 306.0, P.RAIL_HEAD[3], 35.4],       # the spur to the rail head
+		[262.0, 274.0, P.RAIL_HEAD[3], 35.4],       # the spur to the rail head (west of the court)
 	]
 	for xc in P.HALL_DOORS_X:
 		r.append([xc - 6.0, xc + 6.0, QUAY_ROAD[3], P.HALL[2] - 0.5])
@@ -503,7 +513,8 @@ func _paving() -> void:
 	var y := P.deck_y() + PAVE_UP
 	var keep := _keep_out()
 	var lanes := _lanes()
-	var no := keep + lanes
+	var gc: Array = P.GATE_COURT
+	var no := keep + lanes + [[gc[0] - LANE_EDGE, gc[0], 24.0, 36.0]]
 	var x_in := [P.X0 + P.WALL_T, P.X1 - P.WALL_T]
 	var d_in := [QUAY_ROAD[3], P.D_NORTH - P.WALL_T]
 	var hw := JOINT_W * 0.5
@@ -537,6 +548,13 @@ func _paving() -> void:
 			for c in [[ln[0], ln[0] + e], [ln[1] - e, ln[1]]]:
 				for seg in _free(ln[2], ln[3], c[0], c[1], edge_no, false):
 					_flat(c[0], c[1], seg[0], seg[1], y2, LANE_EDGE_COL)
+	_court_stops(y + 0.005)
+
+
+## A clean stop line where a lane meets the gate court's edge.
+func _court_stops(y: float) -> void:
+	var gc: Array = P.GATE_COURT
+	_flat(gc[0] - LANE_EDGE, gc[0], 24.0, 36.0, y, LANE_EDGE_COL)
 
 
 ## The parts of the run a0..a1 (along x if along_x, else along d) of a band c0..c1 across it

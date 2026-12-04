@@ -12,7 +12,6 @@ const Letters = preload("res://press/letters.gd")
 const Light = preload("res://tower/light.gd")
 
 const HALO := Color("#e8a865")
-const LIT_HOT := Color("#f6c27a")
 const PAINT_EDGE := Color("#34464e")   ## the lighter painted edge strip on a berth / quay edge
 const PAINT_LANE := Color("#223138")   ## painted lane strips (quieter than the edge)
 const PAINT_H := 0.12                  ## paint stands this far above the deck top
@@ -29,7 +28,10 @@ const CR_RAISED := [0, 1, 0, -1, 0]    ## parked cranes: 1 = east end of the boo
 const CR_RAISE_DEG := [0.0, 22.0, 0.0, 17.0, 0.0]
 const CR_HOUSE_U := [-26.0, -32.0, 28.0, 30.0, -20.0] ## machine house centre (40 m long)
 const CR_CAB := Vector3(10.0, 9.0, 12.0)
-const CR_TOP_VAR := [0.0, -6.0, 6.0, -3.0, 3.0]     ## boom top round the plan's CRANE_TOP
+const CR_TOP_VAR := [0.0, -15.0, 13.0, -8.0, 15.0]  ## boom top round the plan's CRANE_TOP
+## Boom overhang west / east of the pier centre (plan CRANE_BOOM_L 150 = 75 / 75); a raised end
+## ignores its own value (the fixed part stops at 46, the tilted slab carries on).
+const CR_BOOM_ENDS := [[75.0, 62.0], [60.0, 75.0], [70.0, 75.0], [75.0, 66.0], [56.0, 72.0]]
 
 # --- beacons (tiers above the deck: half width, top) -----------------------------------------
 const BC_TIERS := [[13.0, 34.0], [10.0, 50.0]]        ## then the top tier (7 m) to L3
@@ -361,11 +363,12 @@ func _finger(i: int) -> void:
 # 6  a gantry crane: tapering portal legs, a deep box-girder boom, machine house, trolley, hoist,
 #    one hanging crate, a cab with one lit window
 
-func _boom_bottom(u: float, top: float) -> float:
+## The boom's underside at u: deep over the portal, rising toward the tip at |u| = tip.
+func _boom_bottom(u: float, top: float, tip: float) -> float:
 	var a := absf(u)
 	if a <= 40.0:
 		return top - CR_BOOM_DEEP
-	return top - lerpf(CR_BOOM_DEEP, CR_BOOM_TIP, clampf((a - 40.0) / 35.0, 0.0, 1.0))
+	return top - lerpf(CR_BOOM_DEEP, CR_BOOM_TIP, clampf((a - 40.0) / maxf(tip - 40.0, 1.0), 0.0, 1.0))
 
 
 func _crane(i: int) -> void:
@@ -374,7 +377,8 @@ func _crane(i: int) -> void:
 	var xc: float = P.FINGER_XS[i]
 	var dc: float = P.CRANE_DS[i]
 	var top: float = y + P.CRANE_TOP + CR_TOP_VAR[i]
-	var half := P.CRANE_BOOM_L * 0.5
+	var hwest: float = CR_BOOM_ENDS[i][0]   # overhang west / east of the pier centre
+	var heast: float = CR_BOOM_ENDS[i][1]
 	var bot := top - CR_BOOM_DEEP
 	var sill0 := yb - P.CRANE_SILL_H
 	var bd := P.CRANE_BOOM_D * 0.5
@@ -393,13 +397,14 @@ func _crane(i: int) -> void:
 	var raised: int = CR_RAISED[i]
 	var pts: Array
 	if raised == 0:
-		pts = [Vector2(xc - half, top), Vector2(xc + half, top), Vector2(xc + half, top - CR_BOOM_TIP),
-			Vector2(xc + 40.0, bot), Vector2(xc - 40.0, bot), Vector2(xc - half, top - CR_BOOM_TIP)]
+		pts = [Vector2(xc - hwest, top), Vector2(xc + heast, top), Vector2(xc + heast, top - CR_BOOM_TIP),
+			Vector2(xc + 40.0, bot), Vector2(xc - 40.0, bot), Vector2(xc - hwest, top - CR_BOOM_TIP)]
 	else:
 		var s := float(raised)
 		var e := 46.0
-		pts = [Vector2(xc - s * half, top), Vector2(xc + s * e, top), Vector2(xc + s * e, _boom_bottom(e, top)),
-			Vector2(xc + s * 40.0, bot), Vector2(xc - s * 40.0, bot), Vector2(xc - s * half, top - CR_BOOM_TIP)]
+		var far: float = hwest if raised > 0 else heast
+		pts = [Vector2(xc - s * far, top), Vector2(xc + s * e, top), Vector2(xc + s * e, _boom_bottom(e, top, 75.0)),
+			Vector2(xc + s * 40.0, bot), Vector2(xc - s * 40.0, bot), Vector2(xc - s * far, top - CR_BOOM_TIP)]
 		# the raised end: a flat tilted slab from a hinge over the leg
 		var a := deg_to_rad(CR_RAISE_DEG[i])
 		var dir := Vector2(s * cos(a), sin(a))
@@ -410,8 +415,8 @@ func _crane(i: int) -> void:
 		_xprism([hinge, hinge + dir * ln, hinge + dir * ln + nrm * th, hinge + nrm * th], dc - bd + 0.5, dc + bd - 0.5, pier_sh)
 	_xprism(pts, dc - bd, dc + bd, pier_sh)
 	# thin lighter strip along the boom's top edge, both long faces
-	var ux0: float = xc - half if raised >= 0 else xc - 46.0
-	var ux1: float = xc + half if raised <= 0 else xc + 46.0
+	var ux0: float = xc - hwest if raised >= 0 else xc - 46.0
+	var ux1: float = xc + heast if raised <= 0 else xc + 46.0
 	var es := _edge_sh()
 	box(ux0 + 0.5, ux1 - 0.5, top - 0.9, top - 0.3, dc - bd - 0.06, dc - bd + 0.4, es)
 	box(ux0 + 0.5, ux1 - 0.5, top - 0.9, top - 0.3, dc + bd - 0.4, dc + bd + 0.06, es)
@@ -422,7 +427,7 @@ func _crane(i: int) -> void:
 	# trolley, hanger, hoist block, crate
 	var tu: float = CR_TROLLEY_U[i]
 	var tx: float = xc + tu
-	var tb := _boom_bottom(tu, top)
+	var tb := _boom_bottom(tu, top, hwest if tu < 0.0 else heast)
 	box(tx - 5.0, tx + 5.0, tb - 4.0, tb + 3.0, dc - 6.0, dc + 6.0, pier_sh)
 	var cb: float = y + CR_CRATE_Y[i]
 	var ct := cb + 12.0
@@ -484,12 +489,26 @@ func _beacon(i: int) -> void:
 	box(xc - 3.2, xc + 3.2, y3 + 2.8, y3 + 4.0, dc - 3.2, dc + 3.2, pier_sh)
 	_halo(Vector3(xc, y3 + 1.5, -dc), 9.0, HALO, 0.5)
 	_halo(Vector3(xc, y3 + 1.0, -dc), 22.0, HALO, 0.14)
-	# the numeral on the south face of the first tier, toward the arriving pilot
+	# a little of the lamp's warm light falls over the top tier's edges (fading down 5 m)
+	var warm := Color(P.LIT.r, P.LIT.g, P.LIT.b, 0.2)
+	var clear := Color(P.LIT.r, P.LIT.g, P.LIT.b, 0.0)
+	for f in 4:
+		var nn: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)][f]
+		var r := Vector3.UP.cross(nn).normalized()
+		var cen := Vector3(xc, y3, -dc) + nn * 7.07
+		b.view_origin = cen + nn * 1000.0
+		b.overlay_poly(PackedVector3Array([cen - r * 6.5, cen + r * 6.5, cen + r * 6.5 + Vector3(0, -5.0, 0), cen - r * 6.5 + Vector3(0, -5.0, 0)]),
+			[warm, warm, clear, clear], 1.0, 0.0)
+	# the numeral on the south face of the first tier, toward the arriving pilot: plain light
+	# stone (painted wayfinding), unlit, read by value alone
 	var h1: float = BC_TIERS[0][0]
 	var zf := -(dc - h1)
-	var nb := y + BC_NUM_Y
-	var txt := str(i + 1)
-	var nw := Letters.width(txt, BC_NUM_H)
-	var sty := {"all": LIT_HOT, "light": 0.0, "fog": 0.3}
-	Letters.emit(b, txt, Vector3(xc, nb, zf), Vector3(0, 0, 1), BC_NUM_H, sty, {"depth": 0.3, "o": 0.05})
-	_spill(Vector3(xc, nb + BC_NUM_H * 0.5, zf + 0.04), Vector3(0, 0, 1), nw * 0.5 + 0.6, BC_NUM_H * 0.5 + 0.6, 5.0, 0.26, 0.26)
+	Letters.emit(b, str(i + 1), Vector3(xc, y + BC_NUM_Y, zf), Vector3(0, 0, 1), BC_NUM_H,
+		Callable(self, "_numeral_col"), {"depth": 0.12, "o": 0.04})
+
+
+## The beacon numerals: the lighter edge-strip stone, a good step further toward EDGE.
+func _numeral_col(p: Vector3, n: Vector3) -> Color:
+	if absf(n.y) > 0.5:
+		return Plan.DEEP
+	return pier_col(p, n).lerp(Plan.EDGE, 0.5)

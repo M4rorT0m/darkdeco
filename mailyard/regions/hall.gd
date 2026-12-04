@@ -58,7 +58,7 @@ const STAIR_STEPS := 60           ## 0.5 m x 1 m steps: 30 m up over 60 m
 ## Cranes: [x, crate centre d, crate size, crate bottom above L2] (uneven spacing; the low one
 ## stands clear of every lane, the one over the long axis hangs above L2 + 100)
 const CRANES := [[-375.0, 22.0, 18.0, 32.0], [-130.0, 142.0, 12.0, 70.0], [40.0, 70.0, 6.0, 102.0]]
-const LAMPS := [[-501.0, 140.0], [-361.0, 24.0], [-289.0, 140.0], [-149.0, 24.0], [-81.0, 140.0], [19.0, 24.0]]
+const LAMPS := [[-501.0, 140.0], [-395.0, 24.0], [-289.0, 140.0], [-149.0, 24.0], [-81.0, 140.0], [19.0, 24.0]]
 const CRATE_IN := [[-426.0, -364.0], [-286.0, -224.0], [-146.0, -84.0], [-8.0, 10.0]]
 const CRATE_ROWS := [118.0, 138.0]
 const LANE_HALF := 21.0
@@ -517,7 +517,7 @@ func _floor() -> void:
 ## Six plain lamp boxes under roof beams; their light painted on the beam, the ledge and the
 ## wall piers nearby (never on the floor).
 func _lamps() -> void:
-	var ly0 := yf + 118.0
+	var ly0 := yf + 112.0
 	var ly1 := yf + 126.0
 	var by := yf + BEAM_Y
 	var ds_front := dc1 + 9.0
@@ -525,9 +525,9 @@ func _lamps() -> void:
 	for lp: Array in LAMPS:
 		var x: float = lp[0]
 		var d: float = lp[1]
-		lit_box(x - 2.5, x + 2.5, ly0, ly1, d - 2.5, d + 2.5)
-		box(x - 0.6, x + 0.6, ly1 - s, by + s, d - 0.6, d + 0.6, pier_sh)
-		var src := _src(x - 2.5, x + 2.5, ly0, ly1, d - 2.5, d + 2.5)
+		lit_box(x - 5.0, x + 5.0, ly0, ly1, d - 5.0, d + 5.0)
+		box(x - 1.2, x + 1.2, ly1 - s, by + s, d - 1.2, d + 1.2, pier_sh)
+		var src := _src(x - 5.0, x + 5.0, ly0, ly1, d - 5.0, d + 5.0)
 		# the beam above: underside and both sides
 		_paint_y(x - 3.0, x + 3.0, d - 40.0, d + 40.0, by - 0.07, src, 10.0, 0.7)
 		_paint_x(x - 3.07, d - 45.0, d + 45.0, by, yr, src, 11.0, 0.6)
@@ -554,35 +554,48 @@ func _south_light() -> void:
 		var xc: float = doors[i]
 		var txt := str(i + 1)
 		var yb := yf + NUM_BASE
+		# the strokes are the light: a LIT rim round a LIT_HOT core, no panel behind them
+		Letters.emit(b, txt, _v(xc, yb, dc0 + 0.1), n, NUM_H, Plan.LIT, {"depth": 0.6, "stroke": 0.23})
 		Letters.emit(b, txt, _v(xc, yb, dc0 + 0.1), n, NUM_H, Plan.LIT_HOT, {"depth": 0.8, "side": Plan.LIT})
 		var w := Letters.width(txt, NUM_H)
-		var src := _src(xc - w * 0.5, xc + w * 0.5, yb, yb + NUM_H, dc0 - 0.7, dc0 - 0.7)
+		var src := _glyph_src(txt, xc, yb, dc0 - 0.7)
 		var east := xc + hw < xi1 - 0.1
-		var xr := xc + 50.0 if east else xi1
-		_paint_z(xc - 50.0, xr, yd + 3.0 * STEP, yf + ATTIC[0][0], dc0 - 0.07, src, 7.0, 0.55)
-		_paint_y(xc - 50.0, xr, dc0 - ATTIC[0][2], dc0, yf + ATTIC[0][0] - 0.07, src, 7.0, 0.45)
-		_paint_z(xc - 50.0, xr, yf + ATTIC[0][0], yf + ATTIC[0][1], dc0 - ATTIC[0][2] - 0.07, src, 5.0, 0.3)
-		for k in 3:
-			var a := hw + STEP * (k + 1)
-			var yh := yd + STEP * k
-			var xr_k := xc + a if east else xi1
-			_paint_z(xc - a, xr_k, yh, yh + STEP, dc0 - STEP_O * (k + 1) - 0.07, src, 7.0, 0.45)
-		_paint_y(xc - hw - 3.0 * STEP, xc + hw + 3.0 * STEP if east else xi1, dc0 - 3.0 * STEP_O, dc0, yd + 3.0 * STEP + 0.07, src, 7.0, 0.5)
-		# the spill: an area low just inside the door, painted on the reveals and the floor
-		var sp := _src(xc - hw + 4.0, xc + hw - 4.0, yf, yf + 12.0, dc1, dc1 + 8.0)
-		_paint_y(xc - hw - 20.0, xc + hw + 20.0, h[2] - 30.0, dc1 + 26.0, yf + 0.09, sp, 13.0, 0.42)
-		_paint_x(xc - hw + 0.07, dc0 - STEP_O, dc1 + 8.0, yf, yf + 35.0, sp, 7.0, 0.36)
-		_paint_x((xc + hw - 0.07) if east else xi1 - 0.07, dc0 - STEP_O if east else h[2], dc1 + 8.0, yf, yf + 35.0, sp, 7.0, 0.36)
+		var gx0 := xc - w * 0.5 - 14.0
+		var gx1 := minf(xc + w * 0.5 + 14.0, xi1)
+		# a soft falloff that follows the strokes: on the core round them, strongest on the attic
+		# soffit just above and the reveal head just below
+		_paint_z(gx0, gx1, yd + 3.0 * STEP, yf + ATTIC[0][0], dc0 - 0.07, src, 2.5, 0.42, 64)
+		_paint_y(gx0, gx1, dc0 - ATTIC[0][2], dc0, yf + ATTIC[0][0] - 0.07, src, 5.0, 0.75, 48)
+		_paint_y(gx0, gx1, dc0 - 3.0 * STEP_O, dc0, yd + 3.0 * STEP + 0.07, src, 5.0, 0.75, 48)
+		_paint_z(gx0, gx1, yd + 2.0 * STEP, yd + 3.0 * STEP, dc0 - 3.0 * STEP_O - 0.07, src, 5.0, 0.55, 48)
+		# the spill: a low band just inside the door, on the floor either side of the threshold and
+		# low on the reveals
+		var sp := _src(xc - hw + 4.0, xc + hw - 4.0, yf, yf + 3.0, dc1 - 2.0, dc1 + 6.0)
+		_paint_y(xc - hw - 8.0, xc + hw + 8.0 if east else xi1, h[2] - 16.0, dc1 + 16.0, yf + 0.09, sp, 5.0, 0.72)
+		_paint_x(xc - hw + 0.07, dc0 - STEP_O, dc1 + 8.0, yf, yf + 14.0, sp, 3.5, 0.55)
+		_paint_x((xc + hw - 0.07) if east else xi1 - 0.07, dc0 - STEP_O if east else h[2], dc1 + 8.0, yf, yf + 14.0, sp, 3.5, 0.55)
 		for k in 3:
 			var a := hw + STEP * k
 			var df := dc0 - STEP_O * (k + 1) - 0.07
-			_paint_z(xc - a - STEP, xc - a, yf, yf + 50.0, df, sp, 11.0, 0.45)
+			_paint_z(xc - a - STEP, xc - a, yf, yf + 14.0, df, sp, 3.5, 0.45)
 			if east:
-				_paint_z(xc + a, xc + a + STEP, yf, yf + 50.0, df, sp, 11.0, 0.45)
+				_paint_z(xc + a, xc + a + STEP, yf, yf + 14.0, df, sp, 3.5, 0.45)
 			if k > 0:
-				_paint_x(xc - a + 0.07, dc0 - STEP_O * (k + 1), dc0 - STEP_O * k, yf, yf + 35.0, sp, 7.0, 0.32)
+				_paint_x(xc - a + 0.07, dc0 - STEP_O * (k + 1), dc0 - STEP_O * k, yf, yf + 14.0, sp, 3.5, 0.45)
 				if east:
-					_paint_x(xc + a - 0.07, dc0 - STEP_O * (k + 1), dc0 - STEP_O * k, yf, yf + 35.0, sp, 7.0, 0.32)
+					_paint_x(xc + a - 0.07, dc0 - STEP_O * (k + 1), dc0 - STEP_O * k, yf, yf + 14.0, sp, 3.5, 0.45)
+
+
+## A source shaped like a numeral's strokes on the plane d (world x, y polygons), for _fall().
+func _glyph_src(txt: String, xc: float, yb: float, d: float) -> Array:
+	var w := Letters.width(txt, NUM_H)
+	var polys: Array = []
+	for poly: PackedVector2Array in Letters.shapes(txt, NUM_H):
+		var q := PackedVector2Array()
+		for v in poly:
+			q.append(Vector2(xc - w * 0.5 + v.x, yb + v.y))
+		polys.append(q)
+	return [Vector3(xc - w * 0.5, yb, -d), Vector3(xc + w * 0.5, yb + NUM_H, -d), polys, -d]
 
 
 # -------------------------------------------------------------------------------------------
@@ -614,13 +627,26 @@ static func _fall(p: Vector3, src: Array, reach: float) -> float:
 	var q := (p - p.clamp(src[0], src[1])).length() / reach
 	if q >= CUT:
 		return 0.0
+	if src.size() > 2:
+		var pt := Vector2(p.x, p.y)
+		var dmin := INF
+		for poly: PackedVector2Array in src[2]:
+			if Geometry2D.is_point_in_polygon(pt, poly):
+				dmin = 0.0
+				break
+			for i in poly.size():
+				var c2 := Geometry2D.get_closest_point_to_segment(pt, poly[i], poly[(i + 1) % poly.size()])
+				dmin = minf(dmin, pt.distance_to(c2))
+		q = sqrt(dmin * dmin + pow(p.z - float(src[3]), 2.0)) / reach
+		if q >= CUT:
+			return 0.0
 	return clampf(CUT - q, 0.0, 1.0) / pow(1.0 + q * q, 2.0)
 
 
 ## Paint warm light from src on the rectangle o + i u + j v (a grid of overlay quads).
-func _paint(o: Vector3, u: Vector3, v: Vector3, src: Array, reach: float, a: float) -> void:
-	var nu := clampi(int(ceil(u.length() / (reach * 0.5))), 1, 24)
-	var nv := clampi(int(ceil(v.length() / (reach * 0.5))), 1, 24)
+func _paint(o: Vector3, u: Vector3, v: Vector3, src: Array, reach: float, a: float, cap := 24) -> void:
+	var nu := clampi(int(ceil(u.length() / (reach * 0.5))), 1, cap)
+	var nv := clampi(int(ceil(v.length() / (reach * 0.5))), 1, cap)
 	var al: Array = []
 	for i in nu + 1:
 		var row: Array = []
@@ -641,15 +667,15 @@ func _paint(o: Vector3, u: Vector3, v: Vector3, src: Array, reach: float, a: flo
 
 
 ## On a vertical plane at d (x0..x1, y0..y1).
-func _paint_z(x0: float, x1: float, ya_: float, yb_: float, d: float, src: Array, reach: float, a: float) -> void:
-	_paint(_v(x0, ya_, d), Vector3(x1 - x0, 0, 0), Vector3(0, yb_ - ya_, 0), src, reach, a)
+func _paint_z(x0: float, x1: float, ya_: float, yb_: float, d: float, src: Array, reach: float, a: float, cap := 24) -> void:
+	_paint(_v(x0, ya_, d), Vector3(x1 - x0, 0, 0), Vector3(0, yb_ - ya_, 0), src, reach, a, cap)
 
 
 ## On a vertical plane at x (d0..d1, y0..y1).
-func _paint_x(x: float, d0: float, d1: float, ya_: float, yb_: float, src: Array, reach: float, a: float) -> void:
-	_paint(_v(x, ya_, d0), Vector3(0, 0, -(d1 - d0)), Vector3(0, yb_ - ya_, 0), src, reach, a)
+func _paint_x(x: float, d0: float, d1: float, ya_: float, yb_: float, src: Array, reach: float, a: float, cap := 24) -> void:
+	_paint(_v(x, ya_, d0), Vector3(0, 0, -(d1 - d0)), Vector3(0, yb_ - ya_, 0), src, reach, a, cap)
 
 
 ## On a horizontal plane at y (x0..x1, d0..d1).
-func _paint_y(x0: float, x1: float, d0: float, d1: float, y: float, src: Array, reach: float, a: float) -> void:
-	_paint(_v(x0, y, d0), Vector3(x1 - x0, 0, 0), Vector3(0, 0, -(d1 - d0)), src, reach, a)
+func _paint_y(x0: float, x1: float, d0: float, d1: float, y: float, src: Array, reach: float, a: float, cap := 24) -> void:
+	_paint(_v(x0, y, d0), Vector3(x1 - x0, 0, 0), Vector3(0, 0, -(d1 - d0)), src, reach, a, cap)

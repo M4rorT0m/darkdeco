@@ -64,7 +64,7 @@ const CORBEL_T := [-9.0, 9.0]          ## the middle corbel under each face (t)
 # the court
 const WAY_X := [368.0, 392.0]          ## the processional way's paving lines
 const WAY_D := [-51.0, 108.5]
-const LINE_W := 1.2
+const LINE_W := 0.9
 const LINE_H := 0.12
 const GATE_LINES_D := [18.0, 42.0]
 const PAD_LINES_D := [-26.0, -14.0]
@@ -87,6 +87,7 @@ const CUST_LIT_X := 529.0
 var yd := 0.0
 var srcs: Array = []
 var cur: Array = []
+var flight_src = null                  ## the door's light down the flight (see sh_step)
 
 
 func build(p_b) -> void:
@@ -118,7 +119,8 @@ func _sources() -> Array:
 		var cx: float = (px[0] + px[1]) * 0.5
 		r.append(Paint.point(Vector3(cx, yd + (PYLON_LAMP[0] + PYLON_LAMP[1]) * 0.5, -(PYLON_D[0] - 3.5)), 24.0, 1.3, WARM))
 	# (no lit thing of its own: the door's light pouring out over the terrace and down the flight)
-	r.append(Paint.segment(Vector3(FLIGHT[0] + 2.0, yd + LAND_H + 1.5, -(FLIGHT[3] + 4.0)), Vector3(FLIGHT[1] - 2.0, yd + LAND_H + 1.5, -(FLIGHT[3] + 4.0)), 26.0, 1.0, WARM))
+	flight_src = Paint.segment(Vector3(FLIGHT[0] + 2.0, yd + LAND_H + 2.5, -(FLIGHT[3] + 1.5)), Vector3(FLIGHT[1] - 2.0, yd + LAND_H + 2.5, -(FLIGHT[3] + 1.5)), 24.0, 2.6, WARM)
+	r.append(flight_src)
 	# tower strips
 	for e in TOWER_LIT:
 		var nn: Vector3 = NN[e[0]]
@@ -144,6 +146,16 @@ func _sources() -> Array:
 ## The shaders read `cur`, the sources near the solid being built (set by _near()).
 func sh_wall(p: Vector3, n: Vector3) -> Color:
 	return Paint.shade(wall_col(p, n), 1.0, cur, p, n)
+
+
+## The steps: as wall, plus the door's light down the flight on treads AND risers (no facing
+## term: painted so the way up reads from the pad), strongest at the top, fading down.
+func sh_step(p: Vector3, n: Vector3) -> Color:
+	var c0 := Paint.shade(wall_col(p, n), 1.0, cur, p, n)
+	var w := Paint.warm([flight_src], p, Vector3.ZERO)
+	var l := c0.srgb_to_linear()
+	var g := 0.35 if n.y < 0.5 else 0.6
+	return Color(minf(l.r + w.r * g, 1.0), minf(l.g + w.g * g, 1.0), minf(l.b + w.b * g, 1.0)).linear_to_srgb()
 
 
 func sh_pier(p: Vector3, n: Vector3) -> Color:
@@ -444,9 +456,11 @@ func _portal() -> void:
 	sbox(fl[1], tx1, yd - s, yl, fl[2], fl[3] + 0.5, wl, 2.0)
 	var n_steps := 15
 	var run: float = (fl[3] - fl[2]) / n_steps
+	# each step runs only 0.5 m under the next, so its tread is its own cells (the light shows)
 	for i in n_steps - 1:
 		var top := yd + LAND_H * float(i + 1) / n_steps
-		sbox(fl[0] - 0.5, fl[1] + 0.5, yd - s, top, fl[2] + run * i, fl[3] + 0.5, wl, 2.0)
+		var d_back: float = fl[3] + 0.5 if i == n_steps - 2 else fl[2] + run * (i + 1) + 0.5
+		sbox(fl[0] - 0.5, fl[1] + 0.5, yd - s, top, fl[2] + run * i, d_back, Callable(self, "sh_step"), 1.0)
 	# parapets: round each side block's open edges and up the terrace sides to the frontispiece
 	_parapet_x(tx0, fl[0], fl[2], 1.0, yl)
 	_parapet_x(fl[1], tx1, fl[2], 1.0, yl)
@@ -571,16 +585,39 @@ func _head() -> void:
 func _court() -> void:
 	var s := P.SINK
 	var pv := Callable(self, "sh_pave")
+	# (each family of lines at its own small height, so no two tops share a plane where they cross)
 	var yt := yd + LINE_H
 	# the processional way: two lines on the portal axis, closed at the south end
 	for x in WAY_X:
 		sbox(x - LINE_W * 0.5, x + LINE_W * 0.5, yd - s, yt, WAY_D[0], WAY_D[1], pv, 3.0)
 	sbox(WAY_X[0] - LINE_W * 0.5, WAY_X[1] + LINE_W * 0.5, yd - s, yt, WAY_D[0], WAY_D[0] + LINE_W, pv, 3.0)
 	# from the gate (through the passage to the deck's edge) and from the pad, to the way
+	var w2 := 0.7
 	for d in GATE_LINES_D:
-		sbox(WAY_X[1], P.X1 - 0.5, yd - s, yt, d - LINE_W * 0.5, d + LINE_W * 0.5, pv, 3.0)
+		sbox(WAY_X[1], P.X1 - 0.5, yd - s, yd + 0.10, d - w2 * 0.5, d + w2 * 0.5, pv, 3.0)
 	for d in PAD_LINES_D:
-		sbox(WAY_X[1], P.PAD_C.x - P.PAD_R + 0.5, yd - s, yt, d - LINE_W * 0.5, d + LINE_W * 0.5, pv, 3.0)
+		sbox(WAY_X[1], P.PAD_C.x - P.PAD_R + 0.5, yd - s, yd + 0.10, d - w2 * 0.5, d + w2 * 0.5, pv, 3.0)
+	# a border inset round the court, open at the portal terrace and at the gate
+	var gc: Array = P.GATE_COURT
+	var bx0: float = gc[0] + 3.0
+	var bx1: float = gc[1] - 2.0
+	var bd0: float = gc[2] + 3.0
+	var bd1: float = gc[3] - 3.0
+	var yb := yd + 0.09
+	sbox(bx0, bx1, yd - s, yb, bd0, bd0 + w2, pv, 3.0)
+	sbox(bx0, TERRACE[0] - 3.0, yd - s, yb, bd1 - w2, bd1, pv, 3.0)
+	sbox(TERRACE[1] + 3.0, bx1, yd - s, yb, bd1 - w2, bd1, pv, 3.0)
+	sbox(bx0, bx0 + w2, yd - s, yb, bd0 + 0.2, bd1 - 0.2, pv, 3.0)
+	sbox(bx1 - w2, bx1, yd - s, yb, bd0 + 0.2, GH_LAYERS[0][2] - 2.0, pv, 3.0)
+	sbox(bx1 - w2, bx1, yd - s, yb, GH_LAYERS[0][3] + 2.0, bd1 - 0.2, pv, 3.0)
+	# a sparse large grid in the open quarters: north-south lines, and two east-west lines that
+	# stop at the processional way
+	var w3 := 0.45
+	for x in [320.0, 440.0, 505.0]:
+		sbox(x - w3 * 0.5, x + w3 * 0.5, yd - s, yd + 0.05, bd0 + 0.5, bd1 - 0.5, pv, 3.0)
+	for d in [-45.0, 80.0]:
+		sbox(bx0 + 0.5, WAY_X[0] - LINE_W * 0.5 + 0.2, yd - s, yd + 0.06, d - w3 * 0.5, d + w3 * 0.5, pv, 3.0)
+		sbox(WAY_X[1] + LINE_W * 0.5 - 0.2, bx1 - 0.5, yd - s, yd + 0.06, d - w3 * 0.5, d + w3 * 0.5, pv, 3.0)
 	# six lamp standards in two rows leading to the portal (the family of MERIDIAN's lantern)
 	for x in STANDARDS_X:
 		for d in STANDARDS_D:
@@ -612,17 +649,20 @@ func _pad() -> void:
 	c = P.PAD_C
 	_near(Vector3(c.x - r - 3.0, yd - 2.0, -(c.y + r + 3.0)), Vector3(c.x + r + 3.0, yd + 2.0, -(c.y - r - 3.0)))
 	prism(chamfered(r, r * (2.0 - sqrt(2.0))), yd - s, yp, Callable(self, "sh_wall"))
-	# the ring: an octagonal band (eight trapezoids), apothems 13.4 .. 15
+	# a fine marking: a thin octagonal ring (eight trapezoids, apothems 14.5 .. 15) and a cross of
+	# four short strokes that stop well short of the centre (the speeder parks there)
 	var k := 1.0 / cos(PI / 8.0)
 	for i in 8:
 		var a0 := PI / 8.0 + i * PI / 4.0
 		var a1 := a0 + PI / 4.0
-		_mark([Vector2(cos(a0), sin(a0)) * 13.4 * k, Vector2(cos(a0), sin(a0)) * 15.0 * k,
-			Vector2(cos(a1), sin(a1)) * 15.0 * k, Vector2(cos(a1), sin(a1)) * 13.4 * k], yp - 0.1, yp + 0.06)
-	# the cross (the north-south bar in two halves, so no two tops share a plane)
-	_mark([Vector2(-10.0, -0.75), Vector2(10.0, -0.75), Vector2(10.0, 0.75), Vector2(-10.0, 0.75)], yp - 0.1, yp + 0.06)
-	_mark([Vector2(-0.75, -10.0), Vector2(0.75, -10.0), Vector2(0.75, -0.76), Vector2(-0.75, -0.76)], yp - 0.1, yp + 0.06)
-	_mark([Vector2(-0.75, 0.76), Vector2(0.75, 0.76), Vector2(0.75, 10.0), Vector2(-0.75, 10.0)], yp - 0.1, yp + 0.06)
+		_mark([Vector2(cos(a0), sin(a0)) * 14.5 * k, Vector2(cos(a0), sin(a0)) * 15.0 * k,
+			Vector2(cos(a1), sin(a1)) * 15.0 * k, Vector2(cos(a1), sin(a1)) * 14.5 * k], yp - 0.1, yp + 0.04)
+	var hw := 0.3
+	for dir in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var side := Vector2(-dir.y, dir.x) * hw
+		var p0: Vector2 = dir * 8.5
+		var p1: Vector2 = dir * 12.5
+		_mark([p0 - side, p1 - side, p1 + side, p0 + side], yp - 0.1, yp + 0.04)
 	c = Vector2.ZERO
 	# four low plain lamp blocks off the diagonal faces (their light on their own faces only)
 	var o := (r + 2.2) / sqrt(2.0)

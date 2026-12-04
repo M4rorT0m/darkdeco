@@ -6,6 +6,7 @@ extends Node3D
 ## Baker: one mesh per light group, nothing per frame); one couple really walks up to the door and
 ## back (npc_walker.gd). A free 3 m lane stays in front of the doors' centre; the plan's
 ## ENTRY_PYLONS (if the base declares them) are kept clear.
+## Also two workers on the works part's service dock (WORKS_DOCK, when the plan has it).
 ## Everything in this node's local frame (x, y, z = -d). --no-figures skips them.
 ## Actor module contract (scripts/actors/actors.gd): a Node with `setup(world, opts)`.
 
@@ -18,6 +19,52 @@ const WALL_CLEAR := 2.5         ## from the podium face (the glass): Plan.FURNIT
 const EDGE_CLEAR := Plan.PARAPET_T + Plan.FURNITURE_EDGE
 
 ## Couples: [x, d offset from the doorstep's south edge (fraction 0..1 of its usable depth)]
+## the dock workers: plain dark work clothes, bare-headed (the rig has no cap)
+const WORKER := {"coat": "#1f282c", "trousers": "#1a2024", "shoes": "#0c0b0a", "skin": "#4a382c",
+	"hand": "#4a382c", "hair": "#120e0c", "hat_on": false, "detail": 1}
+
+var _baker
+
+
+## The building turned (the open world, also at run time): the world-space key directions follow.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and _baker != null:
+		_baker._apply_keys(self)
+
+
+## Two workers on the works part's service dock (plan WORKS_DOCK, floor layer_y(0)), when the plan
+## has it: one beside the lift door (WORKS_DOCK_DOOR kept clear), one at the parapet looking out;
+## their light is the dock lamp (WORKS_DOCK_LAMP). Returns how many were placed.
+func _dock_workers(baker) -> int:
+	var cm: Dictionary = People.plan_constants()
+	if not cm.has("WORKS_DOCK"):
+		return 0
+	var r: Array = cm["WORKS_DOCK"]
+	var door: Array = cm.get("WORKS_DOCK_DOOR", [r[0], r[0], 0.0, 0.0])
+	var y0: float = Plan.layer_y(0)
+	var lamp_c: Vector3 = cm.get("WORKS_DOCK_LAMP", Vector3(0.5 * (float(r[0]) + float(r[1])), 6.0, 0.5 * (float(r[2]) + float(r[3]))))
+	var lamp := Vector3(lamp_c.x, y0 + lamp_c.y, -lamp_c.z)
+	var east: bool = float(r[0]) >= 0.0
+	var out: float = 1.0 if east else -1.0
+	var wall_x: float = float(r[0]) if east else float(r[1])
+	var outer_x: float = float(r[1]) if east else float(r[0])
+	# beside the door, just past its clear zone, facing out over the dock
+	var p1 := Vector2(wall_x + out * 0.9, float(door[3]) + 0.8)
+	# at the parapet, near the dock's outer edge, looking out
+	var p2 := Vector2(outer_x - out * 0.55, float(door[2]) - 1.6)
+	var placed := 0
+	for pw in [[p1, out * 0.5 * PI + 0.4, "stance"], [p2, out * 0.5 * PI - 0.2, "behind"]]:
+		var p: Vector2 = pw[0]
+		if p.y < float(r[2]) + People.R_FIG or p.y > float(r[3]) - People.R_FIG:
+			continue
+		var feet := Vector3(p.x, y0, -p.y)
+		var key := (lamp - (feet + Vector3(0, 1.35, 0))).normalized()
+		var amount: float = clampf(1.0 / (1.0 + pow(lamp.distance_to(feet) / 6.0, 2.0)), People.RIM_MIN, 1.0)
+		baker.add_cfg("worker", WORKER, pw[2], feet, float(pw[1]), 1.0, key, amount)
+		placed += 1
+	return placed
+
+
 const PAIRS := [[-15.5, 0.2], [-9.0, 0.7], [-5.2, 0.15], [4.6, 0.55], [9.8, 0.1]]
 
 
@@ -72,9 +119,12 @@ func setup(world, opts: Dictionary) -> void:
 		var lk2: Array = People.light_key("entry", (path[0] + path[1]) * 0.5)
 		baker.walker(self, look, path, 0.25, lk2[0], lk2[1], 0.1 + 0.03 * k)
 		n += 1
+	n += _dock_workers(baker)
 	var crowd := Node3D.new()
 	crowd.name = "arrivals"
 	add_child(crowd)
 	baker.commit(crowd)
 	baker.apply_keys_deferred(self)
+	set_notify_transform(true)
+	_baker = baker
 	print("[entry_people] %d guests at the entrance (y %.1f): %d baked in %d meshes, %d walking" % [n, y, baker.n_figs - baker.n_walkers, baker.groups.size(), baker.n_walkers])

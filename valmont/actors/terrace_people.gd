@@ -68,6 +68,7 @@ const GAP := 0.72              ## the least distance between two guests' feet
 const LANE := 1.5              ## half the free lane in front of the glass (the plan's 3 m)
 const LAMP_CLEAR := 1.5
 const LIGHT_CLEAR := 3.0       ## round each searchlight
+const HOST_BACK := 2.4         ## the host's feet in from the roof parapet's inner face
 
 var world
 var baker
@@ -97,9 +98,17 @@ func setup(p_world, opts: Dictionary) -> void:
 	add_child(crowd)
 	baker.commit(crowd)
 	baker.apply_keys_deferred(self)
+	set_notify_transform(true)
 	set_process(not dancers.is_empty())
 	print("[terrace_people] %s; %d baked guests in %d meshes (%d verts), %d dancing couples, %d walkers, %d rig builds, %d ms"
 		% [str(counts), baker.n_figs, baker.groups.size(), baker.n_verts, dancers.size(), baker.n_walkers, baker.cache.size(), Time.get_ticks_msec() - t0])
+
+
+## The building turned (the open world's installer, also at run time): the world-space key
+## directions follow.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and baker != null:
+		baker._apply_keys(self)
 
 
 func _process(_delta: float) -> void:
@@ -138,12 +147,9 @@ func _grand() -> void:
 	_stream("grand", s, fc.y + fr + 1.5, float(s["d1"]) - 0.5, 10)
 	# leaners at the parapet, midway between the lamps, looking out over the city
 	_leaners("grand", s, range(Plan.terrace_lamps("grand").size() - 1), 0.85)
-	# strollers: a couple on each half of the party floor, one on each side walk
+	# strollers: a couple on each half of the party floor (the side and north strips are roofs now)
 	_stroll_couple("grand", s, [Vector2(-33.0, s["d0"] + 1.4), Vector2(-14.0, s["d0"] + 1.4)], 0.2)
 	_stroll_couple("grand", s, [Vector2(31.0, s["d0"] + 1.4), Vector2(14.0, s["d0"] + 1.4)], 0.65)
-	var side: Array = side_walks("grand")
-	_stroller("grand", s, [Vector2(side[0][4], -6.0), Vector2(side[0][4], 24.0)], 0.3, "man")
-	_stroller("grand", s, [Vector2(side[1][4], 30.0), Vector2(side[1][4], -2.0)], 0.7, "woman")
 	# in the ballroom arch's opening, right against the glass: a few guests as sharp silhouettes
 	_alcoves("grand")
 	# big talking clusters over the court's middle
@@ -154,6 +160,48 @@ func _grand() -> void:
 	for c in cm.get("FP_COLONNADES", []):
 		_colonnade(c, cm.get("COURT_COLUMNS", []), 10)
 	counts["colonnades"] = baker.n_figs - n1
+	var n2: int = baker.n_figs
+	for bal in Plan.side_balconies():
+		_balcony(bal)
+	counts["balconies"] = baker.n_figs - n2
+
+
+## Guests on a side balcony of block B (Plan.side_balconies(): [x0, x1, d0, d1, y] free floor),
+## lit from the door slot in block B's face behind them (x = the face, d = the balcony's middle);
+## the door's 3 m lane left free.
+func _balcony(r: Array) -> void:
+	var x0: float = float(r[0])
+	var x1: float = float(r[1])
+	var d0: float = float(r[2])
+	var d1: float = float(r[3])
+	var y: float = float(r[4])
+	var east: bool = x0 > 0.0
+	var wall_x: float = x0 if east else x1          # block B's face, the door in it
+	var out: float = 1.0 if east else -1.0
+	var dc: float = 0.5 * (d0 + d1)
+	var door := Vector3(wall_x, y + 2.5, -dc)
+	var xm: float = wall_x + out * minf(1.9, 0.5 * (x1 - x0))
+	var spots: Array = []
+	for side in [-1.0, 1.0]:
+		var c := Vector2(xm, dc + side * rng.randf_range(3.6, 5.0))
+		spots.append([c + Vector2(0.0, -0.32), c + Vector2(0.15 * out, 0.32)])
+	spots.append([Vector2(wall_x + out * (x1 - x0 - 0.9), dc + 2.6)])     # one alone at the rail, looking out
+	for grp in spots:
+		for i in grp.size():
+			var p: Vector2 = grp[i]
+			if p.y < d0 + R_FIG or p.y > d1 - R_FIG or absf(p.y - dc) < LANE + R_FIG:
+				continue
+			var feet := Vector3(p.x, y, -p.y)
+			var key := (door - (feet + Vector3(0, 1.35, 0))).normalized()
+			var amount: float = clampf(1.0 / (1.0 + pow(Vector2(door.x - feet.x, door.z - feet.z).length() / 6.0, 2.0)), RIM_MIN, 1.0)
+			var woman: bool = i == 1
+			var look: String = WOMEN[rng.randi() % 2] if woman else MEN[rng.randi() % MEN.size()]
+			var yaw: float
+			if grp.size() == 1:
+				yaw = _face(p, p + Vector2(out, 0.0))
+			else:
+				yaw = _face(p, grp[1 - i])
+			_put_lit("grand", look, "glass" if woman else _pick_pose(false), feet, yaw, key, amount)
 
 
 ## Onlookers in a loose ring of radius r round c, facing it (the lane left free).
@@ -282,6 +330,9 @@ func _upper() -> void:
 func _ledge() -> void:
 	occupied = []          # each place has its own floor
 	var s := strip("ledge")
+	# the gargoyles' necks take about 3 m of each corner
+	s["x0"] = float(s["x0"]) + 3.0
+	s["x1"] = float(s["x1"]) - 3.0
 	var n0: int = baker.n_figs
 	_leaners("ledge", s, [0, 2], 1.0)
 	_groups("ledge", s, 3, 20.0, 1.0, [2, 2, 1])
@@ -298,7 +349,9 @@ func _roof() -> void:
 	for l in lamps_of("roof"):
 		if absf((l as Vector2).x - hx) < LAMP_CLEAR + R_FIG:
 			hx = (l as Vector2).x + LAMP_CLEAR + R_FIG + 0.4
-	var hd: float = s["parapet_d"] + 0.45
+	# HOST_BACK in from the parapet: from the crown and pent_front views his silhouette stands
+	# against the pavilion's lit middle pane, not hidden behind the parapet
+	var hd: float = float(s["parapet_d"]) + HOST_BACK
 	_put("roof", "man_b", "behind", Vector2(hx, hd), 0.0, 1.04)
 	_reserve(Vector2(hx, hd), 6.0)
 	var w: Array = side_walks("roof")[0]
@@ -770,12 +823,14 @@ class Baker:
 				rig.pose_walk(0.0, 0.0, 0.0)
 
 	## The posed rig of a look, as arrays in the rig's own frame (built once per look and pose).
+	var extra_looks := {}      ## looks added by add_cfg (e.g. the dock workers)
+
 	func parts(look: String, pose: String) -> Dictionary:
 		var id := look + "|" + pose
 		if cache.has(id):
 			return cache[id]
 		var rig: Node3D = PersonRig.new()
-		rig.setup(world, (LOOKS[look] as Dictionary).duplicate())
+		rig.setup(world, ((extra_looks[look] if extra_looks.has(look) else LOOKS[look]) as Dictionary).duplicate())
 		apply_pose(rig, pose)
 		var out := extract(rig)
 		if cache.is_empty():
@@ -884,6 +939,11 @@ class Baker:
 			p[base + k * 4 + 3] = pw[k]
 		g["p"] = p
 		n_verts += pn.size()
+
+	## A guest in a look of the caller's own (a rig cfg dictionary under a new name).
+	func add_cfg(look: String, cfg: Dictionary, pose: String, feet: Vector3, yaw: float, scl: float, key: Vector3, amount: float) -> void:
+		extra_looks[look] = cfg
+		add(look, pose, feet, yaw, scl, key, amount)
 
 	func add(look: String, pose: String, feet: Vector3, yaw: float, scl: float, key: Vector3, amount: float) -> void:
 		_append(group(key, amount), look, pose, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scl), feet))

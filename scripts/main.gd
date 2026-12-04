@@ -45,12 +45,13 @@ const SCENES := {
 	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (menu, no key)
 	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (menu, no key)
 	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (menu, no key)
+	"bank": "res://bank/scene.gd",   ## AUREL RESERVE: a stepped bank with a rooftop temple (key 4)
 	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
 	"station": "res://station/scene.gd",   ## WIP: a broad department store (MERIDIAN) with a train station at its foot, free fly (menu, no key)
 	"powerplant": "res://powerplant/scene.gd",   ## WIP: the power plant, a megastructure on the outskirts, free fly (menu, no key)
 	"station_hall": "res://station_hall/scene.gd",   ## WIP: inside STATION WEST, walkable, a rail camera (menu, no key)
 }
-const SCENE_KEYS := ["speeder", "rooftops", "undercity", "interior", "casino", "cornertest", "openworld"]   ## keys 1-7; every scene is in the menu (M)
+const SCENE_KEYS := ["speeder", "rooftops", "undercity", "bank", "casino", "cornertest", "openworld"]   ## keys 1-7; every scene is in the menu (M)
 ## The scene menu (scripts/scene_menu.gd): its headings, and per scene [group, one-line description].
 ## A scene of SCENES missing here still appears, under "Other", with its config TITLE only.
 const SCENE_GROUPS := [["game", "The game"], ["world", "The open world and its buildings"], ["dev", "Tests and dev"]]
@@ -65,6 +66,7 @@ const SCENE_INFO := {
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],
+	"bank": ["world", "AUREL RESERVE: rooftop temple, terraces and an air dock"],
 	"backdrop": ["world", "Five plain background buildings in a row, free fly"],
 	"station": ["world", "MERIDIAN: a department store, a train station at its foot"],
 	"powerplant": ["world", "The power plant: a megastructure on the outskirts"],

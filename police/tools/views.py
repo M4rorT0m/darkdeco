@@ -41,10 +41,10 @@ W, F, U0 = 1672.0, 1000.0, 530.0                     # = scripts/builder.gd
 HALF_FOOT = 58.0
 HALF_A = 56.0       # WING_OUT
 HALF_C = 30.0       # HALF_CORE
-HALF_TOP = 50.0     # HALF_HEAD
+HALF_TOP = 55.0     # HALF_HEAD
 BODY_LAYER = 2      # PODIUM_LAYER
 TOP_LAYER = 7
-TOP_SPAN = 56.0 + 50.0 + 22.0 + 54.0      # NECK_H + HEAD_H + RADIO_H + FIN_H
+TOP_SPAN = 96.0 + 44.0 + 18.0      # NECK_H + HEAD_H + RADIO_H
 
 
 def layer_y(i, gap):
@@ -85,7 +85,44 @@ def views(gap, depth):
         ("foot", pose_for((0, body0 + 10, 0), 30, HALF_FOOT + 220), "the foot | body seam at L3, ~220 m"),
         ("down", (0.0, layer_y(5, gap) + EYE, HALF_A + 110.0, 0, 38), "L6 height, lens down the front"),
         ("up", (0.0, layer_y(1, gap) + EYE, HALF_FOOT + 45.0, 0, -42), "from L2 looking up the front"),
-    ]
+        # the top part (THE WATCH), added by the top agent
+        ("top_front", pose_for((0, top0 + 85, 0), 0, 350), "THE WATCH from the south, ~350 m, head height"),
+        ("top_north", pose_for((0, top0 + 85, 0), 180, 350), "THE WATCH from the north, ~350 m"),
+        ("top_east", pose_for((0, top0 + 85, 0), -90, 350), "THE WATCH from the east, ~350 m"),
+        ("top_under", (0.0, layer_y(6, gap) + 20.0, 150.0, 0, -59), "from deck 1's height (L7 + 20), 150 m south, looking up"),
+        # the body (the cruciform shaft), added by the body agent
+        ("body_front", pose_for((0, layer_y(4, gap) + 40, 0), 0, HALF_A + 460), "body: the shaft from the south, ~460 m at L5 + 40"),
+        ("body_corner", pose_for((0, layer_y(4, gap) + 40, 0), -45, 600), "body: from the south-east, 45 deg, ~600 m"),
+        ("body_north", pose_for((0, layer_y(4, gap) + 40, 0), 180, HALF_A + 460), "body: the shaft from the north, ~460 m at L5 + 40"),
+        ("body_post", pose_for((HALF_A, layer_y(4, gap) + 4.0, 0), -90, 55), "body: the east wing's layer post at L5, ~55 m"),
+        # THE DOOR on L4 (front.gd), on the front wing's end face at d = -HALF_A; added by the front agent
+        ("front_door", pose_for((0, layer_y(3, gap) + 6.0, -HALF_A), 0, 90), "front: the door from the south, ~90 m, L4 + 6"),
+        ("front_door_side", pose_for((0, layer_y(3, gap) + 8.0, -HALF_A), 45, 110), "front: the door from the south-west, ~110 m"),
+        ("front_door_far", pose_for((0, layer_y(3, gap) + EYE, -HALF_A), 0, 300, -14), "front: the door and the slot above, 300 m, L4"),
+        # the foot (foot.gd), added by the foot agent
+        ("foot_north", pose_for((0, layer_y(0, gap) + 62, 0), 180, HALF_FOOT + 200), "foot: sally port + autopsy window, ~200 m north"),
+        ("foot_west", pose_for((0, layer_y(0, gap) + 62, 0), 90, HALF_FOOT + 200), "foot: coroner's dock + cell slits, from the west"),
+        ("foot_east", pose_for((0, layer_y(0, gap) + 62, 0), -90, HALF_FOOT + 200), "foot: prisoner bridge stub + cell slits, from the east"),
+        ("foot_yards", pose_for((0, body0 + 30, 0), 225, 330)[:1] + (body0 + 190,) + pose_for((0, body0 + 30, 0), 225, 330)[2:4] + (28,), "foot: podium roof and corner yards from the north-east, above"),
+    ] + decks_views(gap)
+
+
+def decks_views(gap):
+    """The decks agent's views: each deck's hangar mouth from ~120 m outside, at deck + 15 m, lens a
+    little down; and one from the south-east above L8 looking down on three decks."""
+    out = []
+    for no, yaw, layer, tx, td, label in [
+            (1, 0, 6, 0, -HALF_C, "deck 1 (command, L7) from the south"),
+            (2, -90, 5, HALF_C, 0, "deck 2 (patrol, L6) from the east"),
+            (3, 180, 4, 0, HALF_C, "deck 3 (transport, L5) from the north"),
+            (4, 90, 5, -HALF_C, 0, "deck 4 (patrol, L6) from the west")]:
+        y = layer_y(layer, gap) + 15.0
+        p = pose_for((tx, y, td), yaw, 90.0 + (HALF_A - HALF_C))
+        out.append(("decks_%d" % no, (p[0], p[1], p[2], p[3], 6), label))
+    p = pose_for((0, layer_y(5, gap), 0), -45, 240, centre=False)
+    p = (p[0] - 26.0, p[1], p[2] + 26.0, p[3])     # half the usual centring shift (the lens looks down)
+    out.append(("decks_above", (p[0], layer_y(7, gap) + 52.0, p[2], p[3], 32), "from the south-east above L8, down on decks 1 and 2"))
+    return out
 
 
 def render(out, pose, extra=(), size="1672x941", gap=80.0, depth=450.0, scene=SCENE):

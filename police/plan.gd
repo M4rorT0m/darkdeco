@@ -6,7 +6,7 @@ extends RefCounted
 ## The full room programme (who works where, the numbers behind it) is police/PROGRAM.html.
 ##
 ## DESIGN
-##   name / purpose ......... CENTRAL, the one police headquarters of a vertical city of about four
+##   name / purpose ......... CENTRAL, the one police headquarters of a vertical city of about three
 ##                            million people on eight walkable layers, with flying cars. It polices
 ##                            every layer and every direction from one house, so it is built round
 ##                            DISPATCH: a landing deck with a hangar on each of its four sides, at
@@ -24,7 +24,7 @@ extends RefCounted
 ##                            decks: north L5, east and west L6, south (the front) L7. The core
 ##                            runs on to L8, narrows to a neck and carries THE WATCH: a broad flat
 ##                            head that overhangs the neck on all four sides on one clean splayed
-##                            soffit, with a blunt radio block and three slab fins on its roof.
+##                            soffit, with one blunt radio block on its roof (no fins, no mast).
 ##                            Symmetric from the front (two shoulders, a slim tower, a wide head);
 ##                            from the side a stair up from the north deck to the front wing.
 ##                            Differs from: the casino (pier bundle, fan crown), THE COURIER
@@ -110,7 +110,7 @@ extends RefCounted
 ##   decks (regions/decks.gd): everything standing ON the four wing roofs, up to DECK_H above
 ##                             each: parapet, hangar hood and mouth, canopy, numeral, lamps.
 ##   front (regions/front.gd): THE DOOR: everything inside entry_clear() and the doorstep.
-##   top   (regions/top.gd):   top_y0() .. apex_y(): neck, splay, the watch head, radio block, fins.
+##   top   (regions/top.gd):   top_y0() .. apex_y(): neck, splay, the watch head, radio block.
 ##   life  (actors/):          people at the door and on the decks, the searchlights.
 
 const OpenPlan = preload("res://openworld/plan.gd")
@@ -148,12 +148,12 @@ const SIDES := ["s", "e", "n", "w"]
 ## ---- plan sizes (m) -------------------------------------------------------------------------
 const HALF_ROOT := 58.0        ## the root: ground .. L1
 const HALF_CUSTODY := 58.0     ## the custody block: L1 .. L2
-const HALF_LAB := 54.0         ## the forensics block: L2 .. L3 (one setback)
+const HALF_LAB := 56.0         ## the forensics block: L2 .. L3 (one setback; flush with the wing ends above, WING_OUT)
 const HALF_CORE := 30.0        ## the core: a 60 m square, L3 .. L8
 const WING_HALF_W := 22.0      ## a wing is 44 m wide ...
 const WING_OUT := 56.0         ## ... and its end face stands 56 m from the axis (26 m beyond the core)
 const HALF_NECK := 25.0        ## the neck above L8
-const HALF_HEAD := 50.0        ## THE WATCH (overhangs the neck by 25 m on every side)
+const HALF_HEAD := 55.0        ## THE WATCH (overhangs the neck by 30 m; its edge lines up with the wing ends)
 const HALF_RADIO := 20.0       ## the blunt block on the head's roof
 
 ## ---- the foot (foot.gd) ---------------------------------------------------------------------
@@ -190,14 +190,14 @@ const HANGAR_CLEAR_H := 22.0   ## the body keeps the core wall plain this high a
 const PARAPET_H := 1.1
 
 ## ---- the top (top.gd), heights above top_y0() -------------------------------------------------
-const NECK_H := 56.0           ## the neck; the splay takes its upper SPLAY_H
+const NECK_H := 96.0           ## the neck; the splay takes its upper SPLAY_H (raised from 56: the watch stands above every roof)
 const SPLAY_H := 20.0          ## the head's splayed soffit: from the neck out to the head
-const HEAD_H := 50.0           ## THE WATCH
+const HEAD_H := 44.0           ## THE WATCH
 const WATCH_SLOT_Y := 8.0      ## the dark glass slot: its sill above head_y0() ...
 const WATCH_SLOT_H := 11.0     ## ... and its height
 const NAME_LETTER := 13.0      ## POLICE on the head, above the slot
-const RADIO_H := 22.0          ## the block on the head's roof
-const FIN_H := 54.0            ## the three slab fins on it (blunt, flat-topped)
+const RADIO_H := 18.0          ## the block on the head's roof
+const FIN_H := 0.0             ## no fins: tried and dropped (they read as horns or a stepped hat)
 
 ## The unlit stone's soft height gradient (tower/light.gd Light.stone): [y, extra brightness]
 ## stops, linear between, flat outside; a value m multiplies the colour by (1 + m) in linear
@@ -315,3 +315,25 @@ static func stone_col(base: Color, p: Vector3, n: Vector3) -> Color:
 ## The wall colour for a face: WALL looking north / south, WALL_X looking east / west.
 static func wall_base(n: Vector3) -> Color:
 	return WALL_X if absf(n.x) > absf(n.z) else WALL
+
+
+## ---- top: added by the top agent ----
+## THE WATCH as built: wider and flatter than HALF_HEAD / HEAD_H so it reads from 600 m (its edge
+## lines up with the east and west wings' end faces below), no fins (the head is stronger
+## without). top.gd and actors/searchlights.gd use these; head_y0() is unchanged.
+const TOP_HALF_HEAD := HALF_HEAD
+const TOP_HEAD_H := HEAD_H
+const TOP_RADIO_H := RADIO_H
+## the two searchlight emplacements on the head's roof: [x, d, the face (0 s, 1 e, 2 n, 3 w) the
+## lens looks to]; short blunt blocks LAMP_HALF square, LAMP_H tall
+const TOP_LAMPS := [[-43.0, -43.0, 0], [43.0, 43.0, 2]]
+const TOP_LAMP_HALF := 5.0
+const TOP_LAMP_H := 6.0
+
+
+static func top_head_y1() -> float:
+	return head_y0() + TOP_HEAD_H
+
+
+static func top_apex_y() -> float:
+	return top_head_y1() + TOP_RADIO_H

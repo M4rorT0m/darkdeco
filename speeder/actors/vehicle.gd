@@ -236,6 +236,10 @@ func hover_stability() -> float:
 	return Dynamics.stability(_motion_speed)
 
 
+func upright_flight() -> bool:
+	return false
+
+
 func hover_leveling() -> float:
 	# Movement updates the measured speed after this tick's attitude step.
 	# Do not force camera levelling from a stale hover value after accelerating.

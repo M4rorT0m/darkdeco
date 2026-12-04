@@ -9,6 +9,12 @@ The scene now starts seated at **Teststeg 01**, one floating practice jetty abov
 untextured slate floor. There are no walls, ceiling or fog. **Space** releases the berth
 and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 
+## Upright roadster trial (scene 1)
+
+Scene 1 now tests a stabilised open passenger craft. Scene 7 retains the previous
+full-orientation flight model until this trial is approved. `--classic-flight`
+selects that earlier controller in the workshop for comparison and regression checks.
+
 ## Playtest controls
 
 | Input | Flying | On the jetty |
@@ -18,7 +24,7 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward thrust / brake, then slow reverse | Forward / back |
-| A / D | Roll left / right; authority increases with speed | Left / right |
+| A / D | Lean into a left / right curve; release to straighten | Left / right |
 | Left / right arrows | Strafe left / right | Left / right |
 | Q / E | Descend / climb | — |
 | Space | Strong brake to hover; a fresh press while docked undocks | — |
@@ -29,28 +35,33 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 | Tab | Release or capture cursor; flight brakes while released | Release or capture cursor |
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
-Releasing movement gives a short coast, then the speeder gently rights itself into
-a horizontal hover when steering is idle. **All mouse axes and A/D roll remain
-available while stationary**, including when Space holds the translational brake.
-Hover controls are gentler: 35% pitch sensitivity, up to 55 degrees/second manual
-body response and about 24 degrees/second roll at rest. Active steering pauses
-levelling; after the body catches the target, a short quiet interval lets assistance
-fade back in. The catch-up wait is bounded so an obstructed hull cannot hold an
-unreachable aim forever. Held right mouse only looks around and does not postpone
-passive recovery. Below **15 km/h** idle hover assistance is strongest, fading out
-at **60 km/h**. Pitch and A/D roll retain their progressive speed response, reaching their full
-response at **250 km/h** (95 degrees/second roll). Above **60 km/h**, horizontal
-mouse steering instead becomes exponentially stiffer: the same swipe turns the
-aim less and the body also turns more slowly as actual speed rises. At **350 km/h**
-the horizontal turn cap is about **17.4 degrees/second**. Target lead is bounded
-(40 degrees at 60 km/h, falling to 15 at 350), so rapid swipes cannot queue a long
-turn after release. Resistance is applied in screen space before bank compensation;
-up/down mouse control and held-right-mouse free look keep their existing response.
-The wheel setting alone does not grant manoeuvre authority. At flight speed full
-loops and repeated rolls remain possible, with bank held after releasing A/D.
-Braking with steering released restores hover assistance.
-The chase camera begins following bank beyond about 45 degrees; during hover
-recovery it also levels smaller residual tilts. Q/E remains available to lift off.
+The open cockpit stays upright: mouse pitch is limited to **35° nose up / 25°
+nose down**, and total bank to **35°**. Outward mouse response softens near the
+pitch limit; excess input is discarded so reversing immediately takes effect.
+Mouse yaw remains unrestricted around the horizon. A/D now requests a curve
+instead of accumulating rolls: at speed the body leans into the actual turn,
+then settles upright on release. In stationary hover A/D gives a modest **12°**
+lean; the mouse can still turn and pitch, including while holding Space.
+
+The flight envelope is a fictional passenger-stabilisation system, not a
+helicopter simulation. W/S still controls forward thrust; Q/E changes height
+with world-vertical parking thrusters. While W powers a climb, the selected pitch
+is held. During coasting or braking, after a short input pause and time for the
+body to reach its target, pitch gently returns to level. RMB free look does not
+renew that pause. Repeated inputs cannot produce loops or an inverted craft.
+
+Acceleration is limited to **10 m/s²** along the horizontal forward axis,
+vertical thrusters to **8 m/s²**, lateral correction to **6.8 m/s²**, and Space
+braking to **18 m/s²**. These first tuning values give thrust and braking a
+noticeable run-up. Turn rate is limited by both the existing high-speed mouse
+stiffness and lateral acceleration: fast turns need wider arcs, with bank
+coordinated to actual yaw rate and forward speed. Mouse target lead is also
+limited to 0.75 seconds of attainable rotation, avoiding long queued turns after
+release. The selected wheel limit alone does not change steering authority.
+
+Third person keeps a horizontal horizon while following the nose; the cockpit
+follows the driver's actual bounded bank. Both retain right-mouse free look.
+
 The wheel sets the speed limit from **5 to 350 km/h**, starting at **125 km/h**, with
 finer steps at the low end. The HUD shows actual speed and the selected limit. W
 still gives thrust; lowering the limit decelerates smoothly. Parking, re-entry and R
@@ -61,12 +72,12 @@ The chase view shares the current vehicle position, keeping the ship centred and
 a steady distance even at 350 km/h and through curves. A sphere sweep protects the
 camera's near plane around obstacles. **V** switches to the existing driver's eye
 point, using a 78-degree perspective lens and a 4 cm near plane. The cockpit follows
-full pitch and bank; mouse steering stays relative to the rolled view. Head/hat are
+the bounded pitch and bank; mouse steering stays relative to the rolled view. Head/hat are
 hidden only in this view, with hands and controls retained. HUD hints sit above the
 windshield. Exiting returns to the walking camera and re-entry restores the chosen
 flight view. Hold **right mouse** to look around without changing the ship’s mouse
 aim; thrust and keyboard flight continue. Releasing it smoothly recentres the view.
-Normal steering stays relative to the rolled camera. Tab releases the cursor. Menus,
+Cockpit steering stays relative to the rolled camera. Tab releases the cursor. Menus,
 focus loss, resets and view/boarding transitions cancel the look hold. V and right
 mouse retain their original inspection controls in `--inspect` mode.
 
@@ -81,6 +92,10 @@ The waypoint keeps the test jetty findable after flying away; **R** restarts the
 Entry/exit currently switches between the seated pose and the same detective's
 normal walking rig with a camera transition. A climbing-in animation, damage,
 and city traffic are outside this playtest. Scene 7 provides the open-world test.
+
+![Coordinated 33-degree bank at 125 km/h, with a level chase horizon](reference/upright_curve.png)
+
+![The existing seated cockpit follows that bounded bank](reference/upright_cockpit.png)
 
 ![Parked beside the practice jetty](reference/flight_docked.png)
 
@@ -174,6 +189,10 @@ player controller without changing the shared actor scripts. `camera.gd` supplie
 the chase/walking camera; `inspection_camera.gd` preserves the old review camera. `driver.gd` attaches the existing rig
 and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` remains available to other controls. Camera changes stay inside this scene's `camera.gd` and `roll_follow.gd`.
 
+The upright trial is implemented by `actors/roadster.gd`, which inherits the
+boarding, collision hull, driver and speed selection from `actors/vehicle.gd`.
+The city still instantiates the base controller directly.
+
 The prototype stays inside `speeder/`. The shared registry and scene documentation
 only identify the new scene and its controls. Collision layers: world/rails 1,
 walker 2, vehicle 4. The vehicle collides with the world; the walker with world and
@@ -190,13 +209,31 @@ whole-frame background differences are not a hole test for this scene.
 
 ## Validation
 
+`tools/upright_check.gd` passes 100 native checks for the default scene-1 trial: bounded attitudes,
+stationary input, powered climbing and idle recovery, speed limits and inertia,
+coordinated curves, camera/free-look, collisions, docking and reset. Run on macOS:
+
+```sh
+"$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud
+```
+
+Forward+ workshop captures verify a 33-degree curve at 125 km/h, the matching
+cockpit view and a stationary upright recovery. The exterior horizon stays level,
+and all three views show zero magenta opaque vehicle back-face pixels and no
+script errors or warnings.
+
+The earlier full-orientation suites below require `--classic-flight` when using
+scene 1. The bank/free-look suite was rerun in that comparison mode: 83 checks
+passed with the new profile selection and shared camera/HUD interface. They describe the comparison profile that scene 7 continues to use.
+
+
 `speeder/tools/flight_check.gd` instantiates the real scene and runs 59 checks:
 entry/exit and input guards, all movement axes, coasting/braking, docking eligibility
 and interpolation, scale preservation, and actual hull/player/rail/gate collisions.
 Run it with the project’s Godot 4.7.2 executable on macOS:
 
 ```sh
-"$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/flight_check.gd -- --scene=speeder --cam=0,8,15,0,-15 --no-hud
+"$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/flight_check.gd -- --scene=speeder --cam=0,8,15,0,-15 --classic-flight --no-hud
 ```
 
 It needs a native display: Godot’s headless display does not support captured mouse

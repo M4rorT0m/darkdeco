@@ -51,7 +51,7 @@ func _init() -> void:
 	_marker.add_theme_constant_override("shadow_outline_size", 4)
 
 
-func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool, limit_kmh: float, cockpit := false, looking := false) -> void:
+func refresh(status: String, prompt: String, speed: float, height: float, walking: bool, captured: bool, limit_kmh: float, cockpit := false, looking := false, upright := false) -> void:
 	_keys.custom_minimum_size.x = minf(880.0, get_viewport().get_visible_rect().size.x - 74.0)
 	_status.text = status
 	_telemetry.text = "ZU FUSS" if walking else "%.0f km/h   ·   Limit %.0f km/h   ·   Höhe %.1f m" % [speed * 3.6, limit_kmh, height]
@@ -86,6 +86,8 @@ func refresh(status: String, prompt: String, speed: float, height: float, walkin
 		_keys.text = "W/S Schub · A/D Rollen · Q/E Höhe\nRechtsklick halten: Umsicht · Mausrad Tempo\nV Außenansicht · F Anlegen · Leertaste Bremse\nTab Maus lösen · F3 Hinweise · M Szenen"
 	else:
 		_keys.text = "W Schub · S bremsen / zurück · A/D rollen · ←/→ seitlich · Q/E sinken / steigen\nRechtsklick halten: Umsicht · Mausrad Tempolimit · Leertaste anhalten · F anlegen\nV Cockpit · L Licht · R Start · Tab Maus lösen · F3 Hinweise · M Szenen"
+	if upright and not walking:
+		_keys.text = _keys.text.replace("A/D Rollen", "A/D Kurvenlage").replace("A/D rollen", "A/D Kurvenlage")
 
 
 func waypoint(screen: Vector2, text: String, show: bool) -> void:

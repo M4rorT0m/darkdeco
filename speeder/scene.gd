@@ -7,7 +7,7 @@ const REGIONS := ["floor"]
 const OPTIONAL_REGIONS := []
 const LOOK := "res://tower/look_params.gd"   ## flat colours, no fog, grain or texture
 const ACTOR_DIR := "res://speeder/actors/"
-const ACTORS := ["dock", "vehicle"]
+const ACTORS := ["dock", "roadster"]
 const CONCEPT := ""
 
 const CAMERA_RIG := "res://speeder/camera.gd"

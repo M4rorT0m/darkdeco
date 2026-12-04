@@ -182,7 +182,11 @@ func _update_view(delta: float, snap := false) -> void:
 	# 250 km/h). Seated views share the current ship pose instead of its old path.
 	_focus = _focus.lerp(target, blend) if walking else target
 	var bank: float = vehicle.roll.angle + vehicle._visual_bank
-	if snap or walking or cockpit or flight_changed:
+	if vehicle.upright_flight() and not walking:
+		# The open-roadster trial keeps a horizontal chase horizon. The cockpit
+		# still follows the actual seated driver's bounded pitch and bank.
+		_chase_roll.reset(0.0)
+	elif snap or walking or cockpit or flight_changed:
 		_chase_roll.reset(bank)
 	else:
 		# Hover recovery also removes sub-threshold camera bank. Otherwise a 20°
@@ -296,7 +300,7 @@ func _update_hud() -> void:
 	# Floating-body thrust can remain nonzero against a wall; show measured travel speed.
 	var actual_speed: float = vehicle.get_real_velocity().length() if vehicle.is_flying() else 0.0
 	hud.refresh(vehicle.status_text(), vehicle.prompt_text(), actual_speed,
-		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, vehicle.speed_limit_kmh(), is_cockpit_view(), free_look)
+		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, vehicle.speed_limit_kmh(), is_cockpit_view(), free_look, vehicle.upright_flight())
 	var target := berth_position + Vector3(0, 1.5, 0)
 	var screen_size := get_viewport().get_visible_rect().size
 	var screen := camera.unproject_position(target)

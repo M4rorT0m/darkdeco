@@ -1,16 +1,16 @@
-extends "res://backdrop/base.gd"
-## The pneumatic tube trunks of THE MAIL YARD (blockout). Each trunk of mailyard/plan.gd trunks() is a
-## flat band of P.TUBE_COUNT square tubes side by side, all at ONE height (P.tube_y()), straight
-## runs with mitred bends, near-black (P.CABLE). Every trunk starts over the Tube Exchange's roof
-## with a short vertical drop into it; slim plain pylons carry the band every P.TUBE_PYLON_STEP m
-## where nothing is under it (from the deck inside the complex, from the ground outside).
-
-const P = preload("res://mailyard/plan.gd")
-const Builder = preload("res://scripts/builder.gd")
+extends "res://mailyard/kit.gd"
+## TERRITORY tubes: the Tube Exchange building, every pneumatic trunk (plan trunks()) all the way into
+## the faces it enters, its drops and pylons, and the rail: rail head platforms, track bed, the run
+## through the rail gate, the rail viaduct stub with its piers. Numbers: mailyard/plan.gd.
+## Trunks: each is a flat band of P.TUBE_COUNT square tubes side by side at ONE height
+## (P.tube_y()), straight runs with mitred bends, near-black (P.CABLE); a short drop into the
+## exchange roof at the start; slim pylons every P.TUBE_PYLON_STEP m where nothing stands under it.
 
 
 func build(p_b) -> void:
-	begin(p_b, P.layer_y(P.L4), 2)
+	begin_my(p_b, 16)
+	_exchange()
+	_rail()
 	var tr: Dictionary = P.trunks()
 	for key in tr:
 		var pts: Array = tr[key]
@@ -20,6 +20,35 @@ func build(p_b) -> void:
 		_drops(pts)
 		_pylons(pts)
 
+
+# -------------------------------------------------------------------------------------------
+# 13  the Tube Exchange
+
+func _exchange() -> void:
+	rbox(P.EXCHANGE, P.deck_y() - P.SINK, P.layer_y(P.L3) + P.EXCHANGE_H)
+
+
+# -------------------------------------------------------------------------------------------
+# 10  rail head, the run to the rail gate, the viaduct stub
+
+func _rail() -> void:
+	var y := P.deck_y()
+	var s := P.SINK
+	for r in P.PLATFORMS:
+		rbox(r, y - s, y + P.PLATFORM_H)
+	rbox(P.TRACK_BED, y - s, y + P.TRACK_BED_H, pier_sh)
+	var g0: float = P.RAIL_GATE_D - P.RAIL_W * 0.5
+	var g1: float = P.RAIL_GATE_D + P.RAIL_W * 0.5
+	# the track bed from the rail head's east end through the gate to the viaduct's end
+	box(P.RAIL_HEAD[1] - s, P.viaduct_x1(), y - s, y + P.TRACK_BED_H, g0 + 2.0, g1 - 2.0, pier_sh)
+	# viaduct slab: from inside the deck edge out to the stub's end, on plain piers
+	box(P.X1 - 10.0, P.viaduct_x1(), y - P.VIADUCT_T, y, g0, g1, wall)
+	for x in P.link_pier_xs(P.viaduct_x1()):
+		link_pier(x, g0, g1, y - P.VIADUCT_T)
+
+
+# -------------------------------------------------------------------------------------------
+# trunks
 
 ## The left normal (toward +90 degrees) of a plan direction.
 static func _left(t: Vector2) -> Vector2:
@@ -111,10 +140,6 @@ func _pylons(pts: Array) -> void:
 			var dk: Array = P.DECK
 			var on_deck: bool = p.x > dk[0] and p.x < dk[1] and p.y > dk[2] and p.y < dk[3]
 			var y0 := P.deck_y() - P.SINK if on_deck else P.ground_y()
-			box(p.x - pw, p.x + pw, y0, y_head - 2.0 + 0.2, p.y - pw, p.y + pw, pier_col_c())
-			box(p.x - hw, p.x + hw, y_head - 2.0, y_head + 0.3, p.y - hw, p.y + hw, pier_col_c())
+			box(p.x - pw, p.x + pw, y0, y_head - 2.0 + 0.2, p.y - pw, p.y + pw, pier_sh)
+			box(p.x - hw, p.x + hw, y_head - 2.0, y_head + 0.3, p.y - hw, p.y + hw, pier_sh)
 		dist += seg
-
-
-func pier_col_c() -> Callable:
-	return Callable(self, "pier_col")

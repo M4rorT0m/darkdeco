@@ -7,7 +7,7 @@ extends RefCounted
 const TITLE := "Mail Yard (blockout)"
 
 const REGION_DIR := "res://mailyard/regions/"
-const REGIONS := ["env", "blockout", "tubes"]
+const REGIONS := ["env", "base", "hall", "airyard", "sheds", "hq", "tubes"]   ## one file per territory (plan.gd TERRITORIES)
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky

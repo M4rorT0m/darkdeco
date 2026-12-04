@@ -16,6 +16,31 @@ extends RefCounted
 ## 80, depth 450): ground -450, L1 0, L2 80, L3 144, L4 244, L5 316, L6 412, L7 480, L8 568.
 ##
 ## Rectangles are [x0, x1, d0, d1] in plan metres.
+##
+## TERRITORIES: one region file each (mailyard/regions/<name>.gd, all extend mailyard/kit.gd), so
+## one agent per territory can work without sharing a file. Plan rectangles (rough, for orientation):
+##   base     DECK [-585, 585, -180, 500] and everything under it down to the ground; the outer wall
+##            ring, the rail gate lintel, the four CORNERS pylons
+##   hall     HALL [-525, 95, -20, 180] (the Great Depot Hall, its monitor and crane bridges)
+##   airyard  [-585, 135, -430, -20]: the five finger piers over the open air yard (d -430..-180),
+##            their fin walls / stilts, gantry cranes, beacon pylons + lamps, the CRATE_YARD, the
+##            quay road along d -180 (nothing built yet)
+##   sheds    [-525, 265, 180, 500] (spine, sheds S1..S6, ROOST) plus SORT_TOWERS / galleries /
+##            HALL_LINK [95, 265, 60, 200] and SUBSTATION [475, 555, 370, 440]
+##   hq       [290, 585, -60, 310]: GATE_COURT with the visitor pad, GATEHOUSE, HQ_KEEP / tower /
+##            control head, CUSTOMS; plus the gate bridge stub east of X1 (d GATE_D) and its piers
+##   tubes    EXCHANGE [250, 450, 340, 470]; every trunk of trunks() wherever it runs; RAIL_HEAD
+##            [125, 420, -160, -90], the track run through the rail gate, the viaduct east of X1
+## SEAMS (who builds what where two territories meet):
+##   - The deck surface (the top of the slab, any paving) belongs to base. A building's own floor
+##     and roof, and anything standing on the deck, belong to that building's territory.
+##   - The outer wall and the corner pylons belong to base; the gatehouse (in the east wall line)
+##     belongs to hq. The customs house runs P.SINK into the east wall; that overlap is hq's.
+##   - The spine's branches into the hall's north face belong to sheds and end at the hall's wall
+##     plane (HALL[3]); the hall builds its north wall whole. The hall link (galleries) is sheds'.
+##   - Trunks belong to tubes all the way into the faces they enter (drops into the exchange roof,
+##     the HQ, the hall); the building only provides the face.
+##   - Numbers shared by two territories live here; a region reads them, never copies them.
 
 const OpenPlan = preload("res://openworld/plan.gd")
 

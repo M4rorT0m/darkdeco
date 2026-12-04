@@ -42,6 +42,7 @@ const SCENES := {
 	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
 	"openworld": "res://openworld/scene.gd",   ## the open city at true scale, free fly (key 7)
 	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (menu, no key)
+	"police": "res://police/scene.gd",   ## WIP: one building, the police headquarters CENTRAL (menu, no key)
 	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (menu, no key)
 	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (menu, no key)
 	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
@@ -62,6 +63,7 @@ const SCENE_INFO := {
 	"station_hall": ["game", "Inside STATION WEST: platforms, trains, a rail camera"],
 	"openworld": ["world", "The whole city at true scale, walked as the detective (F flies)"],
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
+	"police": ["world", "CENTRAL: the police headquarters, watch head to cell block"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],
 	"backdrop": ["world", "Five plain background buildings in a row, free fly"],

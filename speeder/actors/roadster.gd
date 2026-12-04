@@ -1,6 +1,6 @@
 extends "res://speeder/actors/vehicle.gd"
-## Scene 1 trial: agile free rolls against a continuous self-righting spring.
-## Scene 7 continues to instantiate vehicle.gd until this handling is playtested.
+## Shared scene 1 / scene 7 flight: agile rolls against a self-righting spring.
+## The city subclass adds surface landing and direct ground starts.
 const PITCH_UP := 60.0 * PI / 180.0
 const PITCH_DOWN := 50.0 * PI / 180.0
 const CURVE_BANK := 18.0 * PI / 180.0

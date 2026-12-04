@@ -3,18 +3,20 @@
 Start with **7** or `--scene=openworld`. The detective stands beside the parked
 speeder on the MERIDIAN forecourt, just before the bridge with the large central
 opening toward THE COURIER. The parking position leaves the portal axis and routes
-clear. Scene 1 remains the separate vehicle workshop/test jetty.
+clear. **The flight physics is identical to scene 1**, including full rolls,
+continuous self-righting and the agile acceleration/steering. The city vehicle
+inherits the same controller; only parking, landing and collision surroundings differ.
 
 | Input | Flying | Walking |
 |---|---|---|
 | F | Land / dock / exit when parked | Enter near either side of the speeder |
 | Space | Brake; leave an edge hover berth with a fresh press | — |
-| Mouse | Aim; full 3D manoeuvres become available with speed | Orbit camera |
+| Mouse | Aim heading and pitch; idle pitch recovers toward level | Orbit camera |
 | Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then slow reverse | Walk |
-| A / D | Roll; authority increases with travel speed | Walk sideways |
+| A / D | Full rolls; release to recover upright, even under thrust | Walk sideways |
 | Left / right arrows | Strafe | Walk sideways |
 | Q / E | Descend / climb | — |
 | Shift | — | Run |
@@ -30,36 +32,30 @@ the setting survives landing, re-entry and R reset. Reverse retains its 3.2 m/s 
 sideways thrust and Q/E climb 5 m/s; at very low limits their combined movement is
 capped too, for precise manoeuvring.
 
-At rest the speeder gently recovers to an **upright, horizontal hover when steering
-is idle**, including its mouse target and both camera views. All three orientation
-axes remain manually available at zero speed: mouse up/down and left/right, plus
-A/D roll. This also works while holding Space to brake translation. Hover steering
-is gentler (35% pitch sensitivity, up to 55 degrees/second manual body response and
-about 24 degrees/second roll). Input pauses levelling; the body can first catch the
-requested target, then 0.8 seconds of quiet input followed by a 0.6-second fade
-restores the hover assist. The catch-up wait is capped at 2.5 seconds if geometry
-blocks the turn. Free look does not renew this delay. Idle assistance is strongest
-below **15 km/h** and fades out by **60 km/h**. Pitch and A/D roll still gain response
-along their established curve up to
-**250 km/h** (95 degrees/second roll), retaining that response through the new
-**350 km/h** maximum. Horizontal mouse steering instead becomes exponentially
-stiffer above **60 km/h**: the same swipe changes heading less, and the physical
-horizontal turn cap falls from 35 to about 17.4 degrees/second by 350 km/h. Rapid
-swipes have a bounded target lead of 40 to 15 degrees as speed rises; excess input
-is discarded so a large turn does not remain queued. This limit also updates while
-accelerating without new mouse input. Screen-space X is weighted before bank
-compensation, preserving horizontal/vertical directions in both views. Pitch and
-held-right-mouse free look retain their existing sensitivity. Steering uses actual movement,
-not the wheel setting or thrust held against a wall. Braking and coasting back down
-restore the hover assistance without an abrupt mode switch. Q/E still provides
-vertical thrust for lifting off before accelerating.
+A/D allows complete rolls in either direction, in hover and at speed. A continuous
+restoring spring acts at 20% strength while a roll key is held and at full strength
+on release. It rights the body even from exactly upside down and while W remains
+held at 350 km/h. Mouse turns add a small purposeful bank (up to 18°). A/D rolls
+about the nose without automatically adding yaw. Manual roll rate rises from
+90°/s in hover to 130°/s at full authority.
 
-At flight speed mouse steering has no pitch limit: point straight up, down, and
-continue through full loops. Released A/D input slows the roll and holds the bank
-while sufficient speed remains. The chase camera starts following when relative
-bank reaches about 45 degrees, then settles toward the ship’s up direction through
-full turns. During hover recovery it also removes smaller residual camera tilts.
-The seated detective and collision hull follow the ship's full orientation.
+Mouse pitch reaches **60° up / 50° down**. After a short vertical-input pause and
+time for the body to catch its target, the nose eases level at every speed;
+continued input can maintain a climb. Space brakes translation while deliberate
+pitch and rolls remain available. Q/E gives world-vertical thrust, including direct
+ground takeoff. Free look does not postpone recovery.
+
+The controller uses the same scene-1 acceleration: 32 m/s² forward, 40 m/s² lateral
+correction, 20 m/s² vertical and 50 m/s² Space braking. Horizontal mouse steering
+becomes progressively stiffer at speed, and yaw rate falls from 35°/s to about
+17.4°/s at 350 km/h. Target lead is bounded to 0.6 seconds of attainable rotation,
+so a large swipe does not queue a long turn. Both views compensate mouse axes for
+camera bank. Only actual movement affects steering authority.
+
+The chase camera follows large rolls above about 45° relative bank, then returns
+upright with the craft, including at cruising speed. The cockpit and seated
+detective follow the ship's actual orientation. The optional `--classic-flight`
+flag selects the preceding controller for comparison in both scenes.
 
 The third-person camera stays anchored to the current vehicle position, so it keeps
 a constant following distance at full speed and through tight turns. Camera collision
@@ -95,7 +91,11 @@ railings remain solid. Parking direction is chosen from the available clearance.
 
 ![Ground parking, direct W/E takeoff and selected speed limit](reference/direct_start.png)
 
-![Full-pitch camera past vertical in the city](reference/vertical_flight.png)
+![Full roll in the city using the shared scene-1 controller](reference/spring_roll.png)
+
+![Upright recovery at the same city position](reference/spring_recovered.png)
+
+Earlier reference captures from the preceding controller are retained below:
 
 ![Stable third-person framing in a 248 km/h curve](reference/chase_curve.png)
 
@@ -133,8 +133,10 @@ the established smooth navigation ramps elsewhere. Building replacements and cit
 rebuilds remove stale collision copies. The shared player's fall-reset height remains
 -30 m by default; the world speeder pilot overrides it below the city's lowest floor.
 
-`vehicle.gd` adapts the workshop controller to surface landing and direct ground
-starts. `rig.gd` uses the shared speeder chase/walking camera. `--no-speeder`, `--pose`,
+`vehicle.gd` inherits `speeder/actors/roadster.gd` directly, adding surface landing
+and direct ground starts. There is no separate copy of the flight tuning. Its world-floor
+guard accounts for the pitched hull's lowest point, while preserving the original
+level hover height. `rig.gd` uses the shared speeder chase/walking camera. `--no-speeder`, `--pose`,
 `--free`, `--fly`, `--fly-selftest`, `--walk-at` and `--walk-selftest` preserve the legacy
 world camera and walking tools, including their original F toggle. `--start-docked`
 and `--start-flight` are capture helpers; a normal scene starts on foot.
@@ -142,7 +144,8 @@ and `--start-flight` are capture helpers; a normal scene starts on foot.
 ## Verification
 
 The native Godot 4.7.2 check instantiates the real city and exercises input, roll,
-collision, boarding, assisted docking and safe exits. On macOS:
+collision, boarding, assisted docking and safe exits. The promoted controller
+passes 594 native checks and 101 headless landing/lifecycle checks. On macOS:
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://openworld/speeder/check.gd -- --scene=openworld --no-hud --buildings-watch=0
@@ -151,49 +154,40 @@ collision, boarding, assisted docking and safe exits. On macOS:
 A native display is needed for captured-input tests. Windows must use the existing
 hidden-desktop runner as required by `AGENTS.md`.
 
-`check.gd` passes 595 assertions covering the original 16 platform locations from four incoming headings,
-input, full A/D rotations, seat/scale preservation and safe exits. The separate
+`check.gd` covers the original 16 platform locations from four incoming
+headings, actual keyboard input, full A/D rotations with self-righting under
+thrust, seat/scale preservation and safe exits. The separate
 `free_landing_check.gd` exercises previously unregistered generated roofs, casino
-roofs and low-city decor, narrow hover berths, direct W/E takeoff, supported walking,
-visibility/rebuild changes and full-pitch world collisions (81 assertions):
+roofs and low-city decor, narrow hover berths, direct W/E takeoff, supported
+walking, visibility/rebuild changes and pitched world collisions:
 
 ```sh
 "$GODOT" --headless --path . --script res://openworld/speeder/free_landing_check.gd -- --scene=openworld --no-hud --buildings-watch=0 --dropin-actors=0
 ```
 
-The native `speeder/tools/pitch_check.gd` checks unrestricted steering, vertical
-speed at the full 350 km/h setting, continuous loops, camera framing and full-orientation hull collision. The
-workshop regression remains in `speeder/tools/flight_check.gd` (59 assertions); the
-pitch check passes 84 assertions including continuous loop sweeps.
-`speeder/tools/speed_check.gd` passes 34 assertions for captured wheel input, range
-limits, precise low-speed control, smooth deceleration, high-speed collision and
-actual HUD speed while blocked. `speeder/tools/camera_check.gd` passes 72 assertions
-for 350 km/h tracking and curves at 30/60/144 Hz, cockpit eye/roll alignment, input,
-view restoration, and direct/grazing camera collisions. `speeder/tools/lookaround_check.gd`
-passes 83 assertions for thresholded bank follow, continuous rolls, held-RMB input,
-aim isolation, keyboard flight during free look, view return and cancellation on
-pause/focus/boarding transitions. The three bank/free-look city renders contain no
-opaque back-face pixels with the vehicle's inside check enabled.
-`speeder/tools/dynamics_check.gd` adds 199 checks for speed-dependent turning,
-hover recovery at 30/60/144 Hz, combined loop/roll poses without camera tipping,
-stable horizontal course, collision-limited authority, mouse axes at intermediate
-speed, parking yaw/strafe and the berth handoff. Manual stationary pitch/roll,
-Space-held manoeuvres, target catch-up, slow flight, blocked-rotation timeout and
-idle/reset/free-look behaviour are included. The city recovery capture brakes
-from 125 km/h, 35 degrees pitch and 140 degrees bank to a stationary upright hover;
-the camera also levels and the subsequent berth handoff preserves that orientation.
-`speeder/tools/steering_check.gd` adds 78 assertions for stiffness at 125/250/350 km/h,
-physical turn rates, bounded/reversed aim, changing speed without new input,
-30/60/144 Hz, banked and vertical camera axes, and unaffected RMB free look.
-The final city turn reaches 349.5 km/h with a 350 km/h limit, 12.6 degrees of
-visible bank, 5.4 degrees of target lead and zero camera-focus lag. Both chase and
-cockpit renders have zero magenta opaque vehicle back-face pixels and no errors.
-The manual-hover city capture holds Space at 0 km/h and pitches the nose to
-64 degrees without translation. After steering is released, both body and camera
-return upright at the same position. Both views have zero magenta opaque vehicle
-back-face pixels and no script errors. See [manual hover](reference/manual_hover.png).
-Physics setup copies
-28 meshes (~683k triangles), taking about one second after city generation on the test Mac.
+The latter also verifies that the city inherits the exact scene-1 controller,
+retains A/D on the first ground-takeoff tick, and completes full rolls followed
+by upright body/camera recovery under W at 125 and 350 km/h. The pitched-collision
+cases use active input at the current 50-degree descent limit at 125 and 350 km/h,
+checking hull clearance throughout the descent and after ground contact.
+Minimum measured clearance is 0.02499 m at both speeds, with no final hull overlap.
+The sandboxed macOS headless run logs an unrelated system-certificate lookup error;
+all assertions pass and there are no script errors. The native run has no errors or warnings.
+
+The shared controller passed 192 native checks in `speeder/tools/upright_check.gd`
+before promotion to the city: both-direction rolls, recovery from exactly upside
+down, active-input spring force, pitch recovery under thrust, bounded speed,
+quick reversals, camera/RMB/cockpit axes, collisions and 30/60/144 Hz.
+Full-orientation comparison suites in `speeder/tools/` remain available with
+`--classic-flight`; see `speeder/README.md` for their scope.
+
+City Forward+ captures show a complete roll followed by upright recovery at the
+same position: 500 degrees of roll, zero pivot drift, no more than 44.7 degrees of
+relative camera bank, then fully upright body and camera. Chase, cockpit and
+recovered frames contain zero magenta opaque vehicle back-face pixels; the
+native capture log contains no errors or warnings.
+Physics setup copies 28 meshes (~683k triangles), taking about one second after
+city generation on the test Mac.
 
 Entry and exit still switch between standing and seated poses; a climbing animation
-is not part of this test. Hover assistance and speed-dependent angular control are a game flight model; aerodynamic lift and stall simulation are outside this test.
+is not part of this test. The flight model uses fictional repulsor stabilisation.

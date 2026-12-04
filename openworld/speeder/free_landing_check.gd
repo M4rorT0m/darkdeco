@@ -5,6 +5,7 @@ extends SceneTree
 
 const Sim = preload("res://scripts/sim.gd")
 const Vehicle = preload("res://speeder/actors/vehicle.gd")
+const Roadster = preload("res://speeder/actors/roadster.gd")
 const Plan = preload("res://openworld/plan.gd")
 const DT := 1.0 / 60.0
 var main: Node
@@ -28,10 +29,10 @@ func check(ok: bool, label: String) -> void:
 		print("PASS: ", label)
 
 
-func tick(frames: int, command := Vector3.ZERO) -> void:
+func tick(frames: int, command := Vector3.ZERO, brake := false, roll_input := 0.0) -> void:
 	for i in frames:
 		await physics_frame
-		vehicle.advance(DT, command, false)
+		vehicle.advance(DT, command, brake, roll_input)
 
 
 func run() -> void:
@@ -56,9 +57,12 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(vehicle.is_walking(), "spawn on foot beside MERIDIAN speeder")
+	check(vehicle.get_script().get_base_script() == Roadster and vehicle.upright_flight(),
+		"city inherits the exact scene-1 self-righting flight controller")
 	check(vehicle.pilot.walker.collision_mask == 5, "MERIDIAN retains its authored walking navigation")
 	await _check_direct_start(Vector3(0, 1, 0), "E climb")
 	await _check_direct_start(Vector3(0, 0, 1), "W forward")
+	await _check_city_roll_recovery()
 
 	var generated: MeshInstance3D = city._build.get_node("surfaces")
 	var decor: MeshInstance3D = city._build.get_node("decor/surfaces")
@@ -102,10 +106,41 @@ func _check_direct_start(command: Vector3, label: String) -> void:
 	check(vehicle.state == Vehicle.State.Docked and vehicle.global_position.is_equal_approx(start), label + ": neutral controls keep parking position")
 	vehicle.begin_undock()
 	check(vehicle.state == Vehicle.State.Docked and vehicle._route.is_empty(), label + ": ground parking does not start an undock route")
-	await tick(1, command)
+	await tick(1, command, false, 1.0)
 	check(vehicle.state == Vehicle.State.Flight, label + ": one thrust frame starts direct flight")
 	check(vehicle._route.is_empty() and vehicle.global_position.distance_to(start) < 0.1, label + ": no automatic lift, glide or departure teleport")
 	check(vehicle.velocity.length() > 0.0, label + ": thrust produces immediate movement")
+	check(vehicle.roll.rate < 0.0, label + ": held A/D reaches the first direct-takeoff physics tick")
+
+
+func _check_city_roll_recovery() -> void:
+	# Use real city physics well above the architecture, so only the world's
+	# controller dispatch is under test; detailed tuning is covered in scene 1.
+	var rig: Node = main.rig.controller
+	for kmh in [125.0, 350.0]:
+		_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(int(kmh))
+		vehicle.velocity = Vector3(0, 0, -kmh / 3.6)
+		await tick(3, Vector3(0, 0, 1))
+		var turned := 0.0
+		var direction := 1.0 if kmh == 125.0 else -1.0
+		for i in 600:
+			var before: float = vehicle.roll.angle
+			await tick(1, Vector3(0, 0, 1), false, direction)
+			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
+			if absf(turned) > TAU + PI / 2.0:
+				break
+		check(-turned * direction > TAU + PI / 2.0, "city permits a full roll and side-on release at %.0f km/h" % kmh)
+		check(absf(vehicle.roll.angle) > 1.4, "release begins with a visibly tilted world vehicle")
+		await tick(360, Vector3(0, 0, 1))
+		rig._update_view(DT)
+		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999,
+			"city restores upright attitude while W remains held at %.0f km/h" % kmh)
+		check(vehicle.maneuver_speed() * 3.6 > kmh - 1.0,
+			"city recovery preserves powered forward flight at %.0f km/h" % kmh)
+		check(rig.camera.global_basis.y.dot(Vector3.UP) > .999,
+			"city chase camera settles upright with the body at %.0f km/h" % kmh)
+	vehicle.speed_limit_index = 7
 
 
 func _place_flight(at: Vector3, yaw: float) -> void:
@@ -248,23 +283,42 @@ func _check_hover_berth() -> void:
 
 
 func _check_vertical_collision() -> void:
-	# A remote point on the real generated ground avoids unrelated towers. The new
-	# pitch-cap removal still has to retain collision for a nose-down hull.
-	_place_flight(Vector3(10000.0, Plan.ground_y() + 24.0, 0.0), 0.0)
-	vehicle.aim_pitch = -PI / 2.0
-	await tick(180)
-	check((-vehicle._flight_frame.z).dot(Vector3.DOWN) > 0.999, "world ship can aim vertically downward")
-	var collided := false
-	for i in 180:
-		await tick(1, Vector3(0, 0, 1))
-		collided = collided or vehicle.get_slide_collision_count() > 0
-	check(collided, "vertical forward flight hits actual world ground")
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = vehicle.hull_shape.shape
-	query.transform = vehicle.hull_shape.global_transform
-	query.collision_mask = 8
-	query.exclude = [vehicle.get_rid()]
-	check(root.world_3d.direct_space_state.intersect_shape(query, 1).is_empty(), "pitched hull does not penetrate the world floor")
+	# The shared roadster profile limits downward pitch and relaxes it when idle.
+	# Continuously command a descent into the real floor rather than injecting an
+	# obsolete -90-degree target and waiting for it to stay there.
+	for kmh in [125.0, 350.0]:
+		_place_flight(Vector3(10000.0, Plan.ground_y() + 120.0, 0.0), 0.0)
+		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(int(kmh))
+		vehicle.velocity = Vector3(0, 0, -kmh / 3.6)
+		check(is_equal_approx(vehicle.minimum_height(), Plan.ground_y() + Vehicle.HOVER_HEIGHT),
+			"level city hull keeps its original ground hover height")
+		var reached_floor := false
+		var max_down := 0.0
+		var min_clearance := INF
+		for i in 480:
+			vehicle.steer_mouse(Vector2(0, 400))
+			await tick(1, Vector3(0, 0, 1))
+			max_down = maxf(max_down, (-vehicle._flight_frame.z).dot(Vector3.DOWN))
+			var hull: CylinderShape3D = vehicle.hull_shape.shape
+			var pose: Transform3D = vehicle.hull_shape.global_transform
+			var half_y := hull.height * .5 * absf(pose.basis.y.y) + hull.radius * Vector2(pose.basis.x.y, pose.basis.z.y).length()
+			var clearance := pose.origin.y - half_y - Plan.ground_y()
+			min_clearance = minf(min_clearance, clearance)
+			reached_floor = reached_floor or (clearance <= vehicle.safe_margin + .001 and vehicle.velocity.y >= -.0001)
+		check(max_down > sin(deg_to_rad(40)) and max_down <= sin(Roadster.PITCH_DOWN) + .001,
+			"city uses scene-1 nose-down envelope at %.0f km/h" % kmh)
+		check(reached_floor, "pitched descent reaches floor clearance and stops sinking at %.0f km/h" % kmh)
+		check(min_clearance >= vehicle.safe_margin - .001,
+			"pitched hull stays above floor throughout descent at %.0f km/h" % kmh)
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = vehicle.hull_shape.shape
+		query.transform = vehicle.hull_shape.global_transform
+		query.collision_mask = 8
+		query.exclude = [vehicle.get_rid()]
+		check(root.world_3d.direct_space_state.intersect_shape(query, 1).is_empty(),
+			"pitched hull does not penetrate the world floor at %.0f km/h" % kmh)
+		print("DESCENT %.0f km/h minimum floor clearance %.5f m" % [kmh, min_clearance])
+	vehicle.speed_limit_index = 7
 
 
 func _check_removed_berth(source: MeshInstance3D) -> void:

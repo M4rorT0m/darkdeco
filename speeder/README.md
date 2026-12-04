@@ -11,10 +11,10 @@ and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 
 ## Self-righting flight trial (scene 1)
 
-Scene 1 now tests an agile open passenger craft with full axial rolls and a
-continuous self-righting spring. Scene 7 retains the previous
-full-orientation flight model until this trial is approved. `--classic-flight`
-selects that earlier controller in the workshop for comparison and regression checks.
+Scenes 1 and 7 use the same agile flight controller with full axial rolls and a
+continuous self-righting spring. The city subclass adds landing and ground starts;
+all flight tuning is inherited unchanged. `--classic-flight` selects the earlier
+controller in either scene for comparison and regression checks.
 
 ## Playtest controls
 
@@ -199,7 +199,8 @@ and reuses the casino's seated coat drape and arm reach. `set_rear_light(on)` re
 
 The self-righting trial is implemented by `actors/roadster.gd`, which inherits the
 boarding, collision hull, driver and speed selection from `actors/vehicle.gd`.
-The city still instantiates the base controller directly.
+The city vehicle inherits this controller directly and adds its surface-landing
+and ground-start behaviour.
 
 The prototype stays inside `speeder/`. The shared registry and scene documentation
 only identify the new scene and its controls. Collision layers: world/rails 1,
@@ -234,7 +235,7 @@ magenta opaque vehicle back-face pixels and no script errors or warnings.
 
 The earlier full-orientation suites below require `--classic-flight` when using
 scene 1. The bank/free-look suite was rerun in that comparison mode: 83 checks
-passed with the new profile selection and shared camera/HUD interface. They describe the comparison profile that scene 7 continues to use.
+passed with the new profile selection and shared camera/HUD interface. They describe the optional comparison profile, not the current default flight model.
 
 
 `speeder/tools/flight_check.gd` instantiates the real scene and runs 59 checks:

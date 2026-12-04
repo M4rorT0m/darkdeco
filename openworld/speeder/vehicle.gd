@@ -1,4 +1,4 @@
-extends "res://speeder/actors/vehicle.gd"
+extends "res://speeder/actors/roadster.gd"
 ## Land on real nearby surfaces instead of a fixed whitelist. Deck parking takes off
 ## directly; only a hover berth alongside an edge uses a departure manoeuvre.
 const Plan = preload("res://openworld/plan.gd")
@@ -81,7 +81,7 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> 
 		State.Docked, State.Walking:
 			if state == State.Docked and is_ground_parked() and not brake and command.length_squared() > 0.0:
 				_start_ground_flight()
-				_fly(delta, command, false)
+				_fly(delta, command, false, roll_input)
 				_update_visual(delta)
 				return
 			velocity = Vector3.ZERO
@@ -96,7 +96,17 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> 
 	_update_visual(delta)
 
 func minimum_height() -> float:
-	return Plan.ground_y() + HOVER_HEIGHT
+	var floor_y := Plan.ground_y() + HOVER_HEIGHT
+	if is_instance_valid(hull_shape) and hull_shape.shape is CylinderShape3D:
+		# The city's very large floor triangles can leave a pitched cylinder partly
+		# penetrating after a slide. Keep its actual lower edge above that floor;
+		# the existing hover height still applies when the hull is level.
+		var hull: CylinderShape3D = hull_shape.shape
+		var frame := hull_shape.global_basis
+		var extent_y := hull.height * .5 * absf(frame.y.y) + hull.radius * Vector2(frame.x.y, frame.z.y).length()
+		var center_y := hull_shape.global_position.y - global_position.y
+		floor_y = maxf(floor_y, Plan.ground_y() + extent_y - center_y + safe_margin)
+	return floor_y
 
 func interact() -> void:
 	match state:
@@ -336,7 +346,7 @@ func status_text() -> String:
 		State.Docked: return "GEPARKT · " + String(berth["label"])
 		State.Docking: return ("LANDEN · " if is_ground_parked() else "ANLEGEN · ") + String(berth["label"])
 		State.Undocking: return "ABLEGEN"
-	return "FREIER FLUG" if velocity.length() > 0.3 else "SCHWEBEN"
+	return super.status_text()
 
 func prompt_text() -> String:
 	match state:

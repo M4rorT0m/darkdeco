@@ -202,8 +202,11 @@ func _check_full_roll() -> void:
 	await tick(180, Vector3(0, 0, 1))
 	var held: float = vehicle.roll.angle
 	await tick(120, Vector3(0, 0, 1))
-	check(absf(wrapf(vehicle.roll.angle - held, -PI, PI)) < .00001, "released roll holds its angle at flying speed")
-	check(absf(held) > .1, "fast flight retains deliberate bank")
+	if vehicle.upright_flight():
+		check(absf(held) < .02 and absf(vehicle.roll.angle) < .005, "released roll recovers upright at flying speed")
+	else:
+		check(absf(wrapf(vehicle.roll.angle - held, -PI, PI)) < .00001, "classic released roll holds its angle at flying speed")
+		check(absf(held) > .1, "classic fast flight retains deliberate bank")
 	check(vehicle.driver.transform.is_equal_approx(seated_transform), "driver stays fitted to the rolling assembly")
 	check(vehicle.driver.global_basis.get_scale().is_equal_approx(Vector3.ONE), "rolling does not scale the driver")
 	var camera := root.get_camera_3d()

@@ -42,3 +42,11 @@ func setup(world, opts: Dictionary) -> void:
 	add_child(vehicle)
 	vehicle.registry = berths
 	vehicle.setup(world, opts)
+	# A start pad without authored walk colliders (--yard-start) only has the
+	# collision service's copies, which the physics space sees from its next step; the exit check
+	# at setup then finds no floor. Retry the spawn once the space has them.
+	if opts.has("yard-start") and not opts.has("start-docked") and not opts.has("start-flight"):
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if is_instance_valid(vehicle) and not vehicle.is_walking():
+			vehicle.reset_at_dock()

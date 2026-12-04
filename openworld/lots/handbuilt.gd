@@ -57,11 +57,21 @@ const BUILDINGS := [
 	{"name": "store", "scene": "res://station/scene.gd", "lot": "F4", "front": "north"},
 	{"name": "valmont", "scene": "res://valmont/scene.gd", "lot": "E2", "front": "south"},
 	{"name": "plaza", "scene": "res://plaza/scene.gd", "lot": "E3", "front": "south"},
+	# the Mail Yard, off the grid west of the city (see YARD_*). tone 1.0: it stands in the clearer
+	# outskirts air (Plan.outskirts), which no longer lifts its dark colours the way the city fog
+	# does (TONE 0.7 made it too dark there)
+	{"name": "mailyard", "scene": "res://mailyard/scene.gd", "at": YARD_AT, "front": "south", "tone": 1.0},
 	# a movable building (keys O / P) adds "lots": [...] (where it may stand; "lot" is where it starts)
 ]
 const FRONT_ORDER := ["south", "west", "north", "east"]
 const LOT_KEY := KEY_O      ## movable buildings: next lot
 const FRONT_KEY := KEY_P    ## movable buildings: turn the front a quarter turn
+## The Mail Yard stands outside the grid, its east wall (yard x 585) YARD_GAP m west of the
+## city's west edge (Plan.X0 = -585), shifted north so its rail viaduct (yard d -110) runs along
+## the main canyon's centre line (world d 0). Its rail viaduct and tube trunk A run the whole gap
+## (mailyard/plan.gd link_main_len(), set through the Engine meta below). --mailyard=0: no yard.
+const YARD_GAP := 2500.0
+const YARD_AT := Vector3(Plan.X0 - YARD_GAP - 585.0, 0.0, -110.0)   ## world z = -d, d = +110
 const BUILDING_TEST_AT := Vector3(-150.0, 0.0, 0.0)   ## main canyon at the C|D crossing (x, y, z)
 
 const REGION_DIR := "res://cornertest/regions/"
@@ -98,6 +108,7 @@ static func claim_lots(opts: Dictionary) -> void:
 
 
 func setup(mats: Dictionary, _registry: Dictionary, opts: Dictionary) -> void:
+	Engine.set_meta("mailyard_link_main", YARD_GAP)   # the yard's viaduct reaches the city
 	var list: Array = BUILDINGS.duplicate()
 	if opts.has("buildings-test"):
 		list.append({"name": "watchtest", "scene": String(opts["buildings-test"]), "at": BUILDING_TEST_AT, "front": "south"})

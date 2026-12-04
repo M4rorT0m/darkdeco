@@ -66,6 +66,10 @@ static func emit(ctx: Dictionary) -> void:
 static func _tower(b, rng: RandomNumberGenerator, pos: Vector2, w: float, wd: float, gy: float, top: float, H: float, p: Array) -> void:
 	# world: x = pos.x, d = pos.y
 	var f := [pos.x - w * 0.5, pos.x + w * 0.5, pos.y - wd * 0.5, pos.y + wd * 0.5]
+	var fr := Rect2(f[0], f[2], w, wd)
+	for k: Rect2 in Plan.FAR_KEEP_CLEAR:   # the Mail Yard and its corridor stay clear
+		if k.intersects(fr):
+			return
 	var tip := top > H
 	var parts := DK.tower(b, rng, f, gy, top, {"pal": p, "tip": tip, "spire_p": 0.7, "setback_p": 0.85, "tiers_min": 2})
 	stats["towers"] += 1

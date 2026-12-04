@@ -16,6 +16,11 @@ const PressHall = preload("res://press/regions/hall.gd")
 const Model = preload("res://speeder/model.gd")
 const HOVER_HEIGHT := 0.72 * Model.SCALE
 const HOME_ID := "meridian_plaza"
+## --yard-start makes the Mail Yard's visitor pad the home (start and R reset).
+const YARD_ID := "mailyard_pad"
+const YARD_PAD := Vector2(480.0, -20.0)   ## = mailyard/plan.gd PAD_C (x, d)
+const YARD_PAD_HALF := 14.0               ## a square inside the 40 m octagon
+const YARD_PAD_UP := 0.5                  ## = mailyard/plan.gd PAD_H
 const HULL_MIN_X := -2.95
 const HULL_MAX_X := 3.65
 const HULL_HALF_Z := 1.25
@@ -27,10 +32,13 @@ var berths: Array[Dictionary] = []
 var city: Node3D
 var _poll := 0.0
 var _fingerprint := ""
+var _home_id := HOME_ID
 
 
 func setup(_world, _opts: Dictionary) -> void:
 	add_to_group("speeder_berths")
+	if _opts.has("yard-start"):
+		_home_id = YARD_ID
 	city = get_tree().get_first_node_in_group("openworld_city") as Node3D
 	if city == null:
 		return
@@ -86,6 +94,16 @@ func rebuild() -> void:
 		var normal := (press.global_basis * Vector3.RIGHT).normalized()
 		_add("courier_service", "THE COURIER · Ladesteg", point, press.global_rotation.y, normal,
 			rectangle, point.y - HOVER_HEIGHT, "press/regions/hall.gd")
+	var yard := _building("mailyard")
+	if yard != null:
+		var y := Plan.layer_y(1) + YARD_PAD_UP   # the yard's deck is L2 (mailyard/plan.gd deck_y)
+		var point := yard.to_global(Vector3(YARD_PAD.x, y + HOVER_HEIGHT, -YARD_PAD.y))
+		var rectangle := _world_rect(yard, Rect2(YARD_PAD.x - YARD_PAD_HALF, -YARD_PAD.y - YARD_PAD_HALF,
+			2.0 * YARD_PAD_HALF, 2.0 * YARD_PAD_HALF))
+		var normal := (yard.global_basis * Vector3.BACK).normalized()
+		# nose toward the HQ (north-north-west of the pad): forward = (-sin h, 0, -cos h)
+		_add(YARD_ID, "MAIL YARD · Besucherplatz", point, yard.global_rotation.y + 0.38, normal, rectangle, point.y - HOVER_HEIGHT,
+			"mailyard/regions/hq.gd")
 	for dock: Dictionary in Decks.layout.get("docks", []):
 		var rect: Rect2 = dock["rect"]  # generator plan uses (x, north-depth), world z=-depth
 		var centre := rect.get_center()
@@ -107,7 +125,9 @@ func rebuild() -> void:
 
 
 func home() -> Dictionary:
-	var result := by_id(HOME_ID)
+	var result := by_id(_home_id)
+	if result.is_empty():
+		result = by_id(HOME_ID)
 	return result if not result.is_empty() else (berths[0] if not berths.is_empty() else {})
 
 
@@ -186,7 +206,7 @@ func _building(bname: String) -> Node3D:
 
 func _building_fingerprint() -> String:
 	var value := ""
-	for bname in ["store", "casino", "press"]:
+	for bname in ["store", "casino", "press", "mailyard"]:
 		var building := _building(bname)
 		if building == null:
 			value += bname + ":none;"

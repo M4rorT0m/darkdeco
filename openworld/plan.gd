@@ -56,6 +56,12 @@ const TOWER_KEEP_CLEAR := [Rect2(190.0, -46.0, 70.0, 92.0)]
 
 
 ## True when a free canyon tower's footprint [x0, x1, d0, d1] touches a TOWER_KEEP_CLEAR rectangle.
+## The far skyline (gen/backdrop_far.gd) leaves these (x, d) rects empty: the
+## Mail Yard west of the city (openworld/lots/handbuilt.gd YARD_AT) with its short link stubs, and
+## the corridor of its rail viaduct / tube trunk A from there to the outer city's edge.
+const FAR_KEEP_CLEAR := [Rect2(-4315.0, -380.0, 1715.0, 1280.0), Rect2(-2600.0, -120.0, 1200.0, 240.0)]
+
+
 static func tower_keep_clear(f: Array) -> bool:
 	var r := Rect2(float(f[0]), float(f[2]), float(f[1]) - float(f[0]), float(f[3]) - float(f[2]))
 	for k: Rect2 in TOWER_KEEP_CLEAR:
@@ -131,10 +137,16 @@ const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ## (m), cloud_density = extinction per m inside the cloud (opacity), --ow-perf prints the GPU time.
 ## base_density and below_* (haze below the viewer: extra density, offset under the eye, ramp)
 ## default to openworld/look_params.gd FOG (the hand-built lots pre-compensate against those).
+## OUTSKIRTS (gen/haze.gd set_outskirts, every frame from the camera, outskirts()): the open
+## places outside the grid get clearer air. t = 0 inside the grid and up to out_near m outside its
+## rectangle (exactly the city values), smoothstep to t = 1 at out_far m; at t = 1 the base density
+## is x out_density, the below-the-viewer density x out_below and the fog cap out_max.
+## --ow-out_density=1 --ow-out_below=1 --ow-out_max=0.7 = the city's fog everywhere (old look).
 static var tune := {"layer_gap": 80.0, "depth": 450.0, "veil_up": 180.0, "decor": 0, "bank_density": 0.03, "bank_half": 200.0, "bank_soft": 190.0,
 		"base_density": float(LookParams.FOG["density"]), "below_density": (LookParams.FOG["below"] as Vector4).x,
 		"below_off": (LookParams.FOG["below"] as Vector4).y, "below_ramp": (LookParams.FOG["below"] as Vector4).z, "seed": 1, "labels": true, "dump": false,
-		"clouds": false, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false}
+		"clouds": false, "cloud_cover": 0.55, "cloud_height": 45.0, "cloud_scale": 260.0, "cloud_density": 0.02, "perf": false,
+		"out_density": 0.4, "out_below": 0.2, "out_max": 0.6, "out_near": 250.0, "out_far": 1000.0}
 static var _inited := false
 
 
@@ -167,6 +179,19 @@ static func city_rect() -> Rect2:
 	var w := COLS * LOT + (COLS - 1) * SIDE
 	var h := ROWS * LOT + (ROWS - 2) * SIDE + MAIN
 	return Rect2(X0, -D_TOP, w, h)
+
+
+## Outskirts factor of a world position (only x and z count): 0 inside the grid and up to
+## tune.out_near m outside city_rect(), smoothstep to 1 at tune.out_far m outside it.
+static func outskirts(p: Vector3) -> float:
+	var r := city_rect()
+	var d := -p.z
+	var dx := maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0)
+	var dd := maxf(maxf(r.position.y - d, d - r.end.y), 0.0)
+	var out := Vector2(dx, dd).length()
+	var n := float(tune["out_near"])
+	var f := maxf(float(tune["out_far"]), n + 1.0)
+	return smoothstep(n, f, out)
 
 
 ## position = (x_min, d_min), size = (LOT, LOT). Valid outside the grid too (same pitch;

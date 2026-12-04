@@ -103,14 +103,14 @@ def views(gap, depth):
         ("front_step", (-(W * 0.5 - U0) * 45.0 / F, layer_y(3, gap) + 14.0, HALF_A + 12.0 + 33.0, 0, 15), "front: the doorstep from above the parapet, 45 m south, L4 + 14, lens down"),
         # the foot (foot.gd), added by the foot agent
         ("foot_north", pose_for((0, layer_y(0, gap) + 62, 0), 180, HALF_FOOT + 200), "foot: sally port + autopsy window, ~200 m north"),
-        ("foot_west", pose_for((0, layer_y(0, gap) + 62, 0), 90, HALF_FOOT + 200), "foot: coroner's dock + cell slits, from the west"),
-        ("foot_east", pose_for((0, layer_y(0, gap) + 62, 0), -90, HALF_FOOT + 200), "foot: prisoner bridge stub + cell slits, from the east"),
+        ("foot_west", pose_for((-72, layer_y(0, gap) + 50, 0), 8, 110, centre=False), "foot: the west canyon from its south portal (coroner's dock, cell slits; the motor pool on the left)"),
+        ("foot_east", pose_for((72, layer_y(0, gap) + 70, 0), -8, 110, centre=False), "foot: the east canyon from its south portal (prisoner bridge, cell slits; the holding house on the right)"),
         ("foot_yards", pose_for((0, body0 + 30, 0), 225, 330)[:1] + (body0 + 190,) + pose_for((0, body0 + 30, 0), 225, 330)[2:4] + (28,), "foot: podium roof and corner yards from the north-east, above"),
         ("foot_root_s", pose_for((0, layer_y(0, gap) - 110, 0), 0, HALF_FOOT + 280), "foot: the root's south face (plant), ~280 m"),
         ("foot_root_e", pose_for((0, layer_y(0, gap) - 110, 0), -60, HALF_FOOT + 280), "foot: the root's south and east faces, ~280 m"),
         ("foot_root_nw", pose_for((0, layer_y(0, gap) - 110, 0), 135, HALF_FOOT + 280), "foot: the root's north and west faces, ~280 m"),
         ("foot_apron", pose_for((6, layer_y(0, gap) + 4, HALF_FOOT + 4), 205, 45), "foot: the sally port apron close, ~70 m"),
-        ("foot_dock", pose_for((-HALF_FOOT, layer_y(0, gap) + 6, 0), 110, 60), "foot: the coroner's dock close, ~60 m"),
+        ("foot_dock", pose_for((-74, layer_y(0, gap) + 8, 0), 12, 50, centre=False), "foot: the coroner's dock from inside the covered street, ~50 m"),
         # the depot's west flank, THE MOTOR POOL (depot_w.gd), added by the depot_w agent
         ("depot_w_south", pose_for((-150, layer_y(2, gap) - 20, 0), 0, 420), "depot_w: the motor pool from the south, ~420 m"),
         ("depot_w_corner", pose_for((-150, layer_y(2, gap) - 20, 0), 45, 460), "depot_w: from the south-west, 45 deg"),

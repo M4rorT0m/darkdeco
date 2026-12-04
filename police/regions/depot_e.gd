@@ -5,7 +5,8 @@ extends RefCounted
 ## Axes: x east, d north (world z = -d), y up. The front is the SOUTH face (world +z).
 ##
 ## FORM (x = distance from the axis; this flank is all x > 0)
-##   ROOT      x 90..210, ground .. L1: blind, three square ducts and one outfall on the east face.
+##   ROOT      x 90..210, ground .. L1: blind and plain (the ducts and outfall of _root_plant() on
+##             the east face are switched off: a viaduct of the open world lands on that wall).
 ##   LOCK-UP   x 90..210, L1 .. L3 (the plinth): blind stone, the cell slits in groups of five with
 ##             one hood and one sill slab per group, in long horizontal RANKS (south one, east two,
 ##             north one, canyon face one); two shadow joints (L1, L2).
@@ -161,7 +162,9 @@ func build(p_b) -> void:
 	_yard()
 	_l3_roof()
 	_terrace()
-	_root_plant()
+	# _root_plant() is not built: in the open world (lots H1-H3, front west) this flank's outer end
+	# stands on the main canyon and a city viaduct lands on it about 77 m below L1, so the end wall
+	# stays one plain closed face at x = DEPOT_X1 from the ground up to L1.
 
 
 # ---------------------------------------------------------------------------------------------
@@ -790,7 +793,8 @@ static func _t(side: String) -> Vector3:
 
 
 ## The colour of a face point: the shared stone (DEEP looking up / down) plus the painted light.
-func _col(p: Vector3, n: Vector3, kind: int) -> Color:
+## ss: the sources to shade with (null = all of them).
+func _col(p: Vector3, n: Vector3, kind: int, ss = null) -> Color:
 	var c: Color
 	if kind == K_RAIL:
 		var nh := Vector3(n.x, 0.0, n.z)
@@ -815,50 +819,95 @@ func _col(p: Vector3, n: Vector3, kind: int) -> Color:
 				c = Plan.stone_col(Plan.PIER, p, n).lerp(Plan.EDGE, 0.22)
 			_:
 				c = Plan.stone_col(Plan.wall_base(n), p, n)
-	return Light.lit(c, p, n, srcs)
+	return Light.lit(c, p, n, srcs if ss == null else ss)
 
 
-## The smallest reach of the sources whose light can reach a patch (centre c, radius rad); -1: none.
-func _near(c: Vector3, rad: float) -> float:
-	var best := -1.0
+## The sources whose light can reach a planar patch (centre c, radius rad, normal n), tested
+## against each source's rectangle as Light.k_at measures it; conservative, so shading a patch
+## with this list equals shading it with all sources. Returns [list, fine]: fine = the smallest
+## reach among the sources within CUT_A reaches (where the falloff needs a fine grid), -1 if none.
+func _reach(c: Vector3, rad: float, n: Vector3) -> Array:
+	var list: Array = []
+	var fine := -1.0
 	for s: Dictionary in srcs:
 		var r: float = s["r"]
-		var ext: float = (s["u"] as Vector3).length() + (s["v"] as Vector3).length()
-		if ((s["c"] as Vector3) - c).length() < rad + ext + Light.CUT_B * r:
-			best = r if best < 0.0 else minf(best, r)
-	return best
+		var sc: Vector3 = s["c"]
+		var hu: Vector3 = s["u"]
+		var hv: Vector3 = s["v"]
+		var lu := hu.length()
+		var lv := hv.length()
+		var ext := lu + lv
+		var dist := (sc - c).length()
+		if dist >= rad + ext + Light.CUT_B * r:
+			continue
+		if (c - sc).dot(s["n"] as Vector3) < -rad:
+			continue     # the whole patch lies behind the source's plane
+		if (sc - c).dot(n) + ext < -Light.WRAP * (dist + rad + ext):
+			continue     # the source lies behind the patch's plane: no point of it faces the light
+		var q := sc
+		if lu > 1e-6:
+			q += hu / lu * clampf((c - sc).dot(hu / lu), -lu, lu)
+		if lv > 1e-6:
+			q += hv / lv * clampf((c - sc).dot(hv / lv), -lv, lv)
+		var dq := (q - c).length() - rad
+		if dq >= Light.CUT_B * r:
+			continue
+		list.append(s)
+		if dq < Light.CUT_A * r:
+			fine = r if fine < 0.0 else minf(fine, r)
+	return [list, fine]
 
 
-## A planar quad p00 p10 p11 p01, split in pieces of at most 24 m, each subdivided finely where
-## a light source reaches it.
+const GRID_PIECE := 8.0   ## a face is cut in pieces of at most this size ...
+const GRID_SPLIT := 3.0   ## ... and a piece a light reaches is halved again down to this size
+
+
+## A planar quad p00 p10 p11 p01, cut in pieces; only the pieces a light source reaches are
+## subdivided finely, and each piece is shaded with just the sources that reach it.
 func _grid(p00: Vector3, p10: Vector3, p11: Vector3, p01: Vector3, n: Vector3, kind: int) -> void:
 	var lu := maxf((p10 - p00).length(), (p11 - p01).length())
 	var lv := maxf((p01 - p00).length(), (p11 - p10).length())
-	var mu := maxi(1, int(ceil(lu / 24.0)))
-	var mv := maxi(1, int(ceil(lv / 24.0)))
-	var sh := Callable(self, "_col").bind(kind)
+	var mu := maxi(1, int(ceil(lu / GRID_PIECE)))
+	var mv := maxi(1, int(ceil(lv / GRID_PIECE)))
 	for J in mv:
 		for I in mu:
-			var q00 := _bl(p00, p10, p11, p01, float(I) / mu, float(J) / mv)
-			var q10 := _bl(p00, p10, p11, p01, float(I + 1) / mu, float(J) / mv)
-			var q11 := _bl(p00, p10, p11, p01, float(I + 1) / mu, float(J + 1) / mv)
-			var q01 := _bl(p00, p10, p11, p01, float(I) / mu, float(J + 1) / mv)
-			var c := (q00 + q10 + q11 + q01) * 0.25
-			var rad := maxf(maxf((q00 - c).length(), (q10 - c).length()), maxf((q11 - c).length(), (q01 - c).length()))
-			var r := _near(c, rad)
-			var nu := 1
-			var nv := 1
-			if r > 0.0:
-				var cell := clampf(r * 0.3, 0.4, 2.5)
-				nu = clampi(int(ceil(lu / mu / cell)), 1, 64)
-				nv = clampi(int(ceil(lv / mv / cell)), 1, 64)
-			for j in nv:
-				for i in nu:
-					var a := _bl(q00, q10, q11, q01, float(i) / nu, float(j) / nv)
-					var bb := _bl(q00, q10, q11, q01, float(i + 1) / nu, float(j) / nv)
-					var cc := _bl(q00, q10, q11, q01, float(i + 1) / nu, float(j + 1) / nv)
-					var dd := _bl(q00, q10, q11, q01, float(i) / nu, float(j + 1) / nv)
-					b.quad(a, bb, cc, dd, sh, n)
+			_piece(_bl(p00, p10, p11, p01, float(I) / mu, float(J) / mv),
+					_bl(p00, p10, p11, p01, float(I + 1) / mu, float(J) / mv),
+					_bl(p00, p10, p11, p01, float(I + 1) / mu, float(J + 1) / mv),
+					_bl(p00, p10, p11, p01, float(I) / mu, float(J + 1) / mv), n, kind)
+
+
+func _piece(q00: Vector3, q10: Vector3, q11: Vector3, q01: Vector3, n: Vector3, kind: int) -> void:
+	var c := (q00 + q10 + q11 + q01) * 0.25
+	var rad := maxf(maxf((q00 - c).length(), (q10 - c).length()), maxf((q11 - c).length(), (q01 - c).length()))
+	var rr := _reach(c, rad, n)
+	var list: Array = rr[0]
+	var r: float = rr[1]
+	var sh := Callable(self, "_col").bind(kind, list)
+	if r <= 0.0:
+		b.quad(q00, q10, q11, q01, sh, n)
+		return
+	var lu := maxf((q10 - q00).length(), (q11 - q01).length())
+	var lv := maxf((q01 - q00).length(), (q11 - q10).length())
+	var su := 2 if lu > GRID_SPLIT else 1
+	var sv := 2 if lv > GRID_SPLIT else 1
+	if su * sv > 1:
+		for j in sv:
+			for i in su:
+				_piece(_bl(q00, q10, q11, q01, float(i) / su, float(j) / sv),
+						_bl(q00, q10, q11, q01, float(i + 1) / su, float(j) / sv),
+						_bl(q00, q10, q11, q01, float(i + 1) / su, float(j + 1) / sv),
+						_bl(q00, q10, q11, q01, float(i) / su, float(j + 1) / sv), n, kind)
+		return
+	var cell := clampf(r * 0.4, 0.6, 2.5)
+	var nu := clampi(int(ceil(lu / cell)), 1, 64)
+	var nv := clampi(int(ceil(lv / cell)), 1, 64)
+	for j in nv:
+		for i in nu:
+			b.quad(_bl(q00, q10, q11, q01, float(i) / nu, float(j) / nv),
+					_bl(q00, q10, q11, q01, float(i + 1) / nu, float(j) / nv),
+					_bl(q00, q10, q11, q01, float(i + 1) / nu, float(j + 1) / nv),
+					_bl(q00, q10, q11, q01, float(i) / nu, float(j + 1) / nv), sh, n)
 
 
 static func _bl(p00: Vector3, p10: Vector3, p11: Vector3, p01: Vector3, u: float, v: float) -> Vector3:

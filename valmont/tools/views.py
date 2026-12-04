@@ -106,9 +106,19 @@ def views(gap, depth):
         ("statue_45", pose_for((0, layer_y(7, gap) + 49, 19), 45, 70), "the statue from the south-west, ~70 m"),  # top
         ("north_sign", pose_for((0, layer_y(3, gap) + 110, 50), 180, 190), "body: the north cliff with the VALMONT blade, ~190 m"),  # body
         ("ballroom_sw", pose_for((0, layer_y(3, gap) + 40, -20), 35, 120), "body: the ballroom arch and grand terrace from the south-west, ~120 m"),  # body
+        ("side_east", pose_for((38, layer_y(4, gap) + 14, 15), -90, 220), "body: block B's east face, its niche and balcony, ~220 m"),  # body
+        ("side_north", pose_for((0, layer_y(4, gap) + 14, 50), 180, 220), "body: block B's north face, the blade, niches and balconies, ~220 m"),  # body
+        ("roof_ne", pose_for((45, layer_y(3, gap) + 55, 30), -135, 200, 14), "body: the tilted roofs beside and behind block B from the north-east, ~200 m"),  # body
+        ("balc_near", pose_for((40, layer_y(4, gap) + 4, 15), -60, 60), "body: the east balcony from the south-east, ~60 m"),  # body
         ("court_col", pose_for((-45, layer_y(3, gap) + 11, -37), -68, 40), "court: the west colonnade from inside the court, ~40 m"),  # court
         ("court_hall", (-44.65, layer_y(3, gap) + 1.7, 17.0, 180, -12), "court: inside the west colonnade's hall, looking south"),  # court
         ("court_fountain", pose_for((0, layer_y(3, gap) + 5, -41), 18, 30), "court: the fountain, ~30 m"),  # court
+        ("works_s", pose_for((0, layer_y(1, gap) - 120, 0), 0, 356), "works: the root's south face, ~300 m"),  # works
+        ("works_e", pose_for((0, layer_y(1, gap) - 120, 0), -90, 356), "works: the root's east face, ~300 m"),  # works
+        ("works_n", pose_for((0, layer_y(1, gap) - 120, 0), 180, 356), "works: the root's north face, ~300 m"),  # works
+        ("works_w", pose_for((0, layer_y(1, gap) - 120, 0), 90, 356), "works: the root's west face, ~300 m"),  # works
+        ("works_3q", pose_for((0, layer_y(1, gap) - 125, 0), -40, 420), "works: the root's top 250 m from the south-east"),  # works
+        ("works_dock", pose_for((60, layer_y(0, gap) + 4, 0), -62, 42), "works: the service dock on L1, ~42 m"),  # works
     ]
 
 

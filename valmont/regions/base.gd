@@ -13,7 +13,10 @@ extends RefCounted
 ##             under the terrace edge on all four faces a fillet, a 10.5 m relief FRIEZE (nested
 ##             chevrons, a stepped key at each end, on the south a sunburst over the axis) and a
 ##             cornice. The SOUTH face is a slab REVEAL deep in front of the core, the entrance arch
-##             cut through it.
+##             cut through it. EAST / WEST: a blind arch on the axis (EW_ARCH: four stepped rings,
+##             a fan in its head, a dark slot in a stepped frame at its foot) between two colossal
+##             fluted pilasters. NORTH: a blind arcade of three arches (N_ARCH) round the three
+##             window runs. All unlit relief, kept calm (_side_face).
 ##   entrance  south, centred on x 0, floor entry_y(): a round arch ARCH_HW*2 wide and ARCH_H tall
 ##             with N_RINGS nested reveal rings stepping in and back to the glass Plan.DOOR_GLASS
 ##             (clean glowing glass: a transom with a sunburst of bars, a band of door leaves at its
@@ -80,6 +83,9 @@ const CORNER_PROUD := 1.4
 const FLUTE_O := 0.8
 const SOUTH_FLUTES := [[42.8, 46.0]]
 const SIDE_FLUTES := [[1.5, 9.4], [15.6, 23.5], [26.5, 34.4]]
+## blind arches of the side faces: [half widths outer .. field, crowns above entry_y(), proud per ring]
+const EW_ARCH := [[15.0, 13.0, 11.2, 9.6, 8.2], [84.0, 80.5, 77.0, 74.0, 71.0], [2.4, 1.8, 1.2, 0.6]]
+const N_ARCH := [[8.5, 7.2, 6.0, 5.0], [110.0, 108.0, 106.0, 104.0], [1.8, 1.2, 0.6]]
 const PIER_TOP := 30.0       ## pier shafts end this far below grand_y(); two head steps above
 const RUNS := [-25.0, 0.0, 25.0]
 const RUN_W := 1.8
@@ -148,6 +154,7 @@ var RO: Array = []
 var srcs: Array = []
 var lamps: Array = []
 var ups: Array = []
+var cell_y := CELL.y     ## the face grid's y step for _frect (the root's plain faces: only the gradient's stops)
 var up_z := 53.5
 
 
@@ -323,12 +330,16 @@ func _root() -> void:
 	Solid.box(b, r[0], r[1], g, YF, r[2], r[3], Callable(self, "wall_col"))
 	var re := [float(r[3]), float(r[2]), float(r[1]), float(r[0])]
 	var steps := [[3.0, g, YF - 22.0], [2.0, YF - 22.0, YF - 10.0], [1.0, YF - 10.0, YF]]
+	# unlit and plain: cut its faces only at multiples of 1000 m (the gradient's stop at y 0 is one;
+	# the colours are exactly those of a finer grid, the ramp is linear between the stops)
+	cell_y = 1000.0
 	for f in 4:
 		var pos: Array = [[27.0, 34.0]] if f == SOUTH else [[34.0, 41.0]]
 		for pp in pos:
 			for sg in [-1.0, 1.0]:
 				for st in steps:
 					_fbox(f, re[f], sg * float(pp[0]), sg * float(pp[1]), -0.2, st[0], st[1], st[2], _sh(Plan.WALL, 0.0), _sh(WALLC, 0.0), Plan.DEEP, Plan.DEEP)
+	cell_y = CELL.y
 	# the corners: square blocks proud on both faces, stepping back the same way
 	var hx: float = r[1]
 	for sx in [-1.0, 1.0]:
@@ -381,23 +392,165 @@ func _south_slab() -> void:
 	_prism(f, e, slab, -REVEAL, 0.0, _sh(WALLC), slab_col)
 
 
+## A side face (north, east, west): piers with a palmette near each head, flutes, and the face's
+## composition: on east / west one blind arch on the axis (EW_ARCH) with a fan in its head and a
+## dark slot at its foot, flanked by two colossal fluted pilasters; on the north a blind arcade of
+## three arches (N_ARCH) round the three window runs. All unlit relief, kept calm.
 func _side_face(f: int) -> void:
 	var e := _e(f)
 	var g := 0.0
+	var ew := f >= 2
+	var W := _half(f)
+	var arch: Array = EW_ARCH if ew else N_ARCH
+	var crowns: Array = arch[1]
+	var above := YF + float(crowns[0]) + 4.0     # where flutes and piers inside the composition resume
 	for pp in SIDE_PIERS:
 		for sg in [-1.0, 1.0]:
-			_pier(f, e, sg * float(pp[0]), sg * float(pp[1]), pp[2], g)
+			var p0: float = pp[0]
+			var p1: float = pp[1]
+			var y0 := YF
+			if ew and p0 < 12.0:
+				y0 = above
+				_fbox(f, e, sg * (p0 + 1.0), sg * (p1 - 1.0), -0.2, float(pp[2]) - 0.8, y0 - 2.0, y0, _sh(Plan.PIER, g), _sh(WALLC, g), Plan.DEEP, _sh(Plan.DEEP, g))
+			_pier(f, e, sg * p0, sg * p1, pp[2], g, y0)
 	for fl in SIDE_FLUTES:
 		for sg in [-1.0, 1.0]:
-			_fbox(f, e, sg * float(fl[0]), sg * float(fl[1]), -0.2, FLUTE_O, YF, Y1 - FILLET[1], _sh(FLUTE, g), _sh(WALLC, g), Plan.DEEP)
+			var y0 := YF
+			if (ew and float(fl[0]) < 12.0) or not ew:
+				y0 = above
+			_fbox(f, e, sg * float(fl[0]), sg * float(fl[1]), -0.2, FLUTE_O, y0, Y1 - FILLET[1], _sh(FLUTE, g), _sh(WALLC, g), Plan.DEEP, Plan.DEEP if y0 > YF else null)
+	if ew:
+		_blind_arch(f, e, 0.0, arch, g)
+		_slot(f, e, 0.0, g)
+		for sg in [-1.0, 1.0]:
+			_pilaster(f, e, sg * 19.5, g)
+	else:
+		for sc in RUNS:
+			_blind_arch(f, e, sc, arch, g)
+	# the window runs: on east / west the axis run's lower strips are the arch (its slot), on the
+	# north the strips stand in the arches' fields and the top strip gives way to the arch heads
 	var lit: Array = LIT_STRIPS.get(f, [])
 	for ri in RUNS.size():
 		for si in STRIPS.size():
+			if ew and ri == 1 and si < 3:
+				continue
+			if not ew and si == 3:
+				continue
 			var on := false
 			for ls in lit:
 				if int(ls[0]) == ri and int(ls[1]) == si:
 					on = true
-			_strip(f, e, RUNS[ri], YF + float(STRIPS[si][0]), YF + float(STRIPS[si][1]), on)
+			_strip(f, e, RUNS[ri], YF + float(STRIPS[si][0]), YF + float(STRIPS[si][1]), on, ew)
+
+
+## A blind arch centred at sc: arch = [half widths outer .. field, crowns above entry_y() outer ..
+## field, proud of each ring outer .. inner]; the rings step in and back to the wall plane, each
+## with a lighter line on its inner arris; a fan of rays in the field's head.
+func _blind_arch(f: int, e: float, sc: float, arch: Array, g: float) -> void:
+	var hs: Array = arch[0]
+	var cr: Array = arch[1]
+	var pr: Array = arch[2]
+	var n := pr.size()
+	for k in n:
+		var ak: float = hs[k]
+		var ysk: float = YF + float(cr[k]) - ak
+		var ring := _shift(_arch_line(ak, ysk, true), sc)
+		ring.append_array(_shift(_arch_line(hs[k + 1], YF + float(cr[k + 1]) - float(hs[k + 1]), false), sc))
+		var side := _sh(WALLC, g)
+		var intr := _sh(Plan.DEEP, g)
+		var yf := YF
+		var first := k == 0
+		var ring_col := func(n2: Vector2, m: Vector2):
+			if n2.y < -0.7 and absf(m.y - yf) < 0.01:
+				return null
+			var mx := m.x - sc
+			var r_out := absf(mx) if m.y <= ysk else Vector2(mx, m.y - ysk).length()
+			var outer := r_out > ak - 0.05 and (n2.x * mx > 0.0 or (m.y > ysk and n2.dot(Vector2(mx, m.y - ysk)) > 0.0))
+			if outer:
+				return side if first else null
+			if n2.y > 0.7:
+				return Plan.DEEP
+			return intr
+		var o1: float = pr[k]
+		_prism(f, e, ring, -0.2, o1, _sh(_ring_front(mini(2 * k, N_RINGS - 1)), g), ring_col)
+		_edge_line_at(f, e, sc, hs[k + 1], YF + float(cr[k + 1]) - float(hs[k + 1]), o1, _ring_front(mini(2 * k, N_RINGS - 1)))
+	# the fan in the field's head
+	var af: float = hs[n]
+	var ysf := YF + float(cr[n]) - af
+	_fan(f, e, Vector2(sc, ysf), af - 0.7, _sh(RELIEF, g), _relief_edges(g), af * 0.28, 0.5, 9, 12.0, 168.0, 3.6)
+
+
+static func _shift(p: PackedVector2Array, sc: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in p:
+		out.append(Vector2(q.x + sc, q.y))
+	return out
+
+
+## The lighter arris line of _edge_line, for an arch centred at sc, unlit.
+func _edge_line_at(f: int, e: float, sc: float, a: float, ys: float, o: float, base: Color) -> void:
+	var inner := _arch_line(a, ys, true)
+	var l := base.srgb_to_linear()
+	var lifted := Color(l.r * (1.0 + EDGE_LIFT), l.g * (1.0 + EDGE_LIFT), l.b * (1.0 + EDGE_LIFT)).linear_to_srgb()
+	var od := odir(f)
+	var sh := _sh(lifted, 0.0)
+	var oo := o + 0.025
+	for j in inner.size() - 1:
+		var p0: Vector2 = inner[j]
+		var p1: Vector2 = inner[j + 1]
+		if absf(p0.y - YF) < 0.01 and absf(p1.y - YF) < 0.01:
+			continue
+		var q0 := _out_of_arch(p0, a, ys)
+		var q1 := _out_of_arch(p1, a, ys)
+		b.quad(fp(f, e, p0.x + sc, oo, p0.y), fp(f, e, p1.x + sc, oo, p1.y), fp(f, e, q1.x + sc, oo, q1.y), fp(f, e, q0.x + sc, oo, q0.y), sh, od)
+
+
+## A fan of n tapered rays round a raised half disc, centre c, radius r, between angles a0 .. a1
+## (deg), each ray's tip half angle tip (deg); depth: the rays' proud, the disc + 0.4.
+func _fan(f: int, e: float, c: Vector2, r: float, front, ec: Callable, r0: float, depth: float, n: int, a0: float, a1: float, tip: float) -> void:
+	for i in n:
+		var th := deg_to_rad(lerpf(a0, a1, float(i) / float(maxi(n - 1, 1))))
+		var ta := deg_to_rad(tip * 0.45)
+		var tb := deg_to_rad(tip)
+		var rr := maxf(r0 * 1.3, 0.6)
+		var ray := PackedVector2Array([c + _dir(th - ta) * rr, c + _dir(th - tb) * r, c + _dir(th + tb) * r, c + _dir(th + ta) * rr])
+		_prism(f, e, ray, -0.2, depth, front, ec)
+	var disc := PackedVector2Array([c + Vector2(r0, 0.0)])
+	for i in range(1, 12):
+		disc.append(c + _dir(PI * float(i) / 12.0) * r0)
+	disc.append(c + Vector2(-r0, 0.0))
+	_prism(f, e, disc, -0.2, depth + 0.4, front, ec)
+
+
+## The dark slot at the foot of the east / west blind arch: dark glass in a stepped frame.
+func _slot(f: int, e: float, sc: float, g: float) -> void:
+	var od := odir(f)
+	var y0 := YF + 2.0
+	var y1 := YF + 46.0
+	b.quad(fp(f, e, sc - 2.2, 0.05, y0), fp(f, e, sc + 2.2, 0.05, y0), fp(f, e, sc + 2.2, 0.05, y1), fp(f, e, sc - 2.2, 0.05, y1), GLASS_DARK, od)
+	var fr := _sh(Plan.PIER, g)
+	var sd := _sh(WALLC, g)
+	_fbox(f, e, sc - 3.2, sc - 2.2, -0.2, 0.5, YF, y1, fr, sd, Plan.DEEP)
+	_fbox(f, e, sc + 2.2, sc + 3.2, -0.2, 0.5, YF, y1, fr, sd, Plan.DEEP)
+	_fbox(f, e, sc - 3.2, sc + 3.2, -0.2, 0.5, y1, y1 + 1.2, fr, sd, Plan.DEEP, _sh(Plan.DEEP, g))
+	_fbox(f, e, sc - 4.0, sc + 4.0, -0.2, 0.8, y1 + 1.2, y1 + 2.4, fr, sd, Plan.DEEP, _sh(Plan.DEEP, g))
+	for k in 3:
+		var yy := y0 + (y1 - y0) * float(k + 1) / 4.0
+		b.quad(fp(f, e, sc - 2.2, 0.09, yy - 0.12), fp(f, e, sc + 2.2, 0.09, yy - 0.12), fp(f, e, sc + 2.2, 0.09, yy + 0.12), fp(f, e, sc - 2.2, 0.09, yy + 0.12), Plan.DEEP, od)
+
+
+## A colossal pilaster flanking the east / west arch: a broad shaft, a stepped capital and a tall
+## palmette fan over it, standing on the flute behind it.
+func _pilaster(f: int, e: float, sc: float, g: float) -> void:
+	var fr := _sh(Plan.PIER, g)
+	var sd := _sh(WALLC, g)
+	var top := YF + 76.0
+	_fbox(f, e, sc - 3.6, sc + 3.6, -0.2, 1.6, YF, YF + 3.0, fr, sd, Plan.DEEP)
+	_fbox(f, e, sc - 3.1, sc + 3.1, -0.2, 1.8, YF + 3.0, top, fr, sd, Plan.DEEP)
+	for k in [-1.6, 0.0, 1.6]:
+		_fbox(f, e, sc + k - 0.45, sc + k + 0.45, 1.6, 2.15, YF + 6.0, top - 4.0, sd, sd, Plan.DEEP, _sh(Plan.DEEP, g))
+	_fbox(f, e, sc - 3.6, sc + 3.6, -0.2, 2.2, top, top + 2.0, fr, sd, Plan.DEEP, _sh(Plan.DEEP, g))
+	# (a palmette fan stood over the capital: taken out, it read as small bits from afar)
 
 
 func _south_face() -> void:
@@ -562,7 +715,7 @@ func _corners() -> void:
 
 ## One window strip of a run: dark glass, or lit with its warm falloff on the channel and the
 ## flute sides flanking it.
-func _strip(f: int, e: float, sc: float, y0: float, y1: float, lit: bool) -> void:
+func _strip(f: int, e: float, sc: float, y0: float, y1: float, lit: bool, flank := true) -> void:
 	var wa := sc - RUN_W * 0.5
 	var wb := sc + RUN_W * 0.5
 	var od := odir(f)
@@ -584,6 +737,8 @@ func _strip(f: int, e: float, sc: float, y0: float, y1: float, lit: bool) -> voi
 	for i in 4:
 		var j := (i + 1) % 4
 		b.overlay_poly(PackedVector3Array([inner[i], inner[j], outer[j], outer[i]]), [warm, warm, clear, clear], 1.0, 0.0)
+	if not flank:
+		return
 	for sg in [-1.0, 1.0]:
 		var t: float = sc + sg * (CHANNEL_W * 0.5 - 0.02)
 		var back_a := fp(f, e, t, 0.0, y0 - 1.0)
@@ -1159,7 +1314,7 @@ static func _cuts(a0: float, a1: float, step: float) -> Array:
 func _frect(f: int, e: float, sr: Vector2, orr: Vector2, yr: Vector2, shade, n: Vector3) -> void:
 	var cs: Array = _cuts(sr.x, sr.y, CELL.x) if sr.x != sr.y else [sr.x]
 	var co: Array = _cuts(orr.x, orr.y, SUB) if orr.x != orr.y else [orr.x]
-	var cy: Array = _cuts(yr.x, yr.y, CELL.y) if yr.x != yr.y else [yr.x]
+	var cy: Array = _cuts(yr.x, yr.y, cell_y) if yr.x != yr.y else [yr.x]
 	var cut: Array = [cs, co, cy]
 	var axes: Array = []
 	for ax in 3:
@@ -1254,7 +1409,13 @@ func _prism(f: int, e: float, poly_in: PackedVector2Array, o0: float, o1: float,
 			for part: PackedVector2Array in Geometry2D.intersect_polygons(poly, cell):
 				var idx := Geometry2D.triangulate_polygon(part)
 				if idx.is_empty():
-					fails += 1
+					# a degenerate cell piece: fall back to its convex parts, fanned
+					var parts := Geometry2D.decompose_polygon_in_convex(part)
+					if parts.is_empty():
+						fails += 1
+					for cp: PackedVector2Array in parts:
+						for k in range(1, cp.size() - 1):
+							b.tri(fp(f, e, cp[0].x, o1, cp[0].y), fp(f, e, cp[k].x, o1, cp[k].y), fp(f, e, cp[k + 1].x, o1, cp[k + 1].y), front, od)
 					continue
 				for k in range(0, idx.size(), 3):
 					var a: Vector2 = part[idx[k]]

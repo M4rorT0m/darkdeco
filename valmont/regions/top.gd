@@ -11,9 +11,12 @@ extends RefCounted
 ##   ledge       a solid parapet with a thin lighter cap along block C's edge; the gargoyle necks
 ##               rise through its corners. Two lamps (the corner lamp places are left to the heads).
 ##   block D     the slim top shaft: proud piers on every face (two pairs on south / north, three
-##               on east / west, the middle one broad), full height to the roof line. On the
-##               south axis between the inner piers: a lit door to the ledge and above it one tall
-##               lit slot, which light the piers' reveals and the ledge floor.
+##               on the east, west and north faces), full height. On the south axis between the inner piers: a lit door to the ledge and above
+##               it one tall lit slot, which light the piers' reveals and the ledge floor. On the
+##               east, west and north axes one tall dark stepped niche up to under the belt (NICHE:
+##               two nested frames, a darker panel, a sunburst emblem in its head). On the south a
+##               relief emblem on a slab bridging the inner piers, washed softly from the roof side.
+##               Under the roof parapet a relief belt, proud of every pier, with a palmette frieze.
 ##   roof        parapet with cap all round, a lamp on each south corner.
 ##   pavilion    FP_PENT, a glass house the same on all four sides: PAV_BAYS tall lit panes per side
 ##               (PAV_GLASS on a plain base band PAV_SILL high), columns with a lighter flute rib
@@ -69,7 +72,8 @@ const G_FEATHER_RISE := 2.0
 
 # ---- block D -------------------------------------------------------------------------------
 const PIERS_NS := [[2.4, 5.0, 2.0], [12.0, 15.0, 1.2]]     ## [|x| from, to, proud], mirrored
-const PIERS_EW := [[6.0, 9.0, 1.2], [17.0, 21.0, 1.8], [29.0, 32.0, 1.2]]   ## [d0, d1, proud]
+const PIERS_SIDE := [[7.5, 10.0, 1.8], [13.0, 16.0, 1.2]]   ## east, west, north faces: [|s| from, to, proud]
+const NICHE := [7.5, 80.0]       ## the side niches: half width, height above ledge_y() (up to under the belt)
 const DOOR := [1.6, 5.5]          ## half width, height
 const SLOT := [0.9, 8.0, 52.0]    ## half width, from, to (above ledge_y)
 
@@ -122,6 +126,10 @@ func _sources() -> void:
 		var lp := Paint.point(W(p.x, ly + 4.4, p.y), 8.0, 0.9, WARM)
 		lp.d0 = 1.3
 		SRCS.append(lp)
+	# a soft wash on the south emblem from the pavilion side above it
+	var ew := Paint.segment(W(-7.0, ry + 1.0, -3.0), W(7.0, ry + 1.0, -3.0), 9.0, 0.4, WARM, 0.3)
+	ew.d0 = 3.0
+	SRCS.append(ew)
 	# the pavilion's twelve panes: a broad source along each sill (the floor and the column feet),
 	# a weaker one up each pane (the column sides along their height)
 	var gw: float = Plan.PAV_GLASS[0]
@@ -182,6 +190,8 @@ func col(kind: String, p: Vector3, n: Vector3) -> Color:
 		c = Plan.DEEP
 	elif kind == "wall":
 		c = Plan.stone_col(Plan.wall_base(n), p, n)
+	elif kind == "deep":
+		c = Plan.stone_col(Plan.wall_base(n), p, n).lerp(Plan.DEEP, 0.45)
 	elif kind == "edge":
 		c = Plan.stone_col(Plan.PIER, p, n).lerp(Plan.EDGE, 0.4)
 	else:
@@ -298,21 +308,23 @@ func _block_d() -> void:
 	var ry := Plan.roof_y()
 	var f: Array = Plan.FP_D
 	Solid.tier(b, [ly, ry, f], Callable(Solid, "wall_col"), Callable(Solid, "edge_col"))
-	# south and north piers
-	for side in [-1.0, 1.0]:          # -1 south face (d = f[2]), +1 north face (d = f[3])
-		var dface: float = f[2] if side < 0.0 else f[3]
-		for pr in PIERS_NS:
-			for sx in [-1.0, 1.0]:
-				var xa: float = sx * float(pr[0])
-				var xb: float = sx * float(pr[1])
+	# the piers on all four faces, each with a stepped key at its foot; on the east, west and north
+	# faces a tall stepped niche between the inner piers; a relief emblem high on every face; a
+	# relief belt with a palmette frieze under the roof parapet all round
+	for fc in 4:
+		var e4 := _de(fc)
+		var prs: Array = PIERS_NS if fc == 0 else PIERS_SIDE
+		for pr in prs:
+			for sg in [-1.0, 1.0]:
+				var s0: float = minf(sg * float(pr[0]), sg * float(pr[1]))
+				var s1: float = maxf(sg * float(pr[0]), sg * float(pr[1]))
 				var o: float = pr[2]
-				_pier(minf(xa, xb), maxf(xa, xb), dface, dface + side * o, dface + side * o * 0.5, ly, ry, true)
-	# east and west piers
-	for sx in [-1.0, 1.0]:
-		var xface: float = f[1] if sx > 0.0 else f[0]
-		for pr in PIERS_EW:
-			var o: float = pr[2]
-			_pier_x(xface, xface + sx * o, xface + sx * o * 0.5, float(pr[0]), float(pr[1]), ly, ry)
+				dbox(fc, e4, s0, s1, 0.0, o, ly, ry, "pier", 3.0)
+		if fc != 0:
+			_niche(fc, e4)       # on the side faces the niche's head fan is the emblem (one composition)
+		else:
+			_emblem(fc, e4)
+	_belt()
 	# the lit door to the ledge and the slot above it (south face, d = 0)
 	var n := Vector3(0, 0, 1)
 	var z: float = -f[2] + 0.05
@@ -326,14 +338,66 @@ func _block_d() -> void:
 	Paint.spill(b, W(-2.4, ly, f[2]), Vector3(4.8, 0, 0), Vector3(0, SLOT[2] + 6.0, 0), 8, 40, Vector3(0, 0, 1), SRCS, 0.03, 1.0, 0.8)
 
 
-## A pier on a south / north face: x0..x1, from the face (d = dface) to d = dout, full height up to
-## the roof line (a stepped head was tried: its small dark tops read as a row of dashes).
-func _pier(x0: float, x1: float, dface: float, dout: float, _dhead: float, y0: float, y1: float, _ns: bool) -> void:
-	lbox(x0, x1, y0, y1, minf(dface, dout), maxf(dface, dout), "pier", 3.0, true, false)
+## Block D's face plane on side f (0 south, 1 east, 2 north, 3 west): its distance from the centre
+## pent_centre() (block D and the pavilion share the centre x 0, d 19).
+static func _de(f: int) -> float:
+	var fd: Array = Plan.FP_D
+	return 0.5 * (fd[3] - fd[2]) if f % 2 == 0 else 0.5 * (fd[1] - fd[0])
 
 
-func _pier_x(xface: float, xout: float, _xhead: float, d0: float, d1: float, y0: float, y1: float) -> void:
-	lbox(minf(xface, xout), maxf(xface, xout), y0, y1, d0, d1, "pier", 3.0, true, false)
+## Closed lit box on a face plane e of side f: s0..s1 along it, o0..o1 out from it, y0..y1.
+func dbox(f: int, e: float, s0: float, s1: float, o0: float, o1: float, y0: float, y1: float, kind: String, cell := CELL) -> void:
+	var a := _fqe(f, e, s0, o0)
+	var c := _fqe(f, e, s1, o1)
+	lbox(minf(a.x, c.x), maxf(a.x, c.x), y0, y1, minf(a.y, c.y), maxf(a.y, c.y), kind, cell)
+
+
+## The tall stepped niche on a side face: two nested frames with flat heads, a darker recessed
+## panel, a relief fan in its head, a sill, and one short lit slot at its foot.
+func _niche(f: int, e: float) -> void:
+	var ly := Plan.ledge_y()
+	var hw: float = NICHE[0]
+	var top: float = ly + NICHE[1]
+	for sg in [-1.0, 1.0]:
+		dbox(f, e, minf(sg * (hw - 1.2), sg * hw), maxf(sg * (hw - 1.2), sg * hw), 0.0, 1.4, ly + 1.4, top, "pier", 3.0)
+		dbox(f, e, minf(sg * (hw - 2.2), sg * (hw - 1.2)), maxf(sg * (hw - 2.2), sg * (hw - 1.2)), 0.0, 0.8, ly + 1.4, top - 4.0, "wall", 2.0)
+	dbox(f, e, -hw, hw, 0.0, 1.4, top - 2.6, top, "edge", 3.0)
+	dbox(f, e, -(hw - 1.2), hw - 1.2, 0.0, 0.8, top - 5.4, top - 4.0, "pier", 3.0)
+	dbox(f, e, -(hw - 2.2), hw - 2.2, 0.0, 0.08, ly + 1.4, top - 5.4, "deep", 3.0)
+	dbox(f, e, -(hw - 1.2), hw - 1.2, 0.0, 0.9, ly, ly + 1.4, "edge", 2.0)
+	_fan_relief(f, e, 0.0, top - 11.5, 5.0, 9, 180.0, 0.08, 0.6)
+	dbox(f, e, -1.0, 1.0, 0.08, 0.8, top - 12.2, top - 10.4, "edge", 1.0)
+
+
+## The relief emblem high under the roof belt: a half sunburst with a hub block. On the south face
+## it bridges the inner piers on a backing slab (and takes a soft wash from the pavilion side).
+func _emblem(f: int, e: float) -> void:
+	var ry := Plan.roof_y()
+	var hy := ry - 15.0
+	var o0 := 0.0
+	if f == 0:
+		o0 = 2.0
+		dbox(f, e, -7.4, 7.4, 0.0, o0, hy - 1.0, ry - 3.4, "pier", 2.0)
+	_fan_relief(f, e, 0.0, hy, 7.2, 9, 180.0, o0, o0 + 0.6)
+	dbox(f, e, -1.4, 1.4, o0, o0 + 0.9, hy - 1.0, hy + 1.4, "edge", 1.0)
+
+
+## The relief belt under the roof parapet, proud of every pier, with a palmette frieze on its face.
+func _belt() -> void:
+	var ry := Plan.roof_y()
+	var y0 := ry - 3.4
+	var y1 := ry - 0.3
+	var t := 2.2
+	var fd: Array = Plan.FP_D
+	lbox(fd[0] - t, fd[1] + t, y0, y1, fd[2] - t, fd[3] + t, "pier", 2.0)
+	lbox(fd[0] - t - 0.25, fd[1] + t + 0.25, y1 - 0.5, y1, fd[2] - t - 0.25, fd[3] + t + 0.25, "edge", 3.0)
+	for fc in 4:
+		var e := _de(fc) + t
+		var half := _de(fc + 1) + t - 1.0
+		var n := int(round(2.0 * half / 8.0))
+		for i in n:
+			var sc := -half + (2.0 * half) * (float(i) + 0.5) / float(n)
+			_fan_relief(fc, e, sc, y0 + 0.2, 2.5, 5, 140.0, 0.0, 0.35)
 
 
 # =====================================================================================

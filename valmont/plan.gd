@@ -134,6 +134,14 @@ const FP_COLONNADES := [[-52.0, -38.0, -54.0, -20.0], [38.0, 52.0, -54.0, -20.0]
 const COLONNADE_H := 26.0      ## top of the entablature (its flat roof) above grand_y()
 const GRAND_FOUNTAIN := [0.0, -41.0, 7.0]   ## x, d, outer radius of the basin (figures keep 1 m off)
 
+## The grand terrace's former SIDE and NORTH walks (the strips of the podium's roof beside and
+## behind block B, north of d = FP_B[2]) are TILTED ROOFS now (user, 2026-12-04: the flat strips
+## "still feel empty"): lean-to roofs rising from the podium's edge at grand_y() to block B's
+## walls at grand_y() + SIDE_ROOF_RISE, hipped at the two north corners, closed by a gable wall
+## at d = FP_B[2] behind each colonnade. Built by the body. Nobody walks there: no parapet, no
+## lamps, no figures. The grand terrace's walkable floor is the court only (d <= FP_B[2]).
+const SIDE_ROOF_RISE := 14.0
+
 ## The two searchlights (actors/searchlights.gd builds drum and beam): (x, d); they stand on the
 ## colonnades' ROOFS, at searchlight_y(). The body keeps a 3 m circle round each free.
 const SEARCHLIGHTS := [Vector2(-45.0, -47.0), Vector2(45.0, -47.0)]
@@ -242,6 +250,8 @@ static func top_tiers() -> Array:
 ## The south strip of each is the party floor; side and north strips are narrow walks.
 static func terraces() -> Array:
 	return [
+		# grand: only the SOUTH strip (the court, d <= FP_B[2]) is walkable; the side and north
+		# strips are tilted roofs (SIDE_ROOF_RISE): no parapet, lamps or figures there
 		{"name": "grand", "y": grand_y(), "outer": FP_PODIUM, "inner": FP_B, "owner": "body"},
 		{"name": "upper", "y": upper_y(), "outer": FP_B, "inner": FP_C, "owner": "body"},
 		{"name": "ledge", "y": ledge_y(), "outer": FP_C, "inner": FP_D, "owner": "top"},
@@ -332,6 +342,18 @@ const LOGGIA_D := -4.5
 ## loggia wall, in front of block C's south bays.
 const GRAND_FURNITURE := [[-28.0, -24.0, -22.45, -20.0], [24.0, 28.0, -22.45, -20.0]]
 const UPPER_FURNITURE := [[-23.7, -21.3, -9.5, -8.0], [21.3, 23.7, -9.5, -8.0]]
+## The side balconies of block B on L5 (party places): the free floor inside their parapets as
+## [x0, x1, d0, d1, y]; one on the axis of the east face, one on the west. Each has a lit door at
+## its back (x = the face's core). y is layer_y(4) at the default layer gap; side_balconies()
+## gives the same with the live y.
+const SIDE_BALCONIES := [[38.0, 42.55, 6.45, 23.55, 316.0], [-42.55, -38.0, 6.45, 23.55, 316.0]]
+
+
+static func side_balconies() -> Array:
+	var out: Array = []
+	for r in SIDE_BALCONIES:
+		out.append([r[0], r[1], r[2], r[3], layer_y(4)])
+	return out
 
 
 ## The floor in the ballroom arch's opening in front of the glass [x0, x1, d0, d1] (y grand_y()):
@@ -350,6 +372,14 @@ static func loggia_alcoves() -> Array:
 
 
 # ---- constants added by part "works" (only its owner edits below this line) --------------------
+
+## The service dock on the root's EAST face at L1 (floor layer_y(0)): the WALKABLE floor inside
+## its solid parapet, [x0, x1, d0, d1] (the wall is at x 56; slab and parapet reach to x 65,
+## d +-7). The lift door is in the wall at d -2 .. 2; keep WORKS_DOCK_DOOR clear.
+const WORKS_DOCK := [56.0, 64.3, -6.3, 6.3]
+const WORKS_DOCK_DOOR := [56.0, 58.0, -2.2, 2.2]   ## [x0, x1, d0, d1] in front of the door
+## The service lamp's bulb: (x, y ABOVE layer_y(0), d). Workers stand in its light.
+const WORKS_DOCK_LAMP := Vector3(58.6, 6.4, 0.0)
 
 
 # ---- constants added by part "court" (only its owner edits below this line) --------------------

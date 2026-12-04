@@ -147,7 +147,10 @@ var torch_g: Array = []        ## torchere heads on the grand terrace (Paint poi
 var torch_u: Array = []
 var pts_ball_t: Array = []     ## pts_ball + torch_g
 var wash_attic: Array = []     ## the concealed wash along the foot of B's south attic frieze
-var wash_medal: Array = []     ## the concealed wash on the loggia frame's ledge (medallion, sunburst)
+var wash_medal: Array = []
+var _face := 1                 ## the face _sprism / _arris / _strip build on (1 = south, identity)
+var _ft := Vector3(-1, 0, 0)
+var _fn := Vector3(0, 0, 1)     ## the concealed wash on the loggia frame's ledge (medallion, sunburst)
 
 
 func build(p_b) -> void:
@@ -166,6 +169,8 @@ func build(p_b) -> void:
 	_torches()
 	_ballroom_gilding()
 	_frieze()
+	_sides()
+	_roofs()
 
 
 # =====================================================================================
@@ -446,21 +451,24 @@ func _block_b() -> void:
 		for i in 2:
 			var pa := d0 + bw + float(i) * (bw + PIER_W)
 			piers_t.append([-(pa + PIER_W), -pa] if face == 2 else [pa, pa + PIER_W])
-		_bay_face(face, x1, xc, bays_t, piers_t, rng.randi_range(1, 2))
+		_bay_face(face, x1, xc, bays_t, piers_t, rng.randi_range(1, 2), [1])
 	# north: the sign's blade in the middle (_sign), a pier and two bays on each side
 	var nb: Array = [[-34.0, -22.5], [-18.5, -6.0], [6.0, 18.5], [22.5, 34.0]]
-	_bay_face(0, dn, dn - REC, nb, [[-22.5, -18.5], [18.5, 22.5]], 1)
+	_bay_face(0, dn, dn - REC, nb, [[-22.5, -18.5], [18.5, 22.5]], 1, [0, 3])
 
 
 ## The bays and piers of one face of B: piers (t ranges) from the core to the front plane, each
 ## bay two flutes with stepped heads and a window run in the channel between them.
-func _bay_face(face: int, o_front: float, o_core: float, bays_t: Array, piers_t: Array, lit_groups: int) -> void:
+func _bay_face(face: int, o_front: float, o_core: float, bays_t: Array, piers_t: Array, lit_groups: int, skip: Array = []) -> void:
 	var pier := Callable(self, "pier_sh")
 	for pt in piers_t:
 		_fb(face, pt[0], pt[1], o_core - 0.2, o_front, YG, ATTIC_Y, pier, false)
 		_fedges(face, pt[0], pt[1], o_front, YG, ATTIC_Y)
 	var chans: Array = []
-	for bt in bays_t:
+	for bi in bays_t.size():
+		if bi in skip:
+			continue
+		var bt: Array = bays_t[bi]
 		var t0: float = bt[0]
 		var t1: float = bt[1]
 		var tc := (t0 + t1) * 0.5
@@ -623,7 +631,7 @@ func _sprism(poly_in: PackedVector2Array, d_front: float, d_back: float, front, 
 		for j in dc.size() - 1:
 			var da: float = dc[j]
 			var db: float = dc[j + 1]
-			b.quad(Vector3(p0.x, p0.y, -da), Vector3(p1.x, p1.y, -da), Vector3(p1.x, p1.y, -db), Vector3(p0.x, p0.y, -db), c, nw)
+			b.quad(_P(Vector3(p0.x, p0.y, -da)), _P(Vector3(p1.x, p1.y, -da)), _P(Vector3(p1.x, p1.y, -db)), _P(Vector3(p0.x, p0.y, -db)), c, _P(nw))
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for p in poly:
@@ -645,7 +653,7 @@ func _sprism(poly_in: PackedVector2Array, d_front: float, d_back: float, front, 
 					var a: Vector2 = part[idx[k]]
 					var c2: Vector2 = part[idx[k + 1]]
 					var d: Vector2 = part[idx[k + 2]]
-					b.tri(Vector3(a.x, a.y, z), Vector3(c2.x, c2.y, z), Vector3(d.x, d.y, z), front, Kit.N_SOUTH)
+					b.tri(_P(Vector3(a.x, a.y, z)), _P(Vector3(c2.x, c2.y, z)), _P(Vector3(d.x, d.y, z)), front, _P(Kit.N_SOUTH))
 
 
 ## Round-arch outline centred on x = cx, from (cx - a, yf) up, over the half circle, down to
@@ -677,7 +685,7 @@ func _arris(cx: float, a: float, ys: float, yf: float, d: float, base: Color, ar
 			continue
 		var q0 := _out_of_arch(p0, cx, a, ys)
 		var q1 := _out_of_arch(p1, cx, a, ys)
-		b.quad(Vector3(p0.x, p0.y, z), Vector3(p1.x, p1.y, z), Vector3(q1.x, q1.y, z), Vector3(q0.x, q0.y, z), sh, Kit.N_SOUTH)
+		b.quad(_P(Vector3(p0.x, p0.y, z)), _P(Vector3(p1.x, p1.y, z)), _P(Vector3(q1.x, q1.y, z)), _P(Vector3(q0.x, q0.y, z)), sh, _P(Kit.N_SOUTH))
 
 
 func _refine_open(line: PackedVector2Array) -> PackedVector2Array:
@@ -890,7 +898,7 @@ func _strip(p: Vector2, q: Vector2, wd: float, z: float, col) -> void:
 	var a1 := q + ext + nrm
 	var a2 := q + ext - nrm
 	var a3 := p - ext - nrm
-	b.quad(Vector3(a0.x, a0.y, z), Vector3(a1.x, a1.y, z), Vector3(a2.x, a2.y, z), Vector3(a3.x, a3.y, z), col, Kit.N_SOUTH)
+	b.quad(_P(Vector3(a0.x, a0.y, z)), _P(Vector3(a1.x, a1.y, z)), _P(Vector3(a2.x, a2.y, z)), _P(Vector3(a3.x, a3.y, z)), col, _P(Kit.N_SOUTH))
 
 
 ## Additive spill grid on a flat face: origin + u [0..1] + v [0..1], nu x nv cells, lift m in
@@ -1073,7 +1081,7 @@ func _terrace(place: String) -> void:
 	var y: float = t["y"]
 	var lamps: Array = (lamps_g + torch_g) if place == "grand" else (lamps_u + torch_u)
 	var areas: Array = src_glass if place == "grand" else src_log
-	_parapet(f, y, lamps)
+	_parapet(f, y, lamps, float(Plan.FP_B[2]) if place == "grand" else INF)
 	for q: Vector2 in Plan.terrace_lamps(place):
 		_lamp(Vector3(q.x, y, -q.y), lamps)
 	# the floor's light: the south strip (glass and lamps), the arch openings (glass)
@@ -1153,7 +1161,7 @@ static func yy_of(y: float) -> float:
 
 ## A solid parapet along the whole rectangle f at floor y: a wall PARAPET_T thick with a thin
 ## lighter cap strip, corners joined; the lamps' light on its inner face and cap.
-func _parapet(f: Array, y: float, lamps: Array) -> void:
+func _parapet(f: Array, y: float, lamps: Array, d_end := INF) -> void:
 	var tp := Plan.PARAPET_T
 	var h := Plan.PARAPET_H
 	var ch := 0.16
@@ -1165,16 +1173,23 @@ func _parapet(f: Array, y: float, lamps: Array) -> void:
 	var wall := Callable(self, "wall_sh")
 	var cap := Callable(self, "cap_sh")
 	var yb := y + h - ch
-	# body: south and north full width, east and west between them
+	# with d_end (the grand terrace) the side runs stop at the gable walls of the tilted roofs
+	# and there is no north run
+	var north := d_end > d1
+	var de := (d1 - tp) if north else d_end
+	var dc := (d1 - tp - co) if north else d_end
+	# body: south (and north) full width, east and west between them
 	Solid.box(b, x0, x1, y, yb, d0, d0 + tp, wall, false, false)
-	Solid.box(b, x0, x1, y, yb, d1 - tp, d1, wall, false, false)
-	Solid.box(b, x1 - tp, x1, y, yb, d0 + tp, d1 - tp, wall, false, false)
-	Solid.box(b, x0, x0 + tp, y, yb, d0 + tp, d1 - tp, wall, false, false)
+	if north:
+		Solid.box(b, x0, x1, y, yb, d1 - tp, d1, wall, false, false)
+	Solid.box(b, x1 - tp, x1, y, yb, d0 + tp, de, wall, false, false)
+	Solid.box(b, x0, x0 + tp, y, yb, d0 + tp, de, wall, false, false)
 	# the cap: a thin strip a little proud on both sides
 	Solid.box(b, x0 - co, x1 + co, yb, y + h, d0 - co, d0 + tp + co, cap, true, true)
-	Solid.box(b, x0 - co, x1 + co, yb, y + h, d1 - tp - co, d1 + co, cap, true, true)
-	Solid.box(b, x1 - tp - co, x1 + co, yb, y + h, d0 + tp + co, d1 - tp - co, cap, true, true)
-	Solid.box(b, x0 - co, x0 + tp + co, yb, y + h, d0 + tp + co, d1 - tp - co, cap, true, true)
+	if north:
+		Solid.box(b, x0 - co, x1 + co, yb, y + h, d1 - tp - co, d1 + co, cap, true, true)
+	Solid.box(b, x1 - tp - co, x1 + co, yb, y + h, d0 + tp + co, dc, cap, true, true)
+	Solid.box(b, x0 - co, x0 + tp + co, yb, y + h, d0 + tp + co, dc, cap, true, true)
 	# the lamps' light on the south run's inner face and its cap
 	var nu := int(ceil((x1 - x0) / 1.0))
 	_spill(Vector3(x0 + tp, y, -(d0 + tp)), Vector3(x1 - x0 - 2.0 * tp, 0, 0), Vector3(0, h - ch, 0), nu, 2, Kit.N_NORTH, [], lamps, 0.03)
@@ -1523,3 +1538,298 @@ func _medallion() -> void:
 	_brass(ring, -(dl - 2.4) + 0.03, BRASS_W * 0.8, 0.6)
 	var lh := 12.0
 	Letters.emit(b, "V", Vector3(0.0, cy - lh * 0.5, -(dl - 2.4)), Kit.N_SOUTH, lh, sh, {"depth": 0.45, "wide": 0.95})
+
+
+# =====================================================================================
+# the sides pass: one composition per side face (a blind arch niche with relief), balconies
+# =====================================================================================
+
+const NICHE_DARK := 0.6       ## the niche back: a recessed stone tone between WALL and DEEP, not a void
+const BALC_TH := 0.45          ## balcony parapet thickness
+const BALC_H := 1.25           ## balcony parapet height
+const BALC_SLAB := 1.2         ## balcony floor slab thickness
+const DOOR := [1.3, 11.0]      ## a balcony door slot: half width, height
+
+## Build _sprism / _arris / _strip on face f: their (x, y, d) is read as (-t, y, -o) of the face.
+func _set_face(f: int) -> void:
+	_face = f
+	_ft = _t3(f)
+	_fn = _n3(f)
+
+
+func _P(v: Vector3) -> Vector3:
+	if _face == 1:
+		return v
+	return _ft * (-v.x) + _fn * v.z + Vector3(0.0, v.y, 0.0)
+
+
+func _sides() -> void:
+	var yb := Plan.layer_y(4)
+	var fb: Array = Plan.FP_B
+	var xb: float = fb[1]
+	# block B east and west: the middle bay (d 6.3 .. 23.7), a balcony on L5
+	var dmid := (float(fb[2]) + CORNER_W + float(fb[3]) - CORNER_W) * 0.5
+	var hb := ((float(fb[3]) - float(fb[2]) - 2.0 * CORNER_W - 2.0 * PIER_W) / 3.0) * 0.5
+	for face in [2, 3]:
+		var tc := -dmid if face == 2 else dmid
+		_niche(face, tc, hb, xb - REC, xb, YG + Plan.SIDE_ROOF_RISE, ATTIC_Y, yb, 6.4, yb + 58.0, 1.4, {"hw": 9.0, "out": 5.0, "hw2": 5.0, "out2": 7.0}, [], true)
+	# block B north: a pair of plain niches in the outer bays, flanking the blade
+	var dn: float = fb[3]
+	for tc in [-28.25, 28.25]:
+		_niche(0, tc, 5.75, dn - REC, dn, YG + Plan.SIDE_ROOF_RISE, ATTIC_Y, yb, 4.0, yb + 56.0, 1.1, {}, [], false)
+	# block C: east, west, north, one smaller blind arch with its fan each
+	var fc: Array = Plan.FP_C
+	var xcc: float = fc[1]
+	var dcm := (float(fc[2]) + float(fc[3])) * 0.5
+	var y0n := YU + 6.0
+	for face in [2, 3]:
+		var tc := -dcm if face == 2 else dcm
+		_niche(face, tc, 6.0, xcc - REC_C, xcc, YU, HEAD_C_Y, y0n, 3.6, y0n + 38.0, 1.2, {}, [], true)
+	_niche(0, 0.0, 7.0, float(fc[3]) - REC_C, float(fc[3]), YU, HEAD_C_Y, y0n, 3.8, y0n + 38.0, 1.3, {}, [], true)
+	_set_face(1)
+
+
+## One side composition in the bay tc +- hb of a face (core plane oc, pier fronts at of), from
+## y_base to y_top: a slab filling the bay with a blind arch niche cut in it (sill y0n, half width a,
+## spring ys), a proud archivolt band with a lighter arris, a stepped inner reveal, the niche back
+## DEEP with a relief fan in its head, a fan of rays over the crown, a nested chevron panel under
+## the sill. balc (when not empty) puts a balcony on the sill with a lit door slot; band [y0, y1]
+## a row of chevrons across the slab under the head.
+func _niche(face: int, tc: float, hb: float, oc: float, of: float, y_base: float, y_top: float, y0n: float, a: float, ys: float, bw: float, balc: Dictionary, band: Array, fans: bool) -> void:
+	_set_face(face)
+	var rec := of - oc
+	var o_s := oc + rec * 0.36
+	var o_b := oc + rec * 0.7
+	var o_r := oc + rec * 0.2
+	var cx := -tc
+	var has_b := not balc.is_empty()
+	var srcs: Array = []
+	if has_b:
+		srcs = [Light.area(_w3(face, tc, oc + 0.3, y0n + DOOR[1] * 0.5), _n3(face), _t3(face) * float(DOOR[0]), Vector3(0, float(DOOR[1]) * 0.5, 0), 1.1, 7.0)]
+	var intr := _lsh(Plan.DEEP, srcs, [])
+	var wall := _lsh(Plan.WALL, srcs, [])
+	var pier := _lsh(Plan.PIER, srcs, [])
+	# the slab: below the sill, and the part with the arch cut from the sill up
+	var low := PackedVector2Array([Vector2(cx - hb, y_base), Vector2(cx + hb, y_base), Vector2(cx + hb, y0n), Vector2(cx - hb, y0n)])
+	var low_side := func(n2: Vector2, m: Vector2):
+		if absf(n2.y) < 0.3 or n2.y < -0.7:
+			return null
+		if absf(m.x - cx) > a - 0.01 or has_b:
+			return null
+		return intr
+	_sprism(low, -o_s, -oc, wall, low_side)
+	var up := PackedVector2Array([Vector2(cx - hb, y0n)])
+	up.append_array(_arch_line(cx, a, ys, y0n, true))
+	up.append(Vector2(cx + hb, y0n))
+	up.append(Vector2(cx + hb, y_top))
+	up.append(Vector2(cx - hb, y_top))
+	var up_side := func(n2: Vector2, m: Vector2):
+		if absf(n2.y) > 0.7 and (absf(m.y - y0n) < 0.01 or absf(m.y - y_top) < 0.01):
+			return null
+		if absf(m.x - cx) > hb - 0.01:
+			return null
+		return intr
+	_sprism(up, -o_s, -oc, wall, up_side)
+	# the archivolt band
+	var bd := _arch_line(cx, a + bw, ys, y0n, true)
+	bd.append_array(_arch_line(cx, a, ys, y0n, false))
+	var band_side := func(n2: Vector2, m: Vector2):
+		if n2.y < -0.7 and absf(m.y - y0n) < 0.01 and has_b:
+			return null
+		return pier
+	_sprism(bd, -o_b, -o_s, pier, band_side)
+	_arris(cx, a + bw - ARRIS_W, ys, y0n, -o_b, Plan.PIER, srcs, [])
+	# the inner reveal step and the niche back
+	var ri := 0.9
+	_rings(cx, [[a, ys], [a - ri, ys]], y0n, -o_s, o_s - o_r, -oc, srcs, [])
+	var back := _arch_line(cx, a - ri, ys, y0n, true)
+	var none := func(_n2: Vector2, _m: Vector2):
+		return null
+	_sprism(back, -(oc + 0.03), -oc, _lsh(Plan.WALL.lerp(Plan.DEEP, NICHE_DARK), srcs, []), none)
+	if has_b:
+		_balcony(face, tc, hb, oc, o_s, of, y0n, balc, srcs)
+	_set_face(face)
+	if not fans:
+		_set_face(1)
+		return
+	# the relief fan in the niche's head
+	var rsh := Callable(self, "pier_sh")
+	var all := func(_n2: Vector2, _m: Vector2):
+		return rsh
+	var c := Vector2(cx, ys)
+	var core := PackedVector2Array()
+	for i in 9:
+		var th := PI * float(i) / 8.0
+		core.append(c + Vector2(cos(th), sin(th)) * 0.9)
+	_sprism(core, -(oc + 0.55), -(oc + 0.03), rsh, all)
+	var rf := a - ri - 0.5
+	for k in 7:
+		var th := deg_to_rad(18.0 + 24.0 * float(k))
+		var dir := Vector2(cos(th), sin(th))
+		var pp := Vector2(-dir.y, dir.x)
+		var ray := PackedVector2Array([c + dir * 1.3 - pp * 0.12, c + dir * rf - pp * 0.38, c + dir * rf + pp * 0.38, c + dir * 1.3 + pp * 0.12])
+		_sprism(ray, -(oc + 0.4), -(oc + 0.03), rsh, all)
+	# the rays over the crown
+	var r0 := a + bw + 0.8
+	for ang in RAYS:
+		var th := deg_to_rad(float(ang))
+		var dir := Vector2(cos(th), sin(th))
+		var ytop: float = (float(band[0]) if not band.is_empty() else y_top) - 1.5
+		var r1 := (float(ytop) - ys) / maxf(dir.y, 1e-3)
+		if absf(dir.x) > 1e-3:
+			r1 = minf(r1, (hb - 0.8) / absf(dir.x))
+		if r1 - r0 < 3.0:
+			continue
+		var pp := Vector2(-dir.y, dir.x)
+		var ray := PackedVector2Array([c + dir * r0 - pp * 0.3, c + dir * r1 - pp * 0.8, c + dir * r1 + pp * 0.8, c + dir * r0 + pp * 0.3])
+		_sprism(ray, -(o_s + 0.5), -o_s, rsh, all)
+	_set_face(1)
+
+
+## A balcony on face's bay tc at floor y: a floor slab (hw x out, a centre step hw2 x out2) on a
+## stepped corbel, a solid parapet on its open edges meeting the pier fronts, a lit door slot in
+## the niche behind; the door's light on the floor and the parapet's inner faces.
+func _balcony(face: int, tc: float, hb: float, oc: float, o_s: float, of: float, y: float, bl: Dictionary, srcs: Array) -> void:
+	var hw: float = bl["hw"]
+	var out: float = bl["out"]
+	var hw2: float = bl["hw2"]
+	var out2: float = bl["out2"]
+	var sh := _lsh(Plan.WALL, srcs, [])
+	var ys := y - BALC_SLAB
+	_fb(face, tc - hw, tc + hw, of, of + out, ys, y, sh, true, true)
+	_fb(face, tc - hw2, tc + hw2, of + out - 0.01, of + out2, ys, y, sh, true, true)
+	_fb(face, tc - hb + 0.01, tc + hb - 0.01, oc, of + 0.01, ys, y, sh, true, false)
+	# the corbel
+	var pier := Callable(self, "pier_sh")
+	var yy := ys
+	for k in 3:
+		var w := hw2 - 1.4 * float(k)
+		var o1 := of + out2 - 1.6 - 1.7 * float(k)
+		var h := 3.2 + 1.2 * float(k)
+		if o1 - o_s < 0.6:
+			break
+		_fb(face, tc - w, tc + w, o_s, o1, yy - h, yy, pier, false, true)
+		_fedges(face, tc - w, tc + w, o1, yy - h, yy)
+		yy -= h
+	# the parapet
+	var ph := y + BALC_H
+	var segs := [[tc - hw, tc - hw + BALC_TH, of, of + out], [tc - hw, tc - hw2 + BALC_TH, of + out - BALC_TH, of + out],
+		[tc - hw2, tc - hw2 + BALC_TH, of + out - BALC_TH, of + out2], [tc - hw2, tc + hw2, of + out2 - BALC_TH, of + out2],
+		[tc + hw2 - BALC_TH, tc + hw2, of + out - BALC_TH, of + out2], [tc + hw2 - BALC_TH, tc + hw, of + out - BALC_TH, of + out],
+		[tc + hw - BALC_TH, tc + hw, of, of + out]]
+	for sg in segs:
+		_fb(face, sg[0], sg[1], sg[2], sg[3], y, ph, sh, true, false)
+	# the door slot
+	var n := _n3(face)
+	var dw: float = DOOR[0]
+	var dh: float = DOOR[1]
+	var bl3 := _w3(face, tc - dw, oc + 0.06, y)
+	var br3 := _w3(face, tc + dw, oc + 0.06, y)
+	var upv := Vector3(0, dh, 0)
+	b.view_origin = bl3 + n * 1000.0
+	b.window(bl3, br3, br3 + upv, bl3 + upv, {"color": Plan.LIT, "cols": 2, "rows": 3, "bar": 0.02, "intensity": 0.95,
+		"bottom_boost": 0.35, "top_dim": 0.3, "mullion": 0.2, "fog": 0.0})
+	# its light: the floor, the parapet's inner faces, the niche back round the door
+	var tt := _t3(face)
+	_spill(_w3(face, tc - hw + BALC_TH, oc, y), tt * (2.0 * (hw - BALC_TH)), n * (of + out - BALC_TH - oc), 14, 8, Vector3.UP, srcs, [], 0.04)
+	_spill(_w3(face, tc - hw2 + BALC_TH, of + out - BALC_TH, y), tt * (2.0 * (hw2 - BALC_TH)), n * (out2 - out), 8, 2, Vector3.UP, srcs, [], 0.04)
+	_spill(_w3(face, tc - hw2 + BALC_TH, of + out2 - BALC_TH, y), tt * (2.0 * (hw2 - BALC_TH)), Vector3(0, BALC_H, 0), 8, 1, -n, srcs, [], 0.03)
+	for sx in [-1.0, 1.0]:
+		var ta: float = tc + sx * (hw - BALC_TH)
+		var tb: float = tc + sx * (hw2 - BALC_TH)
+		_spill(_w3(face, minf(ta, tb), of + out - BALC_TH, y), tt * absf(tb - ta), Vector3(0, BALC_H, 0), 4, 1, -n, srcs, [], 0.03)
+	_spill(_w3(face, tc - 4.0, oc + 0.03, y), tt * 8.0, Vector3(0, dh + 6.0, 0), 8, 10, n, srcs, [], 0.03, 0.7)
+
+
+# =====================================================================================
+# the tilted roofs over the grand terrace's side and north strips
+# =====================================================================================
+
+const ROOF_DARK := 0.5         ## the slope's stone: between WALL and DEEP (a face half turned to the sky)
+const SEAM_PITCH := 4.5        ## standing seams up the slope
+const SEAM_W := 0.8
+const SEAM_O := 0.4
+const EAVE := 1.0              ## the eave's fascia step at the podium's edge
+
+## The slope: darker than the walls, with the height gradient of a side face (never lit).
+func roof_sh(p: Vector3, n: Vector3) -> Color:
+	var nh := Vector3(n.x, 0.0, n.z)
+	nh = nh.normalized() if nh.length() > 1e-3 else Kit.N_SOUTH
+	return Plan.stone_col(Plan.WALL.lerp(Plan.DEEP, ROOF_DARK), p, nh)
+
+
+func seam_sh(p: Vector3, n: Vector3) -> Color:
+	var nh := Vector3(n.x, 0.0, n.z)
+	nh = nh.normalized() if nh.length() > 1e-3 else Kit.N_SOUTH
+	return Plan.stone_col(Plan.WALL.lerp(Plan.DEEP, ROOF_DARK * 0.45), p, nh)
+
+
+## Lean-to roofs on the podium's roof east, west and north of block B: from the eave at the
+## podium's edge (a 1 m fascia) up to block B's walls at grand_y() + SIDE_ROOF_RISE, hipped at the
+## two north corners, a gable wall at d = FP_B[2] behind each colonnade; standing seams up the
+## slopes; at the top a flashing step that fills block B's bays, so its piers stand on the roof.
+func _roofs() -> void:
+	var E: float = Plan.FP_PODIUM[1]
+	var N: float = Plan.FP_PODIUM[3]
+	var S: float = Plan.FP_B[2]
+	var bx: float = Plan.FP_B[1]
+	var bn: float = Plan.FP_B[3]
+	var y0 := YG
+	var ye := YG + EAVE
+	var yr := YG + Plan.SIDE_ROOF_RISE
+	var rsh := Callable(self, "roof_sh")
+	var wsh := Callable(self, "pier_sh")
+	var W := func(x: float, y: float, d: float) -> Vector3:
+		return Vector3(x, y, -d)
+	var nn := Vector3(0.0, 1.0, -(yr - ye) / (N - bn)).normalized()   # the north slope
+	for sx in [-1.0, 1.0]:
+		var ne := Vector3(sx * (yr - ye) / (E - bx), 1.0, 0.0).normalized()
+		var a: Vector3 = W.call(sx * E, ye, S)
+		var bb: Vector3 = W.call(sx * E, ye, N)
+		var c: Vector3 = W.call(sx * bx, yr, bn)
+		var d: Vector3 = W.call(sx * bx, yr, S)
+		b.poly(PackedVector3Array([a, bb, c, d]) if sx > 0.0 else PackedVector3Array([d, c, bb, a]), rsh, ne)
+		# the fascia along the side edge
+		var fa: Vector3 = W.call(sx * E, y0, S)
+		var fb: Vector3 = W.call(sx * E, y0, N)
+		b.quad(fa, fb, bb, a, wsh, Vector3(sx, 0, 0))
+		# the gable wall (faces south, into the colonnade's back)
+		b.poly(PackedVector3Array([W.call(sx * bx, y0, S), W.call(sx * E, y0, S), a, d]), wsh, Kit.N_SOUTH)
+		# the flashing step in block B's side bays
+		var x0: float = sx * (bx - REC - 0.2)
+		var x1: float = sx * bx
+		Solid.box(b, minf(x0, x1), maxf(x0, x1), y0, yr, S + 0.1, bn - 0.1, wsh, true, false)
+		# standing seams
+		var dd := S + 3.0
+		while dd < bn - 2.0:
+			_seam(W.call(sx * E, ye, dd), W.call(sx * bx, yr, dd), Vector3(0, 0, 1), ne)
+			dd += SEAM_PITCH
+	# the north slope, its fascia, the flashing step in the north bays, seams
+	b.poly(PackedVector3Array([W.call(E, ye, N), W.call(-E, ye, N), W.call(-bx, yr, bn), W.call(bx, yr, bn)]), rsh, nn)
+	b.quad(W.call(-E, y0, N), W.call(E, y0, N), W.call(E, ye, N), W.call(-E, ye, N), wsh, Kit.N_NORTH)
+	Solid.box(b, -bx + 0.1, bx - 0.1, y0, yr, bn - REC - 0.2, bn, wsh, true, false)
+	var xx := -bx + 2.5
+	while xx < bx - 2.0:
+		_seam(W.call(xx, ye, N), W.call(xx, yr, bn), Vector3(1, 0, 0), nn)
+		xx += SEAM_PITCH
+
+
+## A standing seam from p0 (eave) to p1 (top) on a slope with normal n: a closed strip SEAM_W
+## wide (across = unit vector across the slope), SEAM_O proud, its ends capped.
+func _seam(p0: Vector3, p1: Vector3, across: Vector3, n: Vector3) -> void:
+	var sh := Callable(self, "seam_sh")
+	var h := across * (SEAM_W * 0.5)
+	var o := n * SEAM_O
+	var up := (p1 - p0).normalized()
+	var r := up.cross(n).normalized()
+	if r.dot(across) < 0.0:
+		h = -h
+	var a0 := p0 - h
+	var a1 := p0 + h
+	var b0 := p1 - h
+	var b1 := p1 + h
+	b.quad(a0 + o, a1 + o, b1 + o, b0 + o, sh, n)
+	b.quad(a1, b1, b1 + o, a1 + o, sh, r)
+	b.quad(b0, a0, a0 + o, b0 + o, sh, -r)
+	b.quad(a0, a1, a1 + o, a0 + o, sh, -up)
+	b.quad(b1, b0, b0 + o, b1 + o, sh, up)

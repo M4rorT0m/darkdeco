@@ -202,9 +202,15 @@ static func layer_cap(c: int, r: int) -> int:
 	return clampi(int(LAYER_CAPS.get(lot_name(c, r), LAYER_COUNT - 1)), 0, LAYER_COUNT - 1)
 
 
-## True for the hand-built lots (HANDBUILT_LOTS).
+## Lots taken at run time by a hand-built building that can be moved between lots in game
+## (openworld/lots/handbuilt.gd, BUILDINGS entries with "lots"): the generator leaves them empty too.
+static var extra_handbuilt: Array = []
+
+
+## True for the hand-built lots (HANDBUILT_LOTS, plus the run-time ones in extra_handbuilt).
 static func is_handbuilt(c: int, r: int) -> bool:
-	return HANDBUILT_LOTS.has(lot_name(c, r))
+	var n := lot_name(c, r)
+	return HANDBUILT_LOTS.has(n) or extra_handbuilt.has(n)
 
 
 ## District name of a grid lot, "" if none.

@@ -41,7 +41,12 @@ const SPAWN_X := -225.0
 ## (scene "station"), across the main canyon from THE COURIER, its front turned north to face it;
 ## its bridge at L4 lands on the Courier's doorstep. F4's generated tower was capped at L4 and
 ## carried one deck there.
-const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4"]
+## E2 and E3 (user decisions, 2026-12-04): E2 = VALMONT (scene "valmont"), a fixed building now,
+## front south; E3 = THE PLAZA (scene "plaza"): a public square at L2 (the level of STATION WEST)
+## on a low podium, and on it an L-shaped flight garage whose roof at L4 is the flight deck shared
+## by the casino (D3) and VALMONT (E2), with short necks to their entrances. E3's generated tower
+## carried walkways at L2-L5 (stairs, doors, two docks, a shop) that no bridge reached.
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3"]
 ## CANYON KEEP-CLEAR (user decision, 2026-12-01): plan rectangles (x, d, width, depth) in which no
 ## free canyon tower (gen/backdrop_depth.gd _free_towers) may stand: the main canyon under the F3 /
 ## F4 bridge, where one looks down through the bridge's opening at STATION WEST's concourse (scene

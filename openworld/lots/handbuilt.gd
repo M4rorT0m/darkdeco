@@ -15,12 +15,15 @@ extends Node3D
 ## region and actor files as their own scene, live-updated while the game runs (see building.gd).
 ##   casino  D3  scene "tower" (the casino tower)      front south, onto the main canyon
 ##   press   F3  scene "press" (THE COURIER)          front south, onto the main canyon
-##   valmont E1 | E2 | E3  scene "valmont" (a billionaire's party tower), a MOVABLE building: it has
-##           a list of lots ("lots") and stands in one of them. In game, key O moves it to the next
-##           lot of its list (the city is regenerated: the lot it leaves gets its generated tower
-##           back, the one it takes is left empty) and key P turns its front a quarter turn.
-##           --valmont-lot=E3 and --valmont-front=south|east|north|west choose them at the start;
-##           --buildings-cycle=<n> (test) does n key-O steps right after the start.
+##   valmont E2  scene "valmont" (a billionaire's party tower)  front south, onto THE PLAZA
+##   plaza   E3  scene "plaza" (THE PLAZA: the square at L4, its walk colliders and the bridges
+##           to the casino's and VALMONT's doorsteps)            front south, onto the main canyon
+## MOVABLE buildings (none at the moment; the code stays for later use): an entry with a list of
+##   lots ("lots") stands in one of them. In game, key O moves it to the next lot of its list (the
+##   city is regenerated: the lot it leaves gets its generated tower back, the one it takes is left
+##   empty) and key P turns its front a quarter turn. --<name>-lot=E3 and
+##   --<name>-front=south|east|north|west choose them at the start; --buildings-cycle=<n> (test)
+##   does n key-O steps right after the start.
 ## --buildings-test=<res path of a scene config>  (test) adds that building in the main canyon
 ## at BUILDING_TEST_AT, for checking the live update without touching the real building files.
 ##
@@ -52,8 +55,9 @@ const BUILDINGS := [
 	{"name": "casino", "scene": "res://tower/scene.gd", "lot": "D3", "front": "south"},
 	{"name": "press", "scene": "res://press/scene.gd", "lot": "F3", "front": "south"},
 	{"name": "store", "scene": "res://station/scene.gd", "lot": "F4", "front": "north"},
-	# movable (keys O / P): "lot" is where it starts, "lots" where it may stand
-	{"name": "valmont", "scene": "res://valmont/scene.gd", "lot": "E2", "front": "south", "lots": ["E1", "E2", "E3"]},
+	{"name": "valmont", "scene": "res://valmont/scene.gd", "lot": "E2", "front": "south"},
+	{"name": "plaza", "scene": "res://plaza/scene.gd", "lot": "E3", "front": "south"},
+	# a movable building (keys O / P) adds "lots": [...] (where it may stand; "lot" is where it starts)
 ]
 const FRONT_ORDER := ["south", "west", "north", "east"]
 const LOT_KEY := KEY_O      ## movable buildings: next lot

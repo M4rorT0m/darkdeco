@@ -30,15 +30,20 @@ static func emit(ctx: Dictionary) -> void:
 	var specs: Array = ctx["specs"]
 	stats = {"bases": 0, "ribs": 0, "panes": 0, "free": 0, "viaducts": 0, "crossings": 0}
 	var by := {}
+	var by_gen := {}   # the same, with Plan.DEPTH_AS_GENERATED lots as their generated towers
 	for sp in specs:
 		by[Vector2i(int(sp["c"]), int(sp["r"]))] = sp
+		by_gen[Vector2i(int(sp["c"]), int(sp["r"]))] = sp.get("gen", sp)
 	var t0 := Time.get_ticks_usec()
 	var base_top := _bases(b, specs)
 	var t1 := Time.get_ticks_usec()
 	_dress(b, specs, base_top)
 	var t2 := Time.get_ticks_usec()
-	var vias := _viaducts(b, by)
-	var free := _free_towers(b, vias, by)
+	# the main canyon's viaducts and free towers are rolled against by_gen: a hand-built lot in
+	# Plan.DEPTH_AS_GENERATED changes no random draw there (its viaduct then lands on the
+	# hand-built building's wall, which stands where the generated tower's base stood)
+	var vias := _viaducts(b, by_gen)
+	var free := _free_towers(b, vias, by_gen)
 	var t3 := Time.get_ticks_usec()
 	_crossings(b, by, vias, free)
 	var t4 := Time.get_ticks_usec()

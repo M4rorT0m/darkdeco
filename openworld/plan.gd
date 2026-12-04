@@ -46,7 +46,23 @@ const SPAWN_X := -225.0
 ## on a low podium, and on it an L-shaped flight garage whose roof at L4 is the flight deck shared
 ## by the casino (D3) and VALMONT (E2), with short necks to their entrances. E3's generated tower
 ## carried walkways at L2-L5 (stairs, doors, two docks, a shop) that no bridge reached.
-const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3"]
+## H1, H2, H3 (2026-12-04): the police headquarters CENTRAL (scene "police", BUILDINGS "police"),
+## one scene over three lots of column H, north of the main canyon at the city's east edge: the
+## tower in H2, the depot's flanks in H1 and H3 (front west, onto the G|H canyon). Chosen by
+## sightline from the start on MERIDIAN's forecourt (F4): about 400 m north-east, its head and
+## POLICE letters stand free against the sky over the Courier's east shoulder, and its lit door
+## shows at L4 down the G|H canyon. The two side canyons inside it (H1|H2, H2|H3) stay empty by the
+## generator's own rules (no generated bridge, crossing or deck lands on a hand-built lot; free
+## towers stand only in the main canyon); its lid, prisoner bridge and dock are the scene's own.
+## G1-G3 simply lose any bridge to column H (their walkway runs are planned from the features
+## that remain, railed all round, as next to every other hand-built lot).
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "H1", "H2", "H3"]
+## Hand-built lots the depth dressing still rolls as their generated towers for the main canyon's
+## viaducts and free towers (gen/backdrop_depth.gd by_gen), so adding them re-rolls nothing there:
+## H3 is the first hand-built lot in its column on the main canyon, and as an empty lot it made
+## the seed-1 viaduct H3-H4 (y about -77) and every later canyon tower roll differently. That
+## viaduct now lands on CENTRAL's south flank wall (its generated end is hidden inside the flank).
+const DEPTH_AS_GENERATED := ["H1", "H2", "H3"]
 ## CANYON KEEP-CLEAR (user decision, 2026-12-01): plan rectangles (x, d, width, depth) in which no
 ## free canyon tower (gen/backdrop_depth.gd _free_towers) may stand: the main canyon under the F3 /
 ## F4 bridge, where one looks down through the bridge's opening at STATION WEST's concourse (scene

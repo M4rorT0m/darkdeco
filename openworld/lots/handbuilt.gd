@@ -18,6 +18,9 @@ extends Node3D
 ##   valmont E2  scene "valmont" (a billionaire's party tower)  front south, onto THE PLAZA
 ##   plaza   E3  scene "plaza" (THE PLAZA: the square at L4, its walk colliders and the bridges
 ##           to the casino's and VALMONT's doorsteps)            front south, onto the main canyon
+##   police  H2  scene "police" (CENTRAL, the police headquarters): ONE scene over THREE lots, the
+##           tower in H2, the motor pool in H1, the holding house in H3   front west, onto the G|H
+##           canyon; --police-depot=0 builds the tower alone (its flank lots then stay empty)
 ## MOVABLE buildings (none at the moment; the code stays for later use): an entry with a list of
 ##   lots ("lots") stands in one of them. In game, key O moves it to the next lot of its list (the
 ##   city is regenerated: the lot it leaves gets its generated tower back, the one it takes is left
@@ -57,6 +60,10 @@ const BUILDINGS := [
 	{"name": "store", "scene": "res://station/scene.gd", "lot": "F4", "front": "north"},
 	{"name": "valmont", "scene": "res://valmont/scene.gd", "lot": "E2", "front": "south"},
 	{"name": "plaza", "scene": "res://plaza/scene.gd", "lot": "E3", "front": "south"},
+	# CENTRAL, three lots in column H north of the main canyon (H1-H2-H3, see Plan.HANDBUILT_LOTS);
+	# "lot" is the middle one, the tower's. Front west: the door faces the G|H canyon, the scene's
+	# east flank (the holding house) turns south and ends on the main canyon
+	{"name": "police", "scene": "res://police/scene.gd", "lot": "H2", "front": "west"},
 	# the Mail Yard, off the grid west of the city (see YARD_*). tone 1.0: it stands in the clearer
 	# outskirts air (Plan.outskirts), which no longer lifts its dark colours the way the city fog
 	# does (TONE 0.7 made it too dark there)

@@ -12,11 +12,14 @@ func setup(world,opts: Dictionary) -> void:
 		var rig: Node3D = PersonRig.new()
 		rig.setup(world,PersonRig.detective_look(LOOK.duplicate()))
 		rig.position = feet
-		rig.rotation.y = [0.2,0.9,-1.7,-1.1,0.7,-0.5][i]
+		rig.rotation.y = [0.2,0.9,-1.7,-1.1,0.7,-0.5][i%6]
 		add_child(rig)
 		var shared = PersonRig.person_material(world)
 		var mat: ShaderMaterial = shared.duplicate()
-		mat.set_shader_parameter("key_dir",Vector3(-0.2,0.3,-1).normalized())
+		var light_dir := Vector3(-0.2,0.3,-1).normalized()
+		if i>=4:
+			light_dir=(-Plan.base_normal(i-4)+Vector3.UP*0.3).normalized()
+		mat.set_shader_parameter("key_dir",light_dir)
 		mat.set_shader_parameter("key_edge",0.25)
 		mat.set_shader_parameter("lit_mul",Vector3(2.3,1.7,1.15))
 		mat.set_shader_parameter("lit_add",Vector3(0.26,0.14,0.04))

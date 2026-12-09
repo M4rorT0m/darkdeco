@@ -69,6 +69,7 @@ def views(gap, depth):
     ground = -depth
     mid = 0.5 * (ground + ridge)
     far = (ridge - ground) * 1.30
+    base_y = court - 140.0
     return [
         ("front_full", pose_for((0, mid, 0), 0, far), "south / foundation to ridge"),
         ("corner_full", pose_for((0, mid, 0), 35, far), "southwest / complete closed mass"),
@@ -81,6 +82,13 @@ def views(gap, depth):
         ("rear", pose_for((0, entry + 29, 0), 165, 205), "north pediment and rear hall"),
         ("down", pose_for((0, entry + 115, 0), 32, 235, 20), "dark roof / forecourt boundaries"),
         ("up", pose_for((0, entry - 30, 0), 30, 230, -18), "closed undersides and porch seams"),
+        ("lower_hero", pose_for((0, mid, 0), 24, (ridge - ground) * 1.22, -2), "temple above the complete inhabited foundation"),
+        ("base_south", pose_for((0, base_y, -55), 0, 245), "south foundation / service levels"),
+        ("base_east", pose_for((57, base_y, -8.5), -90, 245), "east foundation / windows and pipework"),
+        ("base_north", pose_for((0, base_y, 38), 180, 245), "north foundation / service levels"),
+        ("base_west", pose_for((-57, base_y, -8.5), 90, 245), "west foundation / windows and pipework"),
+        ("service_dock", pose_for((-18, layer_y(0, gap) + 6, -55), 10, 65), "south loading deck / approach and doorway"),
+        ("service_rear", pose_for((-20, ground * 0.48 + 6, 38), 170, 70), "lower north loading deck / rails and access"),
     ]
 
 

@@ -3,7 +3,7 @@ extends RefCounted
 const TITLE := "AUREL BANK — Temple branch"
 
 const REGION_DIR := "res://templebank/regions/"
-const REGIONS := ["env", "foundation", "hall", "roof", "forecourt"]
+const REGIONS := ["env", "foundation", "base_detail", "service_docks", "hall", "roof", "forecourt"]
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky

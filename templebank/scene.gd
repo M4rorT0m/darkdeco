@@ -1,9 +1,9 @@
 extends RefCounted
-## Low temple branch at station level.
-const TITLE := "AUREL BANK — Temple branch"
+## Steep stepped bank with integrated shopping passage and planted terraces.
+const TITLE := "AUREL BANK — Stepped gardens"
 
 const REGION_DIR := "res://templebank/regions/"
-const REGIONS := ["env", "foundation", "base_detail", "service_docks", "hall", "roof", "forecourt"]
+const REGIONS := ["env", "foundation", "facade", "passage", "gardens", "boundaries", "temple"]
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky

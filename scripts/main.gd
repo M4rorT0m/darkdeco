@@ -46,7 +46,7 @@ const SCENES := {
 	"police": "res://police/scene.gd",   ## WIP: one building, the police headquarters CENTRAL (menu, no key)
 	"press": "res://press/scene.gd",   ## WIP: one building, the newspaper house, free fly (menu, no key)
 	"blank": "res://blank/scene.gd",   ## template: an empty building to copy (menu, no key)
-	"templebank": "res://templebank/scene.gd",   ## AUREL BANK: low temple branch (key 1)
+	"templebank": "res://templebank/scene.gd",   ## AUREL BANK: stepped temple and gardens (key 1)
 	"bank": "res://bank/scene.gd",   ## AUREL RESERVE: a stepped bank with a rooftop temple (key 4)
 	"valmont": "res://valmont/scene.gd",   ## WIP: one building, VALMONT, a billionaire's party tower, free fly (menu, no key)
 	"plaza": "res://plaza/scene.gd",   ## WIP: THE PLAZA in lot E3 (a square at L2, a flight garage whose roof at L4 is the casino's and VALMONT's flight deck), free fly (menu, no key)
@@ -72,7 +72,7 @@ const SCENE_INFO := {
 	"police": ["world", "CENTRAL: the police headquarters, watch head to cell block"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],
-	"templebank": ["world", "AUREL BANK: monumental temple branch at station level"],
+	"templebank": ["world", "AUREL BANK: stepped temple, shopping passage and gardens"],
 	"bank": ["world", "AUREL RESERVE: rooftop temple, terraces and an air dock"],
 	"valmont": ["world", "VALMONT, a billionaire's party tower, free fly"],
 	"plaza": ["world", "THE PLAZA: a square at station level and the shared flight deck above it, free fly"],

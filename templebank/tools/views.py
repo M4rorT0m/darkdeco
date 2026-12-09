@@ -2,7 +2,7 @@
 """Render a building scene's standard views and tile them into one contact sheet.
 
 usage:
-  python templebank/tools/views.py [--only front_full,top] [--name run1] [--inside-check]
+  python templebank/tools/views.py [--only front_full,hero] [--name run1] [--inside-check]
                               [--post "caption" [--agent NAME]] [--extra=--ow-layer_gap=90 ...]
                               [--layer-gap 80] [--depth 450] [--size 1672x941]
 
@@ -38,10 +38,9 @@ LAYER_STEPS = [1.0, 0.8, 1.25, 0.9, 1.2, 0.85, 1.1]   # = openworld/plan.gd
 W, F, U0 = 1672.0, 1000.0, 530.0                     # = scripts/builder.gd
 
 # = templebank/plan.gd: dimensions only aim the cameras.
-COURT_HALF_WIDTH = 60.0
-COURT_LAYER = 1
-ENTRY_RISE = 3.0
-TEMPLE_HEIGHT = 40.0 + 10.0 + 18.0  # column hall + entablature + pediment
+STREET_LAYER = 1
+GARDEN_LAYER = 2
+CROWN_ABOVE_GARDEN = 102.0
 
 
 def layer_y(i, gap):
@@ -63,32 +62,34 @@ def pose_for(target, yaw, dist, pitch=0.0, centre=True):
 
 
 def views(gap, depth):
-    court = layer_y(COURT_LAYER, gap)
-    entry = court + ENTRY_RISE
-    ridge = entry + TEMPLE_HEIGHT
+    street = layer_y(STREET_LAYER, gap)
+    garden = layer_y(GARDEN_LAYER, gap)
+    crown = garden + CROWN_ABOVE_GARDEN
     ground = -depth
-    mid = 0.5 * (ground + ridge)
-    far = (ridge - ground) * 1.30
-    base_y = court - 140.0
+    mid = 0.5 * (ground + crown)
+    far = (crown - ground) * 1.30
+    occupied_mid = 0.5 * (street - 180.0 + crown)
     return [
-        ("front_full", pose_for((0, mid, 0), 0, far), "south / foundation to ridge"),
-        ("corner_full", pose_for((0, mid, 0), 35, far), "southwest / complete closed mass"),
-        ("east_full", pose_for((0, mid, 0), -90, far), "east / foundation to ridge"),
-        ("north_full", pose_for((0, mid, 0), 180, far), "north / foundation to ridge"),
-        ("hero", pose_for((0, entry + 29, -5), 15, 195), "low temple and lantern forecourt"),
-        ("mid_front", pose_for((0, entry + 30, -5), 0, 205), "eight-column public front"),
-        ("entry", pose_for((0, entry + 12, -20), 8, 92), "great entrance / human scale"),
-        ("east", pose_for((0, entry + 29, 0), -90, 180), "quiet east side and roof profile"),
-        ("rear", pose_for((0, entry + 29, 0), 165, 205), "north pediment and rear hall"),
-        ("down", pose_for((0, entry + 115, 0), 32, 235, 20), "dark roof / forecourt boundaries"),
-        ("up", pose_for((0, entry - 30, 0), 30, 230, -18), "closed undersides and porch seams"),
-        ("lower_hero", pose_for((0, mid, 0), 24, (ridge - ground) * 1.22, -2), "temple above the complete inhabited foundation"),
-        ("base_south", pose_for((0, base_y, -55), 0, 245), "south foundation / service levels"),
-        ("base_east", pose_for((57, base_y, -8.5), -90, 245), "east foundation / windows and pipework"),
-        ("base_north", pose_for((0, base_y, 38), 180, 245), "north foundation / service levels"),
-        ("base_west", pose_for((-57, base_y, -8.5), 90, 245), "west foundation / windows and pipework"),
-        ("service_dock", pose_for((-18, layer_y(0, gap) + 6, -55), 10, 65), "south loading deck / approach and doorway"),
-        ("service_rear", pose_for((-20, ground * 0.48 + 6, 38), 170, 70), "lower north loading deck / rails and access"),
+        ("front_full", pose_for((0, mid, 0), 0, far), "south / seven tiers and temple crown"),
+        ("corner_full", pose_for((0, mid, 0), 35, far), "southwest / complete stepped silhouette"),
+        ("east_full", pose_for((0, mid, 0), -90, far), "east / supported terraces and battered base"),
+        ("north_full", pose_for((0, mid, 0), 180, far), "north / complete closed mass"),
+        ("massing", pose_for((0, occupied_mid, 0), 22, 460), "steep occupied stack / lower steps to crown"),
+        ("hero", pose_for((0, garden - 4, -5), 18, 300), "bank sanctuary above passage and gardens"),
+        ("mid_front", pose_for((0, garden - 2, -5), 0, 280), "public front / inset street and bank portal"),
+        ("entry", pose_for((0, garden + 20, -20), 8, 100), "monumental bank portal / planted forecourt"),
+        ("passage", pose_for((0, street + 7, -21), 12, 86), "inset east-west shopping passage"),
+        ("passage_east", pose_for((28, street + 7, -21), -90, 49), "open passage end / continuous east terrace"),
+        ("gardens", pose_for((0, garden + 5, -24), 18, 92), "upper planted terrace and bank entrance"),
+        ("garden_east", pose_for((29.5, garden + 5, -2), -65, 62), "east upper garden / supported terrace edge"),
+        ("east", pose_for((0, garden - 4, 0), -90, 280), "east / garden levels and small temple crown"),
+        ("west", pose_for((0, garden - 4, 0), 90, 280), "west / terrace returns and sparse windows"),
+        ("rear", pose_for((0, garden - 4, 0), 165, 300), "north / garden walks within the stepped mass"),
+        ("service", pose_for((0, layer_y(0, gap) + 6, -33), 10, 64), "recessed freight entrance / solid lower terrace"),
+        ("temple", pose_for((0, garden + 91, 0), 16, 75), "small classical temple above the tall crown window"),
+        ("roof", pose_for((0, crown + 24, 0), 30, 150, 20), "dark closed temple roof and pediment"),
+        ("down", pose_for((0, crown + 85, 0), 32, 280, 27), "dark roof planes / supported garden boundaries"),
+        ("up", pose_for((0, street - 18, 0), 30, 260, -25), "closed tier undersides and passage ceiling"),
     ]
 
 

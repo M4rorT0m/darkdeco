@@ -1,12 +1,11 @@
 extends RefCounted
-## AUREL BANK: a public branch, ONE low temple at STATION WEST's level.
-## DESIGN: a 116 m broad pediment over eight monumental faceted columns; no tower.
-## Signature: triangular gable, fluted portico, great recessed door, AUREL BANK frieze.
-## Public place: L2 forecourt, three-metre stair to the colonnade, four tall lanterns.
-## Lower house: staggered freight decks, paired risers, cool chevrons and sparse window runs.
-## Light: central entrance/name/lanterns; a few slit sections and four basement service doors.
-## Parts: foundation/details/docks below court_y; hall/portico through cap_y; roof above cap_y.
-## Axes: world x east, z SOUTH, y up. All heights follow the city layer stack.
+## AUREL BANK: steep Maya-inspired stepped mass, translated into painted Art Deco.
+## DESIGN: seven rising masses, battered lower walls and a small classical temple crown.
+## Public places are CUT INTO solid tiers: L2 east-west shopping passage and gardens,
+## L3 planted terraces and bank portal. Every terrace is the roof of the tier below.
+## No suspended platforms: the lower freight entrance is also recessed in the body.
+## Palette/light: cool slate-teal, dark roof planes, few amber storefronts and slits.
+## Axes: world x east, z SOUTH, y up; city levels drive all public floor heights.
 const OpenPlan = preload("res://openworld/plan.gd")
 const Light = preload("res://tower/light.gd")
 const WALL := Color("#1e2c32")
@@ -17,59 +16,66 @@ const GLASS := Color("#132229")
 const EDGE := Color("#6f8b93")
 const LIT := Color("#d08e4d")
 const LIT_HOT := Color("#f6c27a")
-const HALF_X := 58.0
-const COURT_X := 60.0
-const COURT_FRONT := 62.0
-const COURT_BACK := -40.0
-const PORCH_FRONT := 43.0
-const COLUMN_Z := 33.0
-const CELL_FRONT := 12.0
-const CELL_BACK := -32.0
-const CELL_X := 48.0
-const COLUMN_X := [-49.0,-35.0,-21.0,-10.0,10.0,21.0,35.0,49.0]
-const LAMPS := [Vector2(-35,53),Vector2(35,53),Vector2(-51,53),Vector2(51,53)]
-## The lower house: south/east/north/west face frames, t right as seen from outside.
-## Four compact service decks at staggered basement levels, inside a 10 m projection.
-const SERVICE_T := [-18.0,16.0,20.0,-16.0]
-const SERVICE_HALF_W := 11.0
-const SERVICE_OUT := 9.0
-
-static func base_origin(face: int) -> Vector3:
-	return [Vector3(0,0,55),Vector3(57,0,8.5),Vector3(0,0,-38),Vector3(-57,0,8.5)][face]
-static func base_normal(face: int) -> Vector3:
-	return [Vector3.BACK,Vector3.RIGHT,Vector3.FORWARD,Vector3.LEFT][face]
-static func base_point(face: int,t: float,y: float,out := 0.0) -> Vector3:
-	var n := base_normal(face)
-	return base_origin(face)+Vector3(n.z,0,-n.x)*t+Vector3.UP*y+n*out
-static func base_half_width(face: int) -> float:
-	return 57.0 if face%2==0 else 46.5
-static func base_y(fraction: float) -> float:
-	return lerpf(ground_y(),court_y()-5.0,fraction)
-static func service_y(face: int) -> float:
-	return lerpf(ground_y(),OpenPlan.layer_y(0),[1.0,0.76,0.52,0.86][face])
-static func service_clear(face: int) -> Rect2:
-	return Rect2(SERVICE_T[face]-15,service_y(face)-12,30,36)
+const PASSAGE_X := 34.0
+const PASSAGE_BACK := 16.0
+const PASSAGE_FRONT := 27.0
+const PASSAGE_H := 14.0
+const PASSAGE_PIERS := [-32.0,-11.0,11.0,32.0]
+const SHOP_X := [-21.0,0.0,21.0]
+const SERVICE_X := 11.0
+const SERVICE_BACK := 29.0
+const SERVICE_FRONT := 37.0
+const SERVICE_H := 12.0
 
 static func ground_y() -> float:
 	return OpenPlan.ground_y()
-static func court_y() -> float:
+static func street_y() -> float:
 	return OpenPlan.layer_y(1)
-static func entry_y() -> float:
-	return court_y()+3.0
-static func cap_y() -> float:
-	return entry_y()+40.0
-static func eave_y() -> float:
-	return cap_y()+10.0
-static func ridge_y() -> float:
-	return eave_y()+18.0
+static func garden_y() -> float:
+	return OpenPlan.layer_y(2)
+static func sanctuary_y() -> float:
+	return garden_y()+60.0
+static func crown_y() -> float:
+	return garden_y()+102.0
+static func service_y() -> float:
+	return OpenPlan.layer_y(0)
+
+## [bottom y, top y, bottom half-x/z, top half-x/z, corner chamfer].
+## Tiers 3/4 are assembled around carved service/passage volumes in foundation.gd.
+static func tiers() -> Array:
+	return [
+		[ground_y(),ground_y()*5.0/9.0,60.0,52.0,58.0,50.0,4.0],
+		[ground_y()*5.0/9.0,ground_y()*2.0/9.0,54.0,46.0,52.0,44.0,3.0],
+		[ground_y()*2.0/9.0,service_y(),48.0,41.0,46.0,39.0,3.0],
+		[service_y(),street_y(),44.0,37.0,44.0,37.0,0.0],
+		[street_y(),garden_y(),34.0,27.0,34.0,27.0,0.0],
+		[garden_y(),sanctuary_y(),25.0,20.0,23.0,18.0,2.0],
+		[sanctuary_y(),garden_y()+82.0,17.0,14.0,17.0,14.0,1.0],
+	]
+
+## Occupied terrace outer footprint and inner building, all supported by lower mass.
+static func terraces() -> Array:
+	return [
+		{"y":street_y(),"hx":44.0,"hz":37.0,"inner_x":34.0,"inner_z":27.0},
+		{"y":garden_y(),"hx":34.0,"hz":27.0,"inner_x":25.0,"inner_z":20.0},
+	]
+
+## [x,z,terrace index,width,depth,tall tree]. Keep the through routes >= 2.5 m wide.
+static func garden_beds() -> Array:
+	return [[-38.5,8,0,4.5,7.0,true],[38.5,8,0,4.5,7.0,true],
+		[-31,32,0,7.0,3.0,false],[31,32,0,7.0,3.0,false],
+		[-25,-32,0,7.0,3.0,true],[25,-32,0,7.0,3.0,false],
+		[-29.5,2,1,4.0,6.0,true],[29.5,2,1,4.0,6.0,true],
+		[-17,24,1,6.0,2.4,false],[17,24,1,6.0,2.4,false]]
+
 static func stone_lift() -> Array:
-	return [[ground_y(),-0.35],[court_y()-40,-0.05],[entry_y(),0.12],[cap_y(),0.65],[ridge_y(),0.8]]
+	return [[ground_y(),-0.35],[service_y(),0.05],[street_y(),0.2],[garden_y(),0.5],[crown_y(),0.8]]
 static func stone_col(base: Color,p: Vector3,n: Vector3) -> Color:
 	return DEEP if absf(n.y)>0.5 else Light.stone(base,n,p.y,stone_lift(),1.0)
 static func wall_base(n: Vector3) -> Color:
 	return WALL_X if absf(n.x)>absf(n.z) else WALL
 static func figures() -> Array:
-	var result := [Vector3(-3.2,entry_y(),17),Vector3(2.6,entry_y(),18.6),Vector3(15,entry_y(),39.5),Vector3(-20,court_y(),54)]
-	for face in 4:
-		result.append(base_point(face,SERVICE_T[face]+3.5,service_y(face),3.7))
-	return result
+	return [Vector3(-25,street_y(),20),Vector3(-8,street_y(),22),Vector3(8,street_y(),20),
+		Vector3(24,street_y(),22),Vector3(-17,street_y(),31),Vector3(38,street_y(),19),
+		Vector3(-37,street_y(),-20),Vector3(-10,garden_y(),23),Vector3(10,garden_y(),23),
+		Vector3(28,garden_y(),-11),Vector3(2,garden_y(),22),Vector3(3,service_y(),34)]

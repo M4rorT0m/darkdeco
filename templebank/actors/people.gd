@@ -17,8 +17,6 @@ func setup(world,opts: Dictionary) -> void:
 		var shared = PersonRig.person_material(world)
 		var mat: ShaderMaterial = shared.duplicate()
 		var light_dir := Vector3(-0.2,0.3,-1).normalized()
-		if i>=4:
-			light_dir=(-Plan.base_normal(i-4)+Vector3.UP*0.3).normalized()
 		mat.set_shader_parameter("key_dir",light_dir)
 		mat.set_shader_parameter("key_edge",0.25)
 		mat.set_shader_parameter("lit_mul",Vector3(2.3,1.7,1.15))

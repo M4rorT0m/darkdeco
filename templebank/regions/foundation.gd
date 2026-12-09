@@ -13,8 +13,8 @@ func build(b) -> void:
 	_carved_tier(b,4,Plan.PASSAGE_H,Plan.PASSAGE_BACK)
 
 ## Partition only at actual recess boundaries. Exposed cell faces form the exact
-## surface of the union; buried faces are omitted. Collision boxes merge across X/Z
-## and adjacent height intervals, leaving the same connected negative spaces.
+## surface of the union; buried faces are omitted. Each footprint is clipped to the
+## rounded envelope. Merged collision prisms use the identical clipping operation.
 func _base(b) -> void:
 	var xs: Array[float]=[-Plan.BASE_HALF_X,Plan.BASE_HALF_X]
 	var ys: Array[float]=[Plan.ground_y(),Plan.street_y()]
@@ -31,6 +31,11 @@ func _base(b) -> void:
 	var nx := xs.size()-1
 	var ny := ys.size()-1
 	var nz := zs.size()-1
+	var outline := Plan.base_outline()
+	var footprints: Array[PackedVector2Array]=[]
+	for z in nz:
+		for x in nx:
+			footprints.append(_clip_rectangle(outline,xs[x],xs[x+1],zs[z],zs[z+1]))
 	var cells := PackedByteArray()
 	cells.resize(nx*ny*nz)
 	cells.fill(1)
@@ -44,21 +49,56 @@ func _base(b) -> void:
 			for x in nx:
 				var idx := (y*nz+z)*nx+x
 				if cells[idx]==0: continue
-				var a := Vector3(xs[x],ys[y],zs[z])
-				var c := Vector3(xs[x+1],ys[y+1],zs[z+1])
-				if x==0 or cells[idx-1]==0:
-					_wall(b,Vector3(a.x,a.y,a.z),Vector3(a.x,a.y,c.z),c.y,Vector3.LEFT)
-				if x==nx-1 or cells[idx+1]==0:
-					_wall(b,Vector3(c.x,a.y,c.z),Vector3(c.x,a.y,a.z),c.y,Vector3.RIGHT)
-				if z==0 or cells[idx-nx]==0:
-					_wall(b,Vector3(c.x,a.y,a.z),Vector3(a.x,a.y,a.z),c.y,Vector3.FORWARD)
-				if z==nz-1 or cells[idx+nx]==0:
-					_wall(b,Vector3(a.x,a.y,c.z),Vector3(c.x,a.y,c.z),c.y,Vector3.BACK)
+				var shape := footprints[z*nx+x]
+				if shape.size()<3: continue
+				for k in shape.size():
+					var p := shape[k]
+					var q := shape[(k+1)%shape.size()]
+					# Axis edges are buried unless the adjoining grid cell is empty;
+					# new curved-envelope edges always face outside the building.
+					if absf(p.x-xs[x])<0.0001 and absf(q.x-xs[x])<0.0001:
+						if x>0 and cells[idx-1]!=0: continue
+					elif absf(p.x-xs[x+1])<0.0001 and absf(q.x-xs[x+1])<0.0001:
+						if x<nx-1 and cells[idx+1]!=0: continue
+					elif absf(p.y-zs[z])<0.0001 and absf(q.y-zs[z])<0.0001:
+						if z>0 and cells[idx-nx]!=0: continue
+					elif absf(p.y-zs[z+1])<0.0001 and absf(q.y-zs[z+1])<0.0001:
+						if z<nz-1 and cells[idx+nx]!=0: continue
+					var edge := q-p
+					_wall(b,Vector3(p.x,ys[y],p.y),Vector3(q.x,ys[y],q.y),ys[y+1],Vector3(edge.y,0,-edge.x).normalized())
 				if y==0 or cells[idx-nx*nz]==0:
-					b.quad(a,Vector3(c.x,a.y,a.z),Vector3(c.x,a.y,c.z),Vector3(a.x,a.y,c.z),Plan.DEEP,Vector3.DOWN)
+					_horizontal(b,shape,ys[y],Vector3.DOWN)
 				if y==ny-1 or cells[idx+nx*nz]==0:
-					b.quad(Vector3(a.x,c.y,a.z),Vector3(a.x,c.y,c.z),c,Vector3(c.x,c.y,a.z),Plan.DEEP,Vector3.UP)
+					_horizontal(b,shape,ys[y+1],Vector3.UP)
 	_base_collisions(b,cells,xs,ys,zs)
+
+func _horizontal(b,shape: PackedVector2Array,y: float,normal: Vector3) -> void:
+	var vertices := PackedVector3Array()
+	for p in shape: vertices.append(Vector3(p.x,y,p.y))
+	b.poly(vertices,Plan.DEEP,normal)
+
+## Sutherland–Hodgman clipping against four axis planes preserves convexity and
+## common vertices across adjacent cells, including where a gallery meets a curve.
+func _clip_rectangle(outline: PackedVector2Array,x0: float,x1: float,z0: float,z1: float) -> PackedVector2Array:
+	var result := outline
+	for plane in [[0,x0,1.0],[0,x1,-1.0],[1,z0,1.0],[1,z1,-1.0]]:
+		var clipped := PackedVector2Array()
+		for k in result.size():
+			var p := result[k]
+			var q := result[(k+1)%result.size()]
+			var dp: float=(p[int(plane[0])]-plane[1])*plane[2]
+			var dq: float=(q[int(plane[0])]-plane[1])*plane[2]
+			if dp>=0.0: clipped.append(p)
+			if (dp<0.0 and dq>0.0) or (dp>0.0 and dq<0.0):
+				clipped.append(p.lerp(q,dp/(dp-dq)))
+		result=clipped
+	var clean := PackedVector2Array()
+	for point in result:
+		if clean.is_empty() or point.distance_squared_to(clean[-1])>0.0000001:
+			clean.append(point)
+	if clean.size()>1 and clean[0].distance_squared_to(clean[-1])<0.0000001:
+		clean.remove_at(clean.size()-1)
+	return clean if clean.size()>=3 else PackedVector2Array()
 
 func _wall(b,a: Vector3,c: Vector3,top: float,n: Vector3) -> void:
 	var cuts := maxi(1,ceili((top-a.y)/14.0))
@@ -105,8 +145,15 @@ func _base_collisions(b,cells: PackedByteArray,xs: Array[float],ys: Array[float]
 					boxes.append(AABB(Vector3(xs[x],ys[y],zs[z]),Vector3(xs[ex]-xs[x],ys[y+1]-ys[y],zs[ez]-zs[z])))
 				current[key]=box_idx
 		previous=current
+	var outline := Plan.base_outline()
 	for box in boxes:
-		b.solid_box(box.get_center(),box.size)
+		var shape := _clip_rectangle(outline,box.position.x,box.end.x,box.position.z,box.end.z)
+		if shape.size()<3: continue
+		var vertices := PackedVector3Array()
+		for p in shape:
+			vertices.append(Vector3(p.x,box.position.y,p.y))
+			vertices.append(Vector3(p.x,box.end.y,p.y))
+		Kit.convex(b,vertices)
 
 ## The gallery is carved from a true frustum: its ceiling, rear volume and flanks
 ## share the same sloping outside planes. Nothing is stacked on an upright box.

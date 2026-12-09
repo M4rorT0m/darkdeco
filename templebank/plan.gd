@@ -1,5 +1,5 @@
 extends RefCounted
-## AUREL BANK: inclined temple terraces above one continuous upright Art Deco base.
+## AUREL BANK: inclined temple terraces above a rounded upright Art Deco base.
 ## DESIGN: three tapering upper masses and a small temple; no flaring lower steps.
 ## Public places are CUT INTO solid tiers: stacked lower shopping streets, L2 passage
 ## and gardens, L3 planted terraces and bank portal. Every terrace has solid support.
@@ -18,6 +18,8 @@ const LIT := Color("#d08e4d")
 const LIT_HOT := Color("#f6c27a")
 const BASE_HALF_X := 96.0
 const BASE_HALF_Z := 76.0
+const BASE_RADIUS := 24.0
+const CORNER_STEPS := 8
 const PASSAGE_X := 84.0
 const PASSAGE_BACK := 48.0
 const PASSAGE_FRONT := 64.0
@@ -54,7 +56,53 @@ static func tiers() -> Array:
 	]
 
 static func base_tier() -> Array:
+	# Bounding dimensions for planar facade details; the solid uses base_outline().
 	return [ground_y(),street_y(),BASE_HALF_X,BASE_HALF_Z,BASE_HALF_X,BASE_HALF_Z,0.0]
+
+## The upright body has broad rounded corners all the way from ground to L2.
+## Counterclockwise in X/Z, shared by the structural envelope and roof barriers.
+static func base_outline(inset := 0.0) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var radius := BASE_RADIUS-inset
+	var centers := [Vector2(BASE_HALF_X-BASE_RADIUS,BASE_HALF_Z-BASE_RADIUS),
+		Vector2(-BASE_HALF_X+BASE_RADIUS,BASE_HALF_Z-BASE_RADIUS),
+		Vector2(-BASE_HALF_X+BASE_RADIUS,-BASE_HALF_Z+BASE_RADIUS),
+		Vector2(BASE_HALF_X-BASE_RADIUS,-BASE_HALF_Z+BASE_RADIUS)]
+	for corner in 4:
+		for i in CORNER_STEPS+1:
+			var angle := (float(corner)+float(i)/CORNER_STEPS)*PI*0.5
+			points.append(centers[corner]+Vector2(cos(angle),sin(angle))*radius)
+	return points
+
+## A gallery's exposed edge bends with the real outer envelope at its ends.
+## Rear walls keep their original planes; only the outer boundary uses this path.
+static func base_boundary(face: int,a0: float,a1: float,y: float,inset := 0.4) -> PackedVector3Array:
+	var outline := base_outline(inset)
+	var n := base_normal(face)
+	var u := Vector3(n.z,0,-n.x)
+	var knots: Array[float]=[a0,a1]
+	for point in outline:
+		var along := Vector3(point.x,0,point.y).dot(u)
+		if along>a0+0.001 and along<a1-0.001 and not knots.has(along):
+			knots.append(along)
+	knots.sort()
+	var path := PackedVector3Array()
+	var previous := -INF
+	for along in knots:
+		if along-previous<0.001: continue
+		previous=along
+		var outer := -INF
+		for i in outline.size():
+			var p := Vector3(outline[i].x,0,outline[i].y)
+			var q := Vector3(outline[(i+1)%outline.size()].x,0,outline[(i+1)%outline.size()].y)
+			var pa := p.dot(u)
+			var qa := q.dot(u)
+			if absf(qa-pa)<0.0001: continue
+			var k := (along-pa)/(qa-pa)
+			if k>=-0.0001 and k<=1.0001:
+				outer=maxf(outer,p.lerp(q,clampf(k,0.0,1.0)).dot(n))
+		path.append(u*along+n*outer+Vector3.UP*y)
+	return path
 
 ## Inset streets cut into the upright mass. Along coordinates follow each face's
 ## clockwise tangent; every floor and ceiling is part of the continuous stone body.

@@ -5,163 +5,73 @@ extends RefCounted
 ## side courts and service bays stay inset, with no added platforms or engine lights.
 const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
-const Light = preload("res://tower/light.gd")
-const Paint = preload("res://tower/paint.gd")
-const Letters = preload("res://press/letters.gd")
+const Shopfronts = preload("res://templebank/shopfronts.gd")
 const FRONT_Z := 71.0
 const BACK_Z := 63.2
 const FLIGHT_W := 4.1
 const STAIR_WALL := 0.35
 const STAIR_CAP := 0.45
-var sources: Array = []
 
 
 func build(b) -> void:
 	b.fog=1.0
 	var galleries := Plan.base_galleries()
-	var shops: Array=[]
-	sources.clear()
 	for i in galleries.size():
 		var g: Dictionary=galleries[i]
-		var row := _shop_row(g,i)
-		shops.append_array(row)
-		for shop in row:
-			if shop.lit:
-				var n := Plan.base_normal(g.face)
-				var u := Vector3(n.z,0,-n.x)
-				var source_at := Plan.base_point(g.face,shop.a-1.6,g.y+3.5,g.depth-0.8)
-				sources.append(Light.area(source_at,n,u*2.6,Vector3.UP*2.7,0.64,6.0))
-	for shop in shops:
-		_shop(b,shop)
-	for i in galleries.size():
-		_gallery_boundary(b,galleries[i])
+		for shop in _shop_row(g,i):
+			var at := Plan.base_point(g.face,shop.a,g.y,g.depth)
+			Shopfronts.new().build(b,at,Plan.base_normal(g.face),shop)
+		_gallery_boundary(b,g)
 		if i>=14:
-			_service_pipes(b,galleries[i],i)
+			_service_pipes(b,g,i)
 	for stair in Plan.base_stairs():
 		_stair_hall(b,stair)
 
 
-## Front shops never land on a stair-room void where the rear wall was removed.
-## A few broad shop groups are more readable than a grid of tiny luminous windows.
+## Unequal shop plots mix large anchors with slender specialist fronts. The
+## alternating stair voids remain empty; each shop's rear wall is actual stone.
 func _shop_row(g: Dictionary,index: int) -> Array:
 	var intervals: Array=[Vector2(g.a0+2.0,g.a1-2.0)]
 	if int(g.face)==0 and float(g.y)>-100.0:
 		for stair in Plan.base_stairs():
 			if float(g.y)>=float(stair.y) and float(g.y)<float(stair.y)+float(stair.rise)+16.0:
 				intervals=_subtract(intervals,float(stair.x0),float(stair.x1))
-	var row: Array=[]
-	var names := ["CAFE","TAILOR","RADIO","PRESSE","FLEURS","BOOKS","CHANGE"]
-	var services := ["ARCHIVE","POSTE","DEPOT","ATELIER"]
-	for span: Vector2 in intervals:
-		var count := 5 if index<5 else (3 if index<14 else 2)
-		count=mini(count,floori((span.y-span.x)/18.0))
-		for i in count:
-			var along := lerpf(span.x,span.y,(float(i)+0.5)/float(count))
-			var lit := (i==(index%count) or i==((index+2)%count)) if index<5 else i==(index%count)
-			if index>=14:
-				lit=lit and index%3!=0
-			var utility := index>=14 and i==count-1
-			row.append({"g":g,"a":along,"lit":lit and not utility,"utility":utility,
-				"name":services[index%services.size()] if utility else names[(index+i)%names.size()]})
-	return row
-
-
-func _shop(b,shop: Dictionary) -> void:
-	var g: Dictionary=shop.g
-	var face: int=g.face
-	var y: float=g.y
-	var a: float=shop.a
-	var depth: float=g.depth
-	var n := Plan.base_normal(face)
-	var u := Vector3(n.z,0,-n.x)
-	# Closed shallow shop-front solids all have their backs against solid stone.
-	_face_box(b,face,a-6.7,a+6.7,y,y+11.2,depth-0.36,depth-0.02,Plan.DEEP)
-	for side in [-1.0,1.0]:
-		var edge: float=a+side*6.35
-		_face_box(b,face,edge-0.35,edge+0.35,y,y+11.2,depth-0.82,depth-0.35,Callable(self,"lit_stone"))
-	_face_box(b,face,a-6.35,a+6.35,y+8.5,y+11.2,depth-0.65,depth-0.35,Callable(self,"lit_stone"))
-	if shop.utility:
-		_service_door(b,g,a)
+	# [family, nominal frontage, lighting: 0 closed, 1 glass, 2 sign, 3 both].
+	var patterns := [
+		[[0,26.0,3],[1,17.0,0],[2,11.0,2],[3,26.0,1]],
+		[[4,18.0,1],[5,21.0,2],[3,28.0,0]],
+		[[2,12.0,0],[0,28.0,1],[4,18.0,2],[1,17.0,3],[5,20.0,0]],
+		[[3,28.0,2],[2,11.0,1],[1,19.0,0],[0,26.0,1]],
+		[[5,21.0,1],[4,18.0,0],[0,30.0,2],[1,18.0,1]],
+	]
+	var pattern: Array
+	if index<5:
+		pattern=patterns[index]
+	elif index<14:
+		pattern=[[index%6,22.0,1],[(index+3)%6,28.0,0]] if index%3==0 else \
+			[[index%6,24.0,1],[(index+2)%6,14.0,0],[(index+4)%6,19.0,2]]
 	else:
-		var pane_a := a-1.6
-		for edge in [pane_a-2.95,pane_a+2.95]:
-			_face_box(b,face,edge-0.2,edge+0.2,y+0.45,y+6.7,depth-0.78,depth-0.35,Callable(self,"lit_stone"))
-		_face_box(b,face,pane_a-3.15,pane_a+3.15,y+0.35,y+0.8,depth-0.85,depth-0.35,Callable(self,"lit_stone"))
-		_face_box(b,face,pane_a-3.15,pane_a+3.15,y+6.2,y+6.7,depth-0.75,depth-0.35,Callable(self,"lit_stone"))
-		var pane := Plan.base_point(face,pane_a,y+0.8,depth-0.44)
-		_pane(b,pane,n,5.2,5.4,shop.lit)
-		var door := a+4.0
-		for edge in [door-1.2,door+1.2]:
-			_face_box(b,face,edge-0.2,edge+0.2,y,y+5.9,depth-0.8,depth-0.35,Callable(self,"lit_stone"))
-		_face_box(b,face,door-1.4,door+1.4,y+5.5,y+5.9,depth-0.8,depth-0.35,Callable(self,"lit_stone"))
-		_pane(b,Plan.base_point(face,door,y+0.05,depth-0.44),n,2.0,5.4,false)
-		if shop.lit:
-			var source := Paint.segment(Plan.base_point(face,pane_a,y+1.0,depth-0.95),
-				Plan.base_point(face,pane_a,y+5.7,depth-0.95),7.5,0.7,Plan.LIT)
-			# These patches end inside this shop bay and the supported gallery floor.
-			_spill(b,Plan.base_point(face,a-6.6,y,depth-0.9),u*13.2,n*7.4,Vector3.UP,[source])
-			_spill(b,Plan.base_point(face,a-6.3,y+0.05,depth-0.37),u*12.6,Vector3.UP*8.4,n,[source])
-	Letters.emit(b,shop.name,Plan.base_point(face,a,y+9.0,depth-0.7),n,1.5,
-		Plan.EDGE.lerp(Plan.PIER,0.35),{"depth":0.055,"side":Plan.DEEP,"track":0.17})
-
-
-func _service_door(b,g: Dictionary,a: float) -> void:
-	var face: int=g.face
-	var depth: float=g.depth
-	var y: float=g.y
-	# A broad closed shutter and one off-centre vertical seam, not machinery clutter.
-	_face_box(b,face,a-4.8,a+4.8,y+0.1,y+7.5,depth-0.43,depth-0.36,Plan.GLASS)
-	_face_box(b,face,a-0.12,a+0.12,y+0.1,y+7.5,depth-0.5,depth-0.42,Kit.pier)
-	for level in [2.4,5.0]:
-		_face_box(b,face,a-4.8,a+4.8,y+level,y+level+0.16,depth-0.49,depth-0.42,Kit.pier)
-
-
-func _pane(b,origin: Vector3,n: Vector3,w: float,h: float,lit: bool) -> void:
-	var u := Vector3(n.z,0,-n.x)
-	var a := origin-u*w*0.5
-	b.view_origin=origin+n*1000.0
-	if not lit:
-		Kit.face(b,a,u*w,Vector3.UP*h,n,Plan.GLASS)
-		return
-	b.window(a,a+u*w,a+u*w+Vector3.UP*h,a+Vector3.UP*h,
-		{"color":Plan.LIT,"cols":1,"rows":2,"bar":0.018,"intensity":0.9,
-		"bottom_boost":0.16,"top_dim":0.26,"mullion":0.14,"fog":1.0})
-
-
-func lit_stone(p: Vector3,n: Vector3) -> Color:
-	return Plan.DEEP if absf(n.y)>0.5 else Light.lit(Plan.stone_col(Plan.PIER,p,n),p,n,sources)
-
-
-## Fade at each clipped patch edge; light never prints a rectangular panel on stone.
-func _spill(b,origin: Vector3,u: Vector3,v: Vector3,n: Vector3,lights: Array) -> void:
-	var nx := maxi(2,ceili(u.length()/1.2))
-	var ny := maxi(2,ceili(v.length()/1.2))
-	var grid: Array=[]
-	for j in ny+1:
-		var row: Array=[]
-		for i in nx+1:
-			var sx := float(i)/nx
-			var sy := float(j)/ny
-			var p := origin+u*sx+v*sy
-			var warm := Paint.warm(lights,p,n)
-			var amount := maxf(warm.r,maxf(warm.g,warm.b))
-			var feather := smoothstep(0.0,0.12,sx)*smoothstep(0.0,0.12,1.0-sx)
-			feather*=smoothstep(0.0,0.12,sy)*smoothstep(0.0,0.12,1.0-sy)
-			var color := Color(0,0,0,0)
-			if amount>0.0001:
-				color=Color(warm.r/amount,warm.g/amount,warm.b/amount).linear_to_srgb()
-				color.a=amount*feather
-			row.append([p+n*0.045,color])
-		grid.append(row)
-	for j in ny:
-		for i in nx:
-			var p: Array=grid[j][i]
-			var q: Array=grid[j][i+1]
-			var r: Array=grid[j+1][i+1]
-			var s: Array=grid[j+1][i]
-			for triangle in [[p,q,r],[p,r,s]]:
-				for vertex in triangle:
-					b.glowbuf.add_vertex(vertex[0],n,vertex[1],Vector2.ZERO,Vector2.ZERO,Color(1,0,1,1))
+		pattern=[[index%6,24.0,1 if index%3!=0 else 0],[6,19.0+float(index%3)*3.0,0]]
+	var names := [["CAFE","BOULANGER","BRASSERIE"],["BIJOUX","ORFEVRE"],
+		["TAILOR","ATELIER"],["LIBRAIRIE","PRESSE"],["FLEURS"],["RADIO","MUSIQUE"],
+		["ARCHIVE","POSTE","DEPOT","ATELIER"]]
+	var row: Array=[]
+	for span: Vector2 in intervals:
+		var frontage := 0.0
+		for item in pattern: frontage+=float(item[1])
+		var gap := 3.2
+		var total := frontage+gap*float(pattern.size()-1)
+		var scale := minf(1.0,(span.y-span.x-1.0)/total)
+		var cursor := (span.x+span.y-total*scale)*0.5
+		for i in pattern.size():
+			var item: Array=pattern[i]
+			var kind: int=item[0]
+			var width: float=item[1]*scale
+			var title: String=names[kind][(index+i)%names[kind].size()]
+			row.append({"a":cursor+width*0.5,"kind":kind,"w":width,"glow":item[2],
+				"name":title,"variant":index+i,"lit":int(item[2])>0})
+			cursor+=(float(item[1])+gap)*scale
+	return row
 
 
 func _service_pipes(b,g: Dictionary,index: int) -> void:
@@ -189,9 +99,15 @@ func _gallery_boundary(b,g: Dictionary) -> void:
 					spans.append(Vector2(minf(inner,inner+direction*4.0),maxf(inner,inner+direction*4.0)))
 	spans=_merge(spans)
 	for span: Vector2 in spans:
-		var a := Plan.base_point(g.face,span.x,g.y,0.4)
-		var c := Plan.base_point(g.face,span.y,g.y,0.4)
-		_parapet(b,a,c,0.5,0.65,true)
+		var path := Plan.base_boundary(g.face,span.x,span.y,g.y,0.4)
+		for i in path.size()-1:
+			var a := path[i]
+			var c := path[i+1]
+			var direction := (c-a).normalized()
+			# Shared facet corners overlap by 8cm, keeping solid coping closed.
+			if i>0: a-=direction*0.08
+			if i<path.size()-2: c+=direction*0.08
+			_parapet(b,a,c,0.5,0.65,true)
 
 
 ## Two half-rise flights, with an unobstructed approach at each gallery and a

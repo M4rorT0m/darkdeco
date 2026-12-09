@@ -24,15 +24,11 @@ func build(b) -> void:
 
 
 func _base(b,t: Array) -> void:
-	# Continuous outer fins stay beyond all galleries and the front stair atria.
-	# Their vertical run does not introduce another step or a horizontal storey band.
+	# Broad ribs sit on the rounded perimeter itself. Straight pinned-on corner fins
+	# and a rectangular brow would float outside the new outline, so neither is used.
+	_rounded_base_ribs(b,t[0]+5.0,t[1]-3.0)
 	for f in 4:
 		var half: float=t[4] if f%2==0 else t[5]
-		var rib := 88.0 if f%2==0 else 66.0
-		for side in [-1.0,1.0]:
-			_panel(b,t,f,rib*side,3.8,t[0]+5.0,t[1]-3.0,0.65,Kit.pier)
-			_panel(b,t,f,(rib-1.3)*side,0.32,t[0]+8.0,t[1]-4.0,0.71,Kit.edge)
-		_panel(b,t,f,0,half*2.0-8.0,t[1]-2.0,t[1]-0.8,0.24,Kit.pier)
 		# Long dark strips inhabit solid intervals between the deep gallery clusters.
 		# The upper street district is kept wholly free for its actual cut openings.
 		for side in [-1.0,1.0]:
@@ -44,6 +40,27 @@ func _base(b,t: Array) -> void:
 				for span in _base_clear(f,along,width,y0,y1):
 					if span[1]-span[0]>=16.0:
 						_window(b,t,f,along,span[0],width,span[1]-span[0],false)
+
+
+func _rounded_base_ribs(b,y0: float,y1: float) -> void:
+	var outline := Plan.base_outline()
+	for i in outline.size():
+		var a := outline[i]
+		var c := outline[(i+1)%outline.size()]
+		var edge := c-a
+		var n := Vector2(edge.y,-edge.x).normalized()
+		var angle := rad_to_deg(atan2(absf(n.y),absf(n.x)))
+		# Two full arc facets per corner, almost five metres wide. They lie clear of
+		# the gallery ends and stair atria; the intervening curved stone stays plain.
+		if absf(angle-28.125)>0.1 and absf(angle-61.875)>0.1:
+			continue
+		var section := PackedVector2Array([a+n*0.55,c+n*0.55,c-n*0.05,a-n*0.05])
+		Kit.extrude(b,section,y0,y1,Kit.pier,14.0)
+		var hull := PackedVector3Array()
+		for point in section:
+			hull.append(Vector3(point.x,y0,point.y))
+			hull.append(Vector3(point.x,y1,point.y))
+		Kit.convex(b,hull)
 
 
 func _base_clear(face: int,along: float,width: float,y0: float,y1: float) -> Array:

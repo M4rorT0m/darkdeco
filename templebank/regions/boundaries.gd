@@ -6,11 +6,20 @@ const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
 func build(b) -> void:
 	b.fog=1.0
-	for terrace in Plan.terraces():
+	var terraces := Plan.terraces()
+	for i in terraces.size():
+		var terrace: Dictionary=terraces[i]
 		var y: float=terrace.y
-		var hx: float=terrace.hx-0.35
-		var hz: float=terrace.hz-0.35
-		_parapet(b,PackedVector3Array([Vector3(-hx,y,hz),Vector3(hx,y,hz),Vector3(hx,y,-hz),Vector3(-hx,y,-hz),Vector3(-hx,y,hz)]),0.65,0.8)
+		var path := PackedVector3Array()
+		if i==0:
+			for point in Plan.base_outline(0.35):
+				path.append(Vector3(point.x,y,point.y))
+			path.append(path[0])
+		else:
+			var hx: float=terrace.hx-0.35
+			var hz: float=terrace.hz-0.35
+			path=PackedVector3Array([Vector3(-hx,y,hz),Vector3(hx,y,hz),Vector3(hx,y,-hz),Vector3(-hx,y,-hz),Vector3(-hx,y,hz)])
+		_parapet(b,path,0.65,0.8)
 
 
 func _parapet(b,path: PackedVector3Array,wall_w: float,cap_w: float) -> void:
@@ -46,8 +55,8 @@ func _pilaster(b,centre: Vector3,tangent: Vector3,n: Vector3) -> void:
 	Kit.convex(b,hull)
 
 
-## All current boundary paths are closed convex polygons. Offset both sides with
-## shared miter vertices, so square and chamfered corners have no gaps or overlaps.
+## Both boundary paths are closed convex polygons. Shared miter vertices keep the
+## rounded lower parapet and rectangular upper one continuous, without doubled ends.
 func _ring(path: PackedVector3Array,half_w: float) -> Array:
 	var pts := PackedVector2Array()
 	for i in path.size()-1:

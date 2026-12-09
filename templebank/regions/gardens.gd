@@ -1,7 +1,7 @@
 extends RefCounted
 ## Supported terrace gardens: low stone beds, flat palm silhouettes and quiet furniture.
 ## The foliage uses closed thin profiles in crossed planes, like the casino's painted palm.
-## All objects stay inside the solid roof footprints; foundation.gd owns boundary rails.
+## All objects stay inside the solid roof footprints; boundaries.gd owns the parapets.
 ## The passage exits at x +/-84 and the inner circulation strips remain clear.
 const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
@@ -15,7 +15,7 @@ var sources: Array = []
 func build(b) -> void:
 	b.fog = 1.0
 	var terraces := Plan.terraces()
-	var lamps := [Vector3(-90,Plan.street_y(),70),Vector3(90,Plan.street_y(),70),
+	var lamps := [Vector3(-84,Plan.street_y(),68),Vector3(84,Plan.street_y(),68),
 		Vector3(-52,Plan.garden_y(),39),Vector3(52,Plan.garden_y(),39)]
 	sources.clear()
 	for at in lamps:
@@ -164,28 +164,41 @@ func _lantern(b,at: Vector3,source,spread: float) -> void:
 
 
 func _floor_light(b,at: Vector3,source,spread: float) -> void:
-	# Feather all four sides before the supported roof edge; never paint a square mat.
-	var grid: Array=[]
+	# Feather the painted light and clip it to the real floor inside the parapet.
+	# The lower corner lamps sit beside a curved roof edge, not a square platform.
 	b.view_origin=at+Vector3.UP*1000
-	for j in 13:
-		var row: Array=[]
-		for i in 13:
-			var dx := lerpf(-spread,spread,float(i)/12.0)
-			var dz := lerpf(-spread,spread,float(j)/12.0)
-			var p := at+Vector3(dx,0.055,dz)
-			var warm := Paint.warm([source],p,Vector3.UP)
-			var peak := maxf(warm.r,maxf(warm.g,warm.b))
-			var fade := (1-smoothstep(spread*0.5,spread,absf(dx)))*(1-smoothstep(spread*0.5,spread,absf(dz)))
-			var col := Color(0,0,0,0)
-			if peak>0.00001:
-				col=Color(warm.r/peak,warm.g/peak,warm.b/peak).linear_to_srgb()
-				col.a=peak*fade
-			row.append([p,col])
-		grid.append(row)
+	var rounded := is_equal_approx(at.y,Plan.street_y())
+	var outline := Plan.base_outline(0.8) if rounded else PackedVector2Array()
 	for j in 12:
+		var z0 := at.z+lerpf(-spread,spread,float(j)/12.0)
+		var z1 := at.z+lerpf(-spread,spread,float(j+1)/12.0)
 		for i in 12:
-			var a: Array=grid[j][i]
-			var c: Array=grid[j][i+1]
-			var d: Array=grid[j+1][i+1]
-			var e: Array=grid[j+1][i]
-			b.glow_poly(PackedVector3Array([a[0],c[0],d[0],e[0]]),[a[1],c[1],d[1],e[1]],1.0,1.0)
+			var x0 := at.x+lerpf(-spread,spread,float(i)/12.0)
+			var x1 := at.x+lerpf(-spread,spread,float(i+1)/12.0)
+			var cell := PackedVector2Array([Vector2(x0,z0),Vector2(x1,z0),Vector2(x1,z1),Vector2(x0,z1)])
+			var pieces: Array=[cell]
+			if rounded:
+				pieces=Geometry2D.intersect_polygons(cell,outline)
+			for piece: PackedVector2Array in pieces:
+				if piece.size()<3:
+					continue
+				var points := PackedVector3Array()
+				var colors: Array=[]
+				for point in piece:
+					var p := Vector3(point.x,at.y+0.055,point.y)
+					points.append(p)
+					colors.append(_floor_tint(at,p,source,spread))
+				b.glow_poly(points,colors,1.0,1.0)
+
+
+func _floor_tint(at: Vector3,p: Vector3,source,spread: float) -> Color:
+	var dx := absf(p.x-at.x)
+	var dz := absf(p.z-at.z)
+	var warm := Paint.warm([source],p,Vector3.UP)
+	var peak := maxf(warm.r,maxf(warm.g,warm.b))
+	var fade := (1-smoothstep(spread*0.5,spread,dx))*(1-smoothstep(spread*0.5,spread,dz))
+	if peak<=0.00001:
+		return Color(0,0,0,0)
+	var color := Color(warm.r/peak,warm.g/peak,warm.b/peak).linear_to_srgb()
+	color.a=peak*fade
+	return color

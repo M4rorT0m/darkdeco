@@ -1,0 +1,52 @@
+# AUREL BANK
+
+A low, monumental bank branch at STATION WEST's level: a broad triangular temple,
+eight faceted front columns, a deeply framed central entrance and four tall civic
+lanterns. The AUREL BANK name sits on the entablature; shallow stone sunrise reliefs
+decorate the pediments. It is a separate building from AUREL RESERVE (`bank/`).
+
+At the default city tuning, the public forecourt is on **L2, y80 m**. Twelve broad
+steps rise to the portico at **y83 m**. The column hall reaches **y123 m**, the
+entablature **y133 m**, and the pediment ridge **y151 m**: **71 m above the forecourt**,
+close to the lower station's hall and sign composition. The temple is **116 m wide**;
+the supporting forecourt is **120 × 102 m**. Its closed city foundation descends to
+the common ground at −450 m. Heights follow `openworld/plan.gd` when the layers change.
+
+Choose **M → AUREL BANK — Temple branch**, or launch with `--scene=templebank`.
+
+- **H**: overview of the temple and lantern forecourt.
+- **J**: close view of the monumental entrance.
+- **F**: toggle the city's haze preview.
+- Mouse and **WASD**, **E/Q**: fly around the building using the shared style lens.
+
+This is an exterior design scene with no assigned city lot and no playable interior.
+The building uses the casino's red sky and fog-free design look. Slate-teal stone,
+dark roof planes, one warm entrance and sparse side windows follow darkdeco-style.
+All figures use the existing coat-and-hat rig. The forecourt perimeter is closed
+until a real city approach is assigned; the upper railing opens only at the stair.
+
+`plan.gd` owns dimensions and colours. The regions divide responsibility between
+the foundation/stair, hall/columns/entrance, roof/sign and forecourt/lanterns/rails.
+`kit.gd` supplies closed geometry, painted spill and boundary rails with colliders.
+
+Render the views with `python templebank/tools/views.py --name review`; add
+`--inside-check` for the closed-surface check. The views include the complete
+foundation from all four sides and closer temple, entry and roof compositions.
+`python templebank/tools/lit_share.py` compares warm-lit area with the casino tower.
+On macOS, set `GODOT` to the Godot 4.7.2 executable. Windows uses the existing hidden
+desktop renderer. Raw logs remain beside each generated frame in
+`screenshots/templebank_work/`; failed renders and checks return a nonzero exit code.
+
+Validated on macOS with Godot **4.7.2**, Forward+ / Metal:
+
+- Eleven views and the inside check: **0 magenta pixels, 0 script errors/warnings**.
+- Twenty physics rays: forecourt, stair slope, open central approach, perimeter and
+  stair-side rails, column bases, portal jambs, lantern bases and roof support all pass.
+- Warm-lit share: **2.00% mid_front / 0.31% front_full**; casino reference in the same
+  run: **2.72% / 1.22%**. Most warmth belongs to the one entrance and bank name.
+- Casino tower, THE COURIER, city and open-world temporary building load: clean starts.
+  The test uses `--buildings-test=res://templebank/scene.gd`; no permanent lot is changed.
+
+![Temple branch](preview/hero.jpg)
+![Entrance and lanterns](preview/entry.jpg)
+![Views](preview/sheet.jpg)

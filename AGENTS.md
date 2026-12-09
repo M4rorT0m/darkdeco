@@ -20,6 +20,7 @@ Read this file, then `docs/SCENES.md`, before changing anything.
 | press | `press/` | WIP: one building, the newspaper house (scene menu, M) |
 | blank | `blank/` | template: an empty building to copy for a new building (no key, `--scene=blank`; `docs/BUILDING_GUIDE.md`) |
 | bank | `bank/` | AUREL RESERVE: a broad rounded bank with a rooftop temple, terraces and an air dock (key 4; `bank/README.md`) |
+| templebank | `templebank/` | AUREL BANK: a low monumental temple branch at station level, with a columned entrance and lantern forecourt (scene menu, M; `templebank/README.md`) |
 | backdrop | `backdrop/` | five plain background buildings in a lineup (scene menu, M) |
 | station | `station/` | WIP: one building, the department store MERIDIAN with STATION WEST at its foot; installed in open-world lot F4 (scene menu, M) |
 | station_hall | `station_hall/` (notes: `station_hall/DESIGN.md`) | WIP: inside STATION WEST, walkable, a rail camera (scene menu, M) |

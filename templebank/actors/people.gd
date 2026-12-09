@@ -16,7 +16,11 @@ func setup(world,opts: Dictionary) -> void:
 		add_child(rig)
 		var shared = PersonRig.person_material(world)
 		var mat: ShaderMaterial = shared.duplicate()
-		var light_dir := Vector3(-0.2,0.3,-1).normalized()
+		var wall_normal := Vector3.BACK
+		if feet.y<Plan.street_y():
+			wall_normal = Vector3.RIGHT*signf(feet.x) if absf(feet.x)/Plan.BASE_HALF_X>absf(feet.z)/Plan.BASE_HALF_Z else Vector3.BACK*signf(feet.z)
+		var tangent := Vector3(wall_normal.z,0,-wall_normal.x)
+		var light_dir := (-wall_normal+Vector3.UP*0.3-tangent*0.2).normalized()
 		mat.set_shader_parameter("key_dir",light_dir)
 		mat.set_shader_parameter("key_edge",0.25)
 		mat.set_shader_parameter("lit_mul",Vector3(2.3,1.7,1.15))

@@ -1,21 +1,112 @@
 extends RefCounted
-## One continuous vertical base carries the inclined temple terraces. Public galleries
-## are carved from closed solids; the service court is a recess inside the base.
+## The upright base is one closed mass with real streets carved into all four faces.
+## A shared void plan makes the visible floors, stair halls and collision agree.
 const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
 
 func build(b) -> void:
 	b.fog=1.0
 	var tiers := Plan.tiers()
-	# Merge all lower construction intervals into a single closed shaft. Its outline
-	# continues above the service court to the shopping terrace without a setback.
-	var base := Plan.base_tier()
-	base[1] = Plan.service_y()
-	_tier(b,base)
+	_base(b)
 	for i in range(5,tiers.size()):
 		_tier(b,tiers[i])
-	_carved_tier(b,3,Plan.SERVICE_H,Plan.SERVICE_BACK,Plan.SERVICE_X)
 	_carved_tier(b,4,Plan.PASSAGE_H,Plan.PASSAGE_BACK)
+
+## Partition only at actual recess boundaries. Exposed cell faces form the exact
+## surface of the union; buried faces are omitted. Collision boxes merge across X/Z
+## and adjacent height intervals, leaving the same connected negative spaces.
+func _base(b) -> void:
+	var xs: Array[float]=[-Plan.BASE_HALF_X,Plan.BASE_HALF_X]
+	var ys: Array[float]=[Plan.ground_y(),Plan.street_y()]
+	var zs: Array[float]=[-Plan.BASE_HALF_Z,Plan.BASE_HALF_Z]
+	var voids := Plan.base_voids()
+	for box: AABB in voids:
+		for p in [box.position,box.end]:
+			if not xs.has(p.x): xs.append(p.x)
+			if not ys.has(p.y): ys.append(p.y)
+			if not zs.has(p.z): zs.append(p.z)
+	xs.sort()
+	ys.sort()
+	zs.sort()
+	var nx := xs.size()-1
+	var ny := ys.size()-1
+	var nz := zs.size()-1
+	var cells := PackedByteArray()
+	cells.resize(nx*ny*nz)
+	cells.fill(1)
+	for box: AABB in voids:
+		for y in range(ys.find(box.position.y),ys.find(box.end.y)):
+			for z in range(zs.find(box.position.z),zs.find(box.end.z)):
+				for x in range(xs.find(box.position.x),xs.find(box.end.x)):
+					cells[(y*nz+z)*nx+x]=0
+	for y in ny:
+		for z in nz:
+			for x in nx:
+				var idx := (y*nz+z)*nx+x
+				if cells[idx]==0: continue
+				var a := Vector3(xs[x],ys[y],zs[z])
+				var c := Vector3(xs[x+1],ys[y+1],zs[z+1])
+				if x==0 or cells[idx-1]==0:
+					_wall(b,Vector3(a.x,a.y,a.z),Vector3(a.x,a.y,c.z),c.y,Vector3.LEFT)
+				if x==nx-1 or cells[idx+1]==0:
+					_wall(b,Vector3(c.x,a.y,c.z),Vector3(c.x,a.y,a.z),c.y,Vector3.RIGHT)
+				if z==0 or cells[idx-nx]==0:
+					_wall(b,Vector3(c.x,a.y,a.z),Vector3(a.x,a.y,a.z),c.y,Vector3.FORWARD)
+				if z==nz-1 or cells[idx+nx]==0:
+					_wall(b,Vector3(a.x,a.y,c.z),Vector3(c.x,a.y,c.z),c.y,Vector3.BACK)
+				if y==0 or cells[idx-nx*nz]==0:
+					b.quad(a,Vector3(c.x,a.y,a.z),Vector3(c.x,a.y,c.z),Vector3(a.x,a.y,c.z),Plan.DEEP,Vector3.DOWN)
+				if y==ny-1 or cells[idx+nx*nz]==0:
+					b.quad(Vector3(a.x,c.y,a.z),Vector3(a.x,c.y,c.z),c,Vector3(c.x,c.y,a.z),Plan.DEEP,Vector3.UP)
+	_base_collisions(b,cells,xs,ys,zs)
+
+func _wall(b,a: Vector3,c: Vector3,top: float,n: Vector3) -> void:
+	var cuts := maxi(1,ceili((top-a.y)/14.0))
+	for k in cuts:
+		var low := lerpf(a.y,top,float(k)/cuts)
+		var high := lerpf(a.y,top,float(k+1)/cuts)
+		b.quad(Vector3(a.x,low,a.z),Vector3(c.x,low,c.z),Vector3(c.x,high,c.z),Vector3(a.x,high,a.z),Kit.stone,n)
+
+func _base_collisions(b,cells: PackedByteArray,xs: Array[float],ys: Array[float],zs: Array[float]) -> void:
+	var nx := xs.size()-1
+	var ny := ys.size()-1
+	var nz := zs.size()-1
+	var boxes: Array[AABB]=[]
+	var previous: Dictionary={}
+	for y in ny:
+		var used := PackedByteArray()
+		used.resize(nx*nz)
+		var current: Dictionary={}
+		for z in nz:
+			for x in nx:
+				if used[z*nx+x] or cells[(y*nz+z)*nx+x]==0: continue
+				var ex := x+1
+				while ex<nx and not used[z*nx+ex] and cells[(y*nz+z)*nx+ex]!=0: ex+=1
+				var ez := z+1
+				while ez<nz:
+					var clear := true
+					for xx in range(x,ex):
+						if used[ez*nx+xx] or cells[(y*nz+ez)*nx+xx]==0:
+							clear=false
+							break
+					if not clear: break
+					ez+=1
+				for zz in range(z,ez):
+					for xx in range(x,ex): used[zz*nx+xx]=1
+				var key := "%s/%s/%s/%s" % [x,ex,z,ez]
+				var box_idx: int
+				if previous.has(key):
+					box_idx=previous[key]
+					var old := boxes[box_idx]
+					old.size.y=ys[y+1]-old.position.y
+					boxes[box_idx]=old
+				else:
+					box_idx=boxes.size()
+					boxes.append(AABB(Vector3(xs[x],ys[y],zs[z]),Vector3(xs[ex]-xs[x],ys[y+1]-ys[y],zs[ez]-zs[z])))
+				current[key]=box_idx
+		previous=current
+	for box in boxes:
+		b.solid_box(box.get_center(),box.size)
 
 ## The gallery is carved from a true frustum: its ceiling, rear volume and flanks
 ## share the same sloping outside planes. Nothing is stacked on an upright box.

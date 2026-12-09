@@ -1,51 +1,153 @@
 extends RefCounted
 ## Deco dress follows each battered wall plane. Broad stepped reliefs, a monumental
-## portal and sparse glass keep the temple silhouette calm; no projecting decks.
+## portal and grouped glazing keep the temple silhouette clear; no projecting decks.
 const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
 const Paint = preload("res://tower/paint.gd")
 const Letters = preload("res://press/letters.gd")
 var portal_sources: Array = []
+var corner_sources: Array = []
 
 
 func build(b) -> void:
 	b.fog = 1.0
 	var tiers := Plan.tiers()
-	for i in [3,4]:
-		# The shaft has uninterrupted ribs and no intermediate horizontal courses.
-		var t: Array = Plan.base_tier() if i==3 else tiers[i]
-		for f in 4:
-			var half: float = t[4] if f%2==0 else t[5]
-			var low: float = t[0]+5.0
-			if i==4:
-				low = Plan.street_y()+19.0
-			# Broad ribs converge with the inclined pyramid edges in both axes.
-			for sign_side in [-1.0,1.0]:
-				_panel(b,t,f,_span(t,f,low)*0.82*sign_side,3.8,low,t[1]-3.0,0.65,Kit.pier,_span(t,f,t[1]-3.0)*0.82*sign_side)
-				_panel(b,t,f,(_span(t,f,low+3.0)*0.82-1.3)*sign_side,0.32,low+3.0,t[1]-4.0,0.71,Kit.edge,(_span(t,f,t[1]-4.0)*0.82-1.3)*sign_side)
-			# A single shallow brow finishes each tier; the roof remains dark.
-			_panel(b,t,f,0,half*2.0-8.0,t[1]-2.0,t[1]-0.8,0.24,Kit.pier)
-			if i==3:
-				for k in [-1.0,1.0]:
-					_window(b,t,f,k*half*0.31,Plan.service_y()+31.0,1.8,23.0,f==3 and k<0)
-					_window(b,t,f,k*half*0.31,lerpf(Plan.ground_y(),Plan.service_y(),0.60),1.6,42.0,f==1 and k>0)
-			else:
-				for k in [-1.0,1.0]:
-					_window(b,t,f,k*half*0.40,t[0]+25.0,1.65,24.0,f==0 and k>0)
-			if i>=3:
-				_step_mark(b,t,f,0,t[1]-23.0,5.0,11.0)
+	_base(b,Plan.base_tier())
+	_shopping_tier(b,tiers[4])
 	_sanctuary(b,tiers[5])
-	for i in [6]:
-		var t: Array = tiers[i]
-		for f in 4:
-			var half: float = t[4] if f%2==0 else t[5]
-			for sign_side in [-1.0,1.0]:
-				_panel(b,t,f,sign_side*half*0.62,1.5,t[0],t[1]-0.7,0.35,Kit.pier)
-			if i==6:
-				_window(b,t,f,0,t[0]+3.0,2.1,14.0,f==0)
+	var t: Array=tiers[6]
+	for f in 4:
+		var half: float=t[4] if f%2==0 else t[5]
+		for sign_side in [-1.0,1.0]:
+			_panel(b,t,f,sign_side*half*0.62,1.5,t[0],t[1]-0.7,0.35,Kit.pier)
+		_window(b,t,f,0,t[0]+3.0,2.1,14.0,f==0)
+
+
+func _base(b,t: Array) -> void:
+	# Continuous outer fins stay beyond all galleries and the front stair atria.
+	# Their vertical run does not introduce another step or a horizontal storey band.
+	for f in 4:
+		var half: float=t[4] if f%2==0 else t[5]
+		var rib := 88.0 if f%2==0 else 66.0
+		for side in [-1.0,1.0]:
+			_panel(b,t,f,rib*side,3.8,t[0]+5.0,t[1]-3.0,0.65,Kit.pier)
+			_panel(b,t,f,(rib-1.3)*side,0.32,t[0]+8.0,t[1]-4.0,0.71,Kit.edge)
+		_panel(b,t,f,0,half*2.0-8.0,t[1]-2.0,t[1]-0.8,0.24,Kit.pier)
+		# Long dark strips inhabit solid intervals between the deep gallery clusters.
+		# The upper street district is kept wholly free for its actual cut openings.
+		for side in [-1.0,1.0]:
+			var along: float=side*half*0.32
+			var width := 2.4 if side<0 else 1.8
+			for band in [[0.08,0.21],[0.31,0.47],[0.59,0.75],[0.82,0.88]]:
+				var y0 := lerpf(Plan.ground_y(),Plan.service_y(),band[0])
+				var y1 := minf(Plan.service_y()-54.0,lerpf(Plan.ground_y(),Plan.service_y(),band[1]))
+				for span in _base_clear(f,along,width,y0,y1):
+					if span[1]-span[0]>=16.0:
+						_window(b,t,f,along,span[0],width,span[1]-span[0],false)
+
+
+func _base_clear(face: int,along: float,width: float,y0: float,y1: float) -> Array:
+	var clear: Array=[[y0,y1]]
+	for gallery in Plan.base_galleries():
+		if gallery.face!=face or along+width*0.5<gallery.a0-1.0 or along-width*0.5>gallery.a1+1.0:
+			continue
+		var result: Array=[]
+		var low: float=gallery.y-2.0
+		var high: float=gallery.y+gallery.h+2.0
+		for span in clear:
+			if span[1]<=low or span[0]>=high:
+				result.append(span)
 			else:
-				_panel(b,t,f,0,1.2,t[0]+1.0,t[1]-1.0,0.04,Plan.GLASS)
-	_service(b)
+				if span[0]<low:
+					result.append([span[0],low])
+				if span[1]>high:
+					result.append([high,span[1]])
+		clear=result
+	return clear
+
+
+func _shopping_tier(b,t: Array) -> void:
+	var y: float=t[0]
+	for f in 4:
+		var low := y+19.0
+		var top: float=t[1]-3.0
+		for side in [-1.0,1.0]:
+			var corner_edge: bool= (f==0 and side>0) or (f==1 and side<0)
+			var a: float=side*(_span(t,f,low)-20.5) if corner_edge else side*_span(t,f,low)*0.82
+			var c: float=side*(_span(t,f,top)-20.5) if corner_edge else side*_span(t,f,top)*0.82
+			_panel(b,t,f,a,3.8,low,top,0.65,Kit.pier,c)
+			_panel(b,t,f,a-side*1.3,0.32,low+3.0,top-1.0,0.71,Kit.edge,c-side*1.3)
+		var half: float=t[4] if f%2==0 else t[5]
+		_panel(b,t,f,0,half*2.0-8.0,t[1]-2.0,t[1]-0.8,0.24,Kit.pier)
+		# Six intentional strips, unequal in width and height: no grid of small panes.
+		var offsets := [-0.55,-0.34,-0.14,0.14,0.34,0.55]
+		var lows := [23.0,18.0,30.0,21.0,28.0,19.0]
+		var heights := [28.0,39.0,24.0,33.0,26.0,38.0]
+		var widths := [2.2,3.8,1.8,1.8,3.8,2.2]
+		for i in offsets.size():
+			var along: float=_span(t,f,y+57.0)*offsets[i]
+			_window(b,t,f,along,y+lows[i],widths[i],heights[i],false)
+			if (f==0 and i==1) or (f==2 and i==4) or (f==3 and i==0):
+				var start: float=y+lows[i]+(4.0 if f==0 else 10.0)
+				_window(b,t,f,along,start,widths[i],11.0,true,0.07)
+		_step_mark(b,t,f,0,t[1]-23.0,5.0,11.0)
+	_glass_corner(b,t)
+
+
+## A substantial southeast curtain wall wraps the real sloping corner. All panes,
+## broad mullions and end caps follow both the wall batter and the converging edges.
+func _glass_corner(b,t: Array) -> void:
+	var y0: float=t[0]+21.0
+	var y1: float=t[0]+57.0
+	corner_sources=[]
+	for f in [0,1]:
+		var side := 1.0 if f==0 else -1.0
+		var low := y0+2.0 if f==0 else y0+20.0
+		var high := low+14.0
+		var n := _normal(t,f)
+		var a := _at(t,f,side*(_span(t,f,low)-15.0),low)+n*0.85
+		var c := _at(t,f,side*(_span(t,f,high)-15.0),high)+n*0.85
+		corner_sources.append(Paint.segment(a,c,8.0,0.48,Plan.LIT))
+	for f in [0,1]:
+		var side := 1.0 if f==0 else -1.0
+		var glass := Plan.GLASS.lerp(Plan.EDGE,0.24 if f==0 else 0.28)
+		_corner_panel(b,t,f,side,9.16,18.0,y0,y1,0.08,glass)
+		# One warm large pane on each face; the remaining wrap stays clean cool glass.
+		var low := y0+2.0 if f==0 else y0+20.0
+		_corner_pane(b,t,f,side,15.0,5.5,low,low+14.0)
+		var frame := Callable(self,"_corner_frame")
+		for inset in [0.35,6.15,12.15,18.15]:
+			_corner_panel(b,t,f,side,inset,0.38,y0-0.4,y1+0.4,0.25,frame)
+		for h in [y0,y0+18.0,y1]:
+			_corner_panel(b,t,f,side,9.16,18.4,h-0.22,h+0.22,0.25,frame)
+		# Clip the painted falloff to real stone beside the glazing, never over the edge.
+		var n := _normal(t,f)
+		var u := Vector3(_cardinal(f).z,0,-_cardinal(f).x)
+		var along0 := side*(_span(t,f,y0)-21.0)
+		var along1 := side*(_span(t,f,y1)-21.0)
+		var up := _up(t,f)+u*(along1-along0)/(y1-y0)
+		Kit.spill(b,_at(t,f,along0-2.0,y0)+n*0.03,u*4.0,up*(y1-y0),n,corner_sources)
+	var a := _at(t,0,_span(t,0,y0),y0)+Vector3(0.08,0,0.08)
+	var c := _at(t,0,_span(t,0,y1),y1)+Vector3(0.08,0,0.08)
+	Kit.beam(b,a,c,0.34,0.34,Callable(self,"_corner_frame"))
+
+
+func _corner_panel(b,t: Array,face: int,side: float,inset: float,width: float,y0: float,y1: float,depth: float,shade) -> void:
+	_panel(b,t,face,side*(_span(t,face,y0)-inset),width,y0,y1,depth,shade,side*(_span(t,face,y1)-inset))
+
+
+func _corner_pane(b,t: Array,face: int,side: float,inset: float,width: float,y0: float,y1: float) -> void:
+	var n := _normal(t,face)
+	var u := Vector3(_cardinal(face).z,0,-_cardinal(face).x)
+	var a := _at(t,face,side*(_span(t,face,y0)-inset)-width*0.5,y0)+n*0.10
+	var d := _at(t,face,side*(_span(t,face,y1)-inset)-width*0.5,y1)+n*0.10
+	b.view_origin=a+n*1000.0
+	b.window(a,a+u*width,d+u*width,d,{"color":Plan.LIT,"cols":1,"rows":1,
+		"bar":0.018,"intensity":0.84,"bottom_boost":0.16,"top_dim":0.20,"fog":1.0})
+
+
+func _corner_frame(p: Vector3,n: Vector3) -> Color:
+	return Plan.DEEP if absf(n.y)>0.5 else Paint.shade(Plan.stone_col(Plan.PIER,p,n),1.0,corner_sources,p,n)
 
 
 func _sanctuary(b,t: Array) -> void:
@@ -64,6 +166,15 @@ func _sanctuary(b,t: Array) -> void:
 			for k in [-1.0,1.0]:
 				_window(b,t,f,k*half*0.43,y+9.0,2.0,31.0,f==1 and k<0)
 			_step_mark(b,t,f,0,y+37.0,4.0,13.0)
+	# Extra sanctuary windows stay clear of the great portal and its name above.
+	for side in [-1.0,1.0]:
+		_window(b,t,0,side*20.0,y+7.0,3.0,28.0,false)
+	_window(b,t,0,20.0,y+13.0,3.0,8.0,true,0.07)
+	for f in [1,2,3]:
+		var half: float=t[4] if f%2==0 else t[5]
+		_window(b,t,f,0,y+5.0,2.6,26.0,false)
+		for side in [-1.0,1.0]:
+			_window(b,t,f,side*half*0.72,y+8.0,1.6,20.0,false)
 	# Nested, stepped portal: the dark centre reads as a deep opening in the mass.
 	_panel(b,t,0,0,22.0,y+0.02,y+30.0,0.08,Callable(self,"_portal_dark"))
 	_panel(b,t,0,0,15.0,y+30.0,y+35.0,0.08,Callable(self,"_portal_dark"))
@@ -94,29 +205,6 @@ func _portal_dark(p: Vector3,n: Vector3) -> Color:
 	return Paint.shade(Plan.DEEP,1.0,portal_sources,p,n)
 func _portal_stone(p: Vector3,n: Vector3) -> Color:
 	return Paint.shade(Plan.stone_col(Plan.PIER,p,n),1.0,portal_sources,p,n)
-
-
-func _service(b) -> void:
-	var y := Plan.service_y()
-	var back := Plan.SERVICE_BACK
-	# Freight loading is a recess inside the lowest occupied tier, with its floor
-	# carried by the previous solid step. Keep the centre of the court clear.
-	Kit.box(b,-7.2,7.2,y,y+10.5,back+0.03,back+0.3,Plan.DEEP)
-	for x in [-7.0,7.0]:
-		Kit.box(b,x-0.7,x+0.7,y,y+10.7,back+0.3,back+0.9,Kit.pier)
-		b.solid_box(Vector3(x,y+5.35,back+0.6),Vector3(1.4,10.7,0.6))
-	Kit.box(b,-7.7,7.7,y+9.5,y+10.7,back+0.3,back+0.9,Kit.pier)
-	Kit.window(b,Vector3(-4,y+1.0,back+0.35),Vector3.BACK,1.4,5.7,true,2,2.0)
-	for x in [-1.5,1.5,4.5]:
-		Kit.box(b,x-1.3,x+1.3,y+0.1,y+8.8,back+0.31,back+0.36,Plan.GLASS)
-	# One small crate stack against each flank, simple closed silhouettes.
-	for x in [-9.0,9.0]:
-		Kit.box(b,x-0.8,x+0.8,y,y+1.5,back+2.0,back+4.2,Kit.pier)
-		b.solid_box(Vector3(x,y+0.75,back+3.1),Vector3(1.6,1.5,2.2))
-	# The two utility runs end under the ceiling and connect to a wall-mounted box.
-	for x in [-9.4,-8.7]:
-		Kit.beam(b,Vector3(x,y+0.2,back+0.6),Vector3(x,y+9.4,back+0.6),0.16,0.16,Kit.edge)
-	Kit.box(b,-10.0,-8.1,y+7.0,y+9.3,back+0.1,back+0.8,Kit.pier)
 
 
 ## The four actual wall planes: all detail follows the batter rather than floating

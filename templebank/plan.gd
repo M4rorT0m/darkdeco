@@ -1,9 +1,9 @@
 extends RefCounted
 ## AUREL BANK: inclined temple terraces above one continuous upright Art Deco base.
 ## DESIGN: three tapering upper masses and a small temple; no flaring lower steps.
-## Public places are CUT INTO solid tiers: L2 east-west shopping passage and gardens,
-## L3 planted terraces and bank portal. Every terrace is the roof of the tier below.
-## No suspended platforms: the lower freight entrance is also recessed in the body.
+## Public places are CUT INTO solid tiers: stacked lower shopping streets, L2 passage
+## and gardens, L3 planted terraces and bank portal. Every terrace has solid support.
+## Four switchback stair halls join the five front streets inside the vertical base.
 ## Palette/light: cool slate-teal, dark roof planes, few amber storefronts and slits.
 ## Axes: world x east, z SOUTH, y up; city levels drive all public floor heights.
 const OpenPlan = preload("res://openworld/plan.gd")
@@ -23,11 +23,7 @@ const PASSAGE_BACK := 48.0
 const PASSAGE_FRONT := 64.0
 const PASSAGE_H := 14.0
 const PASSAGE_PIERS := [-76.0,-25.0,25.0,76.0]
-const SHOP_X := [-50.0,0.0,50.0]
-const SERVICE_X := 11.0
-const SERVICE_BACK := 67.0
-const SERVICE_FRONT := BASE_HALF_Z
-const SERVICE_H := 12.0
+const SHOP_X := [-66.0,-44.0,-22.0,0.0,22.0,44.0,66.0]
 
 static func ground_y() -> float:
 	return OpenPlan.ground_y()
@@ -43,7 +39,7 @@ static func service_y() -> float:
 	return OpenPlan.layer_y(0)
 
 ## [bottom y, top y, bottom half-x/z, top half-x/z, corner chamfer].
-## Tiers 3/4 are assembled around carved service/passage volumes in foundation.gd.
+## The base is carved around base_voids(); tier 4 contains the upper shopping passage.
 ## Indices 0..3 are construction height intervals of ONE continuous vertical base.
 ## They share an identical outline: no exposed ledges or stepped facade courses.
 static func tiers() -> Array:
@@ -59,6 +55,56 @@ static func tiers() -> Array:
 
 static func base_tier() -> Array:
 	return [ground_y(),street_y(),BASE_HALF_X,BASE_HALF_Z,BASE_HALF_X,BASE_HALF_Z,0.0]
+
+## Inset streets cut into the upright mass. Along coordinates follow each face's
+## clockwise tangent; every floor and ceiling is part of the continuous stone body.
+## Five front streets form a connected switchback district. Quieter side courts
+## and deep service streets break up the full-height base without widening it.
+static func base_galleries() -> Array:
+	var result: Array=[]
+	var front := [[-36.0,-76.0,54.0],[-14.0,-76.0,76.0],[8.0,-54.0,76.0],
+		[30.0,-76.0,76.0],[52.0,-76.0,54.0]]
+	for f in front:
+		result.append({"face":0,"y":f[0],"a0":f[1],"a1":f[2],"depth":16.0,"h":16.0})
+	for face in [1,2,3]:
+		for i in 3:
+			result.append({"face":face,"y":-36.0+i*44.0,"a0":-54.0+float(i%2)*16.0,
+				"a1":42.0+float(i%2)*12.0,"depth":14.0,"h":16.0})
+	for f in [[0,-142.0,-48.0,60.0],[0,-250.0,-74.0,20.0],[0,-358.0,-32.0,72.0],
+		[1,-120.0,-48.0,36.0],[1,-230.0,-24.0,54.0],[1,-340.0,-52.0,28.0],
+		[2,-160.0,-60.0,32.0],[2,-285.0,-28.0,62.0],
+		[3,-198.0,-48.0,40.0],[3,-320.0,-30.0,52.0]]:
+		result.append({"face":int(f[0]),"y":float(f[1]),"a0":float(f[2]),"a1":float(f[3]),"depth":14.0,"h":16.0})
+	return result
+
+## Front switchback stair halls join the five upper streets, wholly inside the base.
+static func base_stairs() -> Array:
+	var result: Array=[]
+	for i in 4:
+		var left := i%2==0
+		result.append({"x0":-80.0 if left else 52.0,"x1":-52.0 if left else 80.0,
+			"y":-36.0+i*22.0,"z0":58.0,"z1":76.0,"rise":22.0})
+	return result
+
+static func base_normal(face: int) -> Vector3:
+	return [Vector3.BACK,Vector3.RIGHT,Vector3.FORWARD,Vector3.LEFT][face]
+
+static func base_point(face: int,along: float,y: float,inset: float) -> Vector3:
+	var n := base_normal(face)
+	var u := Vector3(n.z,0,-n.x)
+	var outer := BASE_HALF_Z if face%2==0 else BASE_HALF_X
+	return n*(outer-inset)+u*along+Vector3.UP*y
+
+## Axis-aligned negative volumes shared by structural geometry and route checks.
+static func base_voids() -> Array:
+	var result: Array=[]
+	for g in base_galleries():
+		var a := base_point(g.face,g.a0,g.y,g.depth)
+		var c := base_point(g.face,g.a1,g.y+g.h,0.0)
+		result.append(AABB(a.min(c),a.max(c)-a.min(c)))
+	for s in base_stairs():
+		result.append(AABB(Vector3(s.x0,s.y,s.z0),Vector3(s.x1-s.x0,s.rise+16.0,s.z1-s.z0)))
+	return result
 
 ## Occupied terrace outer footprint and inner building, all supported by lower mass.
 static func terraces() -> Array:
@@ -87,7 +133,11 @@ static func figures() -> Array:
 	return [Vector3(-48,street_y(),52),Vector3(-14,street_y(),54),Vector3(14,street_y(),52),
 		Vector3(48,street_y(),54),Vector3(18,street_y(),71),Vector3(90,street_y(),42),
 		Vector3(-90,street_y(),-42),Vector3(-12,garden_y(),39),Vector3(12,garden_y(),39),
-		Vector3(52,garden_y(),-23),Vector3(2,garden_y(),38),Vector3(3,service_y(),72)]
+		Vector3(52,garden_y(),-23),Vector3(2,garden_y(),38),
+		Vector3(-30,-36,70),Vector3(20,-14,69),Vector3(-14,8,70),Vector3(28,30,70),Vector3(-24,52,70),
+		Vector3(-78,-25,67),Vector3(78,-3,67),Vector3(-78,19,67),Vector3(78,41,67),
+		Vector3(90,8,-12),Vector3(-90,52,15),Vector3(12,-36,-70),
+		Vector3(14,-142,70),Vector3(-20,-250,70)]
 
 static func tier_extents(index: int,y: float) -> Vector2:
 	var t: Array=tiers()[index]

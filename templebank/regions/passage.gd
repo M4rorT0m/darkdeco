@@ -1,8 +1,8 @@
 extends RefCounted
 ## A shopping arcade carved THROUGH the L2 tier. The foundation owns the floor,
-## rear wall and ceiling; this region adds four closed front piers and three shops.
+## rear wall and ceiling; this region adds four closed front piers and seven shops.
 ## The east-west route at z51..55 and both side exits remain completely open.
-## Two warm panes, one dark shop, plain unlit names; no projecting decks or props.
+## Four warm panes among dark shops, plain unlit names; no projecting decks or props.
 const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
 const Light = preload("res://tower/light.gd")
@@ -16,15 +16,15 @@ func build(b) -> void:
 	var floor_y := Plan.street_y()
 	var back := Plan.PASSAGE_BACK
 	sources = []
-	for i in [0,2]:
+	for i in [0,2,4,6]:
 		var x: float = Plan.SHOP_X[i]-1.6
 		sources.append(Light.area(Vector3(x,floor_y+3.6,back+0.46),Vector3.BACK,
 			Vector3(2.7,0,0),Vector3(0,2.8,0),0.72,8.0))
 	for x in Plan.PASSAGE_PIERS:
 		_pier(b,x,floor_y)
-	var names := ["CAFE","CHANGE","PRESSE"]
+	var names := ["CAFE","TAILOR","PRESSE","CHANGE","RADIO","BOOKS","FLEURS"]
 	for i in Plan.SHOP_X.size():
-		_shop(b,Plan.SHOP_X[i],floor_y,names[i],i!=1)
+		_shop(b,Plan.SHOP_X[i],floor_y,names[i],i%2==0)
 
 
 func _pier(b,x: float,y: float) -> void:
@@ -73,7 +73,7 @@ func _shop(b,x: float,y: float,title: String,lit: bool) -> void:
 		var edge: float=x+side*6.5
 		_box(b,edge-0.35,edge+0.35,y,y+11.7,back+0.35,back+0.85,Callable(self,"pier_col"))
 	_box(b,x-6.85,x+6.85,y+8.8,y+11.7,back+0.35,back+0.65,Callable(self,"pier_col"))
-	# A display pane and a separate human-scale door; the centre shop is closed/dark.
+	# A clean display pane and a separate human-scale door.
 	var pane_x := x-1.6
 	for edge in [pane_x-3.05,pane_x+3.05]:
 		_box(b,edge-0.25,edge+0.25,y+0.5,y+7.0,back+0.35,back+0.75,Callable(self,"pier_col"))

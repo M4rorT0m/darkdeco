@@ -3,7 +3,7 @@ extends RefCounted
 const TITLE := "AUREL BANK — Stepped gardens"
 
 const REGION_DIR := "res://templebank/regions/"
-const REGIONS := ["env", "foundation", "facade", "passage", "gardens", "boundaries", "temple"]
+const REGIONS := ["env", "foundation", "facade", "base_life", "passage", "gardens", "boundaries", "temple"]
 const OPTIONAL_REGIONS := []
 
 const LOOK := "res://tower/look_params.gd"   ## the tower scene's fog-free look and red sky

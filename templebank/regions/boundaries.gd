@@ -11,23 +11,6 @@ func build(b) -> void:
 		var hx: float=terrace.hx-0.35
 		var hz: float=terrace.hz-0.35
 		_parapet(b,PackedVector3Array([Vector3(-hx,y,hz),Vector3(hx,y,hz),Vector3(hx,y,-hz),Vector3(-hx,y,-hz),Vector3(-hx,y,hz)]),0.65,0.8)
-	# The freight entrance is an alcove in the continuous base, with only its front
-	# edge exposed. Both ends of this single parapet meet the enclosing side walls.
-	_service_front(b)
-
-
-func _service_front(b) -> void:
-	var y := Plan.service_y()
-	var hx := Plan.SERVICE_X
-	var z := Plan.SERVICE_FRONT-0.4
-	Kit.box(b,-hx,hx,y,y+1.13,z-0.25,z+0.25,Kit.pier)
-	b.solid_box(Vector3(0,y+0.565,z),Vector3(hx*2.0,1.13,0.5))
-	Kit.box(b,-hx,hx,y+1.13,y+1.35,z-0.325,z+0.325,Kit.edge)
-	b.solid_box(Vector3(0,y+1.24,z),Vector3(hx*2.0,0.22,0.65))
-	var count := maxi(1,roundi(hx*2.0/8.0))
-	for i in count:
-		var x := lerpf(-hx,hx,(float(i)+0.5)/float(count))
-		_pilaster(b,Vector3(x,y+0.62,z+0.28),Vector3.RIGHT,Vector3.BACK)
 
 
 func _parapet(b,path: PackedVector3Array,wall_w: float,cap_w: float) -> void:

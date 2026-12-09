@@ -1,5 +1,5 @@
 extends "res://tower/fly_cam.gd"
-## H broad pyramid silhouette, J shopping passage, T garden terrace, B entire city root.
+## H upper garden pyramid, J shopping passage, T garden terrace, B continuous city base.
 const BranchPlan = preload("res://templebank/plan.gd")
 func setup(p_look,p_cfg,p_opts: Dictionary) -> void:
 	super.setup(p_look,p_cfg,p_opts)
@@ -33,7 +33,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			KEY_B:
 				var mid := (BranchPlan.ground_y()+BranchPlan.crown_y())*0.5
-				var distance := (BranchPlan.crown_y()-BranchPlan.ground_y())*1.65
+				var distance := (BranchPlan.crown_y()-BranchPlan.ground_y())*1.35
 				_focus(Vector3(0,mid,0),22,distance)
 				return
 	super._unhandled_input(event)

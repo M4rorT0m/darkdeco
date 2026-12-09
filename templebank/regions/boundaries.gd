@@ -11,16 +11,23 @@ func build(b) -> void:
 		var hx: float=terrace.hx-0.35
 		var hz: float=terrace.hz-0.35
 		_parapet(b,PackedVector3Array([Vector3(-hx,y,hz),Vector3(hx,y,hz),Vector3(hx,y,-hz),Vector3(-hx,y,-hz),Vector3(-hx,y,hz)]),0.65,0.8)
-	# The freight court opens onto a narrow continuous lower-tier roof. Its entire
-	# chamfered perimeter is protected; no short return fences cut across the ring.
+	# The freight entrance is an alcove in the continuous base, with only its front
+	# edge exposed. Both ends of this single parapet meet the enclosing side walls.
+	_service_front(b)
+
+
+func _service_front(b) -> void:
 	var y := Plan.service_y()
-	var supporting_tier: Array=Plan.tiers()[2]
-	var hx := float(supporting_tier[4])-0.35
-	var hz := float(supporting_tier[5])-0.35
-	var c := float(supporting_tier[6])
-	_parapet(b,PackedVector3Array([Vector3(hx-c,y,hz),Vector3(-hx+c,y,hz),
-		Vector3(-hx,y,hz-c),Vector3(-hx,y,-hz+c),Vector3(-hx+c,y,-hz),
-		Vector3(hx-c,y,-hz),Vector3(hx,y,-hz+c),Vector3(hx,y,hz-c),Vector3(hx-c,y,hz)]),0.5,0.65)
+	var hx := Plan.SERVICE_X
+	var z := Plan.SERVICE_FRONT-0.4
+	Kit.box(b,-hx,hx,y,y+1.13,z-0.25,z+0.25,Kit.pier)
+	b.solid_box(Vector3(0,y+0.565,z),Vector3(hx*2.0,1.13,0.5))
+	Kit.box(b,-hx,hx,y+1.13,y+1.35,z-0.325,z+0.325,Kit.edge)
+	b.solid_box(Vector3(0,y+1.24,z),Vector3(hx*2.0,0.22,0.65))
+	var count := maxi(1,roundi(hx*2.0/8.0))
+	for i in count:
+		var x := lerpf(-hx,hx,(float(i)+0.5)/float(count))
+		_pilaster(b,Vector3(x,y+0.62,z+0.28),Vector3.RIGHT,Vector3.BACK)
 
 
 func _parapet(b,path: PackedVector3Array,wall_w: float,cap_w: float) -> void:
@@ -43,13 +50,17 @@ func _parapet(b,path: PackedVector3Array,wall_w: float,cap_w: float) -> void:
 		for k in count:
 			var p := outer[i].lerp(outer[j],(float(k)+0.5)/float(count))
 			var centre := Vector3(p.x,y+0.62,p.y)+n*0.03
-			Kit.beam(b,centre-tangent*0.45,centre+tangent*0.45,0.08,0.72,Kit.edge)
-			var hull := PackedVector3Array()
-			for along in [-0.45,0.45]:
-				for out in [-0.04,0.04]:
-					for up in [-0.36,0.36]:
-						hull.append(centre+tangent*along+n*out+Vector3.UP*up)
-			Kit.convex(b,hull)
+			_pilaster(b,centre,tangent,n)
+
+
+func _pilaster(b,centre: Vector3,tangent: Vector3,n: Vector3) -> void:
+	Kit.beam(b,centre-tangent*0.45,centre+tangent*0.45,0.08,0.72,Kit.edge)
+	var hull := PackedVector3Array()
+	for along in [-0.45,0.45]:
+		for out in [-0.04,0.04]:
+			for up in [-0.36,0.36]:
+				hull.append(centre+tangent*along+n*out+Vector3.UP*up)
+	Kit.convex(b,hull)
 
 
 ## All current boundary paths are closed convex polygons. Offset both sides with

@@ -11,13 +11,12 @@ var portal_sources: Array = []
 func build(b) -> void:
 	b.fog = 1.0
 	var tiers := Plan.tiers()
-	for i in 5:
-		var t: Array = tiers[i]
+	for i in [3,4]:
+		# The shaft has uninterrupted ribs and no intermediate horizontal courses.
+		var t: Array = Plan.base_tier() if i==3 else tiers[i]
 		for f in 4:
 			var half: float = t[4] if f%2==0 else t[5]
 			var low: float = t[0]+5.0
-			if i==3 and f==0:
-				low = Plan.service_y()+17.0
 			if i==4:
 				low = Plan.street_y()+19.0
 			# Broad ribs converge with the inclined pyramid edges in both axes.
@@ -26,13 +25,10 @@ func build(b) -> void:
 				_panel(b,t,f,(_span(t,f,low+3.0)*0.82-1.3)*sign_side,0.32,low+3.0,t[1]-4.0,0.71,Kit.edge,(_span(t,f,t[1]-4.0)*0.82-1.3)*sign_side)
 			# A single shallow brow finishes each tier; the roof remains dark.
 			_panel(b,t,f,0,half*2.0-8.0,t[1]-2.0,t[1]-0.8,0.24,Kit.pier)
-			if i<3:
-				var y: float = lerpf(t[0],t[1],0.47)
+			if i==3:
 				for k in [-1.0,1.0]:
-					_window(b,t,f,k*half*0.29,y,1.55,24.0,i==2 and f==1 and k>0)
-			elif i==3:
-				for k in [-1.0,1.0]:
-					_window(b,t,f,k*half*0.31,t[0]+31.0,1.8,23.0,f==3 and k<0)
+					_window(b,t,f,k*half*0.31,Plan.service_y()+31.0,1.8,23.0,f==3 and k<0)
+					_window(b,t,f,k*half*0.31,lerpf(Plan.ground_y(),Plan.service_y(),0.60),1.6,42.0,f==1 and k>0)
 			else:
 				for k in [-1.0,1.0]:
 					_window(b,t,f,k*half*0.40,t[0]+25.0,1.65,24.0,f==0 and k>0)

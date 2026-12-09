@@ -1,15 +1,18 @@
 extends RefCounted
-## Seven steep closed steps. Public galleries are subtracted by assembling solids around
-## their clear volumes; each horizontal terrace is a fully supported lower-tier roof.
+## One continuous vertical base carries the inclined temple terraces. Public galleries
+## are carved from closed solids; the service court is a recess inside the base.
 const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
 
 func build(b) -> void:
 	b.fog=1.0
 	var tiers := Plan.tiers()
-	for i in tiers.size():
-		if i==3 or i==4:
-			continue
+	# Merge all lower construction intervals into a single closed shaft. Its outline
+	# continues above the service court to the shopping terrace without a setback.
+	var base := Plan.base_tier()
+	base[1] = Plan.service_y()
+	_tier(b,base)
+	for i in range(5,tiers.size()):
 		_tier(b,tiers[i])
 	_carved_tier(b,3,Plan.SERVICE_H,Plan.SERVICE_BACK,Plan.SERVICE_X)
 	_carved_tier(b,4,Plan.PASSAGE_H,Plan.PASSAGE_BACK)

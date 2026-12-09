@@ -67,26 +67,26 @@ def views(gap, depth):
     crown = garden + CROWN_ABOVE_GARDEN
     ground = -depth
     mid = 0.5 * (ground + crown)
-    far = (crown - ground) * 1.65  # leaves room for the broad, forward-projecting city foot
+    far = (crown - ground) * 1.35  # the continuous vertical base stays within the L2 footprint
     public_mid = 0.5 * crown
     occupied_mid = 0.5 * (ground * 2.0 / 9.0 + crown)
     return [
-        ("front_full", pose_for((0, mid, 0), 0, far), "south / broad battered pyramid from ground to temple"),
-        ("corner_full", pose_for((0, mid, 0), 35, far), "southwest / continuous taper and supported setbacks"),
-        ("east_full", pose_for((0, mid, 0), -90, far), "east / sloping flanks and garden terraces"),
-        ("north_full", pose_for((0, mid, 0), 180, far), "north / complete closed pyramid mass"),
-        ("massing", pose_for((0, occupied_mid, 0), 22, 600), "lower sloping steps through the occupied pyramid"),
-        ("hero", pose_for((0, public_mid, 0), 22, 430), "battered pyramid / gardens, passage and temple crown"),
-        ("mid_front", pose_for((0, public_mid, 0), 0, 420), "broad public front and clearly inclined flanks"),
+        ("front_full", pose_for((0, mid, 0), 0, far), "south / vertical city base and stepped garden crown"),
+        ("corner_full", pose_for((0, mid, 0), 35, far), "southwest / continuous vertical base below the passage"),
+        ("east_full", pose_for((0, mid, 0), -90, far), "east / straight lower walls and inclined upper tiers"),
+        ("north_full", pose_for((0, mid, 0), 180, far), "north / unbroken base beneath the garden crown"),
+        ("massing", pose_for((0, occupied_mid, 0), 22, 600), "continuous base rising to the occupied garden crown"),
+        ("hero", pose_for((0, public_mid, 0), 22, 430), "upper pyramid / gardens, passage and temple crown"),
+        ("mid_front", pose_for((0, public_mid, 0), 0, 420), "inclined public crown above the straight supporting base"),
         ("entry", pose_for((0, garden + 20, -29), 8, 130), "bank portal within the sloping sanctuary face"),
         ("passage", pose_for((0, street + 7, -56), 12, 170), "wide inset east-west shopping passage"),
         ("passage_east", pose_for((78, street + 7, -55), -90, 85), "arcade side exit and lower garden walk"),
         ("gardens", pose_for((0, garden + 10, -39), 18, 145), "upper planted setback in front of the bank"),
         ("garden_east", pose_for((52, garden + 5, -6), -65, 80), "east planted terrace alongside the battered wall"),
         ("east", pose_for((0, public_mid, 0), -90, 430), "east / two supported garden levels and temple"),
-        ("west", pose_for((0, public_mid, 0), 90, 430), "west / sloping stone faces and terrace returns"),
+        ("west", pose_for((0, public_mid, 0), 90, 430), "west / upper sloping faces and straight lower base"),
         ("rear", pose_for((0, public_mid, 0), 165, 460), "north / broad planted setbacks within the pyramid"),
-        ("service", pose_for((0, layer_y(0, gap) + 6, -100), 10, 70), "freight recess cut into the lowest public slope"),
+        ("service", pose_for((0, layer_y(0, gap) + 6, -72), 10, 70), "freight alcove within the vertical base"),
         ("temple", pose_for((0, garden + 91, 0), 16, 75), "small classical temple above the tall crown window"),
         ("roof", pose_for((0, crown + 24, 0), 30, 150, 20), "dark closed temple roof and pediment"),
         ("down", pose_for((0, crown + 85, 0), 32, 370, 27), "dark garden setbacks and continuous outer parapets"),

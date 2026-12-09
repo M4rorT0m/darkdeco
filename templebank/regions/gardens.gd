@@ -2,12 +2,12 @@ extends RefCounted
 ## Supported terrace gardens: low stone beds, flat palm silhouettes and quiet furniture.
 ## The foliage uses closed thin profiles in crossed planes, like the casino's painted palm.
 ## All objects stay inside the solid roof footprints; foundation.gd owns boundary rails.
-## Passage exits at x +/-34, z19..23 and the inner circulation strips remain clear.
+## The passage exits at x +/-84 and the inner circulation strips remain clear.
 const Plan = preload("res://templebank/plan.gd")
 const Kit = preload("res://templebank/kit.gd")
 const Paint = preload("res://tower/paint.gd")
-const LEAF := Color("#193033")
-const LEAF_EDGE := Color("#294144")
+const LEAF := Color("#1c3734")
+const LEAF_EDGE := Color("#34544d")
 const TRUNK := Color("#16272b")
 var sources: Array = []
 
@@ -15,8 +15,8 @@ var sources: Array = []
 func build(b) -> void:
 	b.fog = 1.0
 	var terraces := Plan.terraces()
-	var lamps := [Vector3(-39,Plan.street_y(),31),Vector3(39,Plan.street_y(),31),
-		Vector3(-29.5,Plan.garden_y(),23.2),Vector3(29.5,Plan.garden_y(),23.2)]
+	var lamps := [Vector3(-90,Plan.street_y(),70),Vector3(90,Plan.street_y(),70),
+		Vector3(-52,Plan.garden_y(),39),Vector3(52,Plan.garden_y(),39)]
 	sources.clear()
 	for at in lamps:
 		var source := Paint.point(at+Vector3.UP*3.55,8.5,0.8,Plan.LIT)
@@ -24,17 +24,15 @@ func build(b) -> void:
 		sources.append(source)
 	for bed in Plan.garden_beds():
 		var tier: Dictionary = terraces[int(bed[2])]
-		var width: float = bed[3]
-		# These two beds sit in a 10m side strip: keep 2.5m to the inner wall.
-		if int(bed[2])==0 and absf(float(bed[0]))>35:
-			width = minf(width,4.0)
-		_planter(b,Vector3(bed[0],tier["y"],bed[1]),width,float(bed[4]),bool(bed[5]))
-	_bench(b,Vector3(-39,Plan.street_y(),-14),false)
-	_bench(b,Vector3(39,Plan.street_y(),-14),false)
-	_bench(b,Vector3(-13,Plan.garden_y(),-24),true)
-	_bench(b,Vector3(13,Plan.garden_y(),-24),true)
+		_planter(b,Vector3(bed[0],tier["y"],bed[1]),float(bed[3]),float(bed[4]),bool(bed[5]))
+	_bench(b,Vector3(-90,Plan.street_y(),-48),false)
+	_bench(b,Vector3(90,Plan.street_y(),-48),false)
+	_bench(b,Vector3(0,Plan.street_y(),-70),true)
+	_bench(b,Vector3(-52,Plan.garden_y(),20),false)
+	_bench(b,Vector3(52,Plan.garden_y(),20),false)
+	_bench(b,Vector3(0,Plan.garden_y(),-39),true)
 	for i in lamps.size():
-		_lantern(b,lamps[i],sources[i],4.5 if i<2 else 3.5)
+		_lantern(b,lamps[i],sources[i],5.0 if i<2 else 4.5)
 
 
 func stone(p: Vector3,n: Vector3) -> Color:
@@ -50,13 +48,28 @@ func _planter(b,at: Vector3,w: float,d: float,tall: bool) -> void:
 	b.solid_box(at+Vector3.UP*0.475,Vector3(w,0.95,d))
 	Kit.box(b,at.x-hx,at.x+hx,y+0.95,y+1.12,at.z-hz,at.z+hz,Kit.edge)
 	b.solid_box(at+Vector3.UP*1.035,Vector3(w,0.17,d))
+	var along_x := w>d
+	var long_side := maxf(w,d)
+	var short_side := minf(w,d)
 	if tall:
-		_palm(b,at+Vector3.UP*1.12,w,d,7.8 if w<5 else 8.7)
-		_shrub(b,at+Vector3(-hx*0.40,1.12,hz*0.25),w*0.36,d*0.45,1.35)
-	else:
-		for i in 3:
-			var x := lerpf(-hx*0.62,hx*0.62,float(i)*0.5)
-			_shrub(b,at+Vector3(x,1.12,0),w*0.36,d*0.72,1.8+0.3*float(i%2))
+		# Two or three tall palms form one readable grove, rooted inside the long bed.
+		var count := 3 if long_side>=21 else 2
+		var crown_long := minf(9.0,long_side/float(count)*0.85)
+		for i in count:
+			var offset := lerpf(-long_side*0.28,long_side*0.28,float(i)/float(count-1))
+			var feet := at+Vector3(offset,1.12,0) if along_x else at+Vector3(0,1.12,offset)
+			var palm_w := crown_long if along_x else short_side*0.88
+			var palm_d := short_side*0.88 if along_x else crown_long
+			_palm(b,feet,palm_w,palm_d,12.0 if i==1 else 10.5)
+	# Broad, overlapping flat fans make a planted band instead of isolated tiny pots.
+	var shrubs := clampi(ceili(long_side/5.0),3,6)
+	var shrub_long := long_side/float(shrubs)*0.98
+	for i in shrubs:
+		var offset := lerpf(-long_side*0.36,long_side*0.36,float(i)/float(shrubs-1))
+		var feet := at+Vector3(offset,1.12,0) if along_x else at+Vector3(0,1.12,offset)
+		var shrub_w := shrub_long if along_x else short_side*0.78
+		var shrub_d := short_side*0.78 if along_x else shrub_long
+		_shrub(b,feet,shrub_w,shrub_d,2.7+0.5*float(i%2))
 
 
 func _palm(b,at: Vector3,w: float,d: float,h: float) -> void:
@@ -74,7 +87,7 @@ func _palm(b,at: Vector3,w: float,d: float,h: float) -> void:
 				var t := float(k)*0.25
 				var bend := a*(1.0+0.6*t)
 				var centre := Vector2(sin(bend)*spread*t,cos(bend)*h*0.35*t)
-				var half_w := 0.14*sin(PI*t)+0.012
+				var half_w := 0.34*sin(PI*t)+0.018
 				var offset := Vector2(cos(bend),-sin(bend))*half_w
 				pts.append(centre+offset)
 				back.append(centre-offset)
@@ -90,7 +103,7 @@ func _shrub(b,at: Vector3,w: float,d: float,h: float) -> void:
 		var spread := (w if plane==0 else d)*0.5
 		for lean in [-1.0,-0.5,0.0,0.5,1.0]:
 			var tip := Vector2(lean*spread,h*(1.0-absf(lean)*0.3))
-			var width := 0.16+0.06*(1.0-absf(lean))
+			var width := 0.32+0.09*(1.0-absf(lean))
 			var pts := PackedVector2Array([Vector2(-0.06,0),tip*0.56+Vector2(-width,0),
 				tip,tip*0.56+Vector2(width,0),Vector2(0.06,0)])
 			_profile(b,at,side,pts,LEAF if plane==0 else LEAF_EDGE)

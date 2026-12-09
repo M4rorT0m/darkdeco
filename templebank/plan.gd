@@ -1,6 +1,6 @@
 extends RefCounted
-## AUREL BANK: steep Maya-inspired stepped mass, translated into painted Art Deco.
-## DESIGN: seven rising masses, battered lower walls and a small classical temple crown.
+## AUREL BANK: broad Aztec-inspired pyramid mass, translated into painted Art Deco.
+## DESIGN: seven broad, strongly battered pyramid tiers and a small classical temple crown.
 ## Public places are CUT INTO solid tiers: L2 east-west shopping passage and gardens,
 ## L3 planted terraces and bank portal. Every terrace is the roof of the tier below.
 ## No suspended platforms: the lower freight entrance is also recessed in the body.
@@ -16,15 +16,15 @@ const GLASS := Color("#132229")
 const EDGE := Color("#6f8b93")
 const LIT := Color("#d08e4d")
 const LIT_HOT := Color("#f6c27a")
-const PASSAGE_X := 34.0
-const PASSAGE_BACK := 16.0
-const PASSAGE_FRONT := 27.0
+const PASSAGE_X := 84.0
+const PASSAGE_BACK := 48.0
+const PASSAGE_FRONT := 64.0
 const PASSAGE_H := 14.0
-const PASSAGE_PIERS := [-32.0,-11.0,11.0,32.0]
-const SHOP_X := [-21.0,0.0,21.0]
+const PASSAGE_PIERS := [-76.0,-25.0,25.0,76.0]
+const SHOP_X := [-50.0,0.0,50.0]
 const SERVICE_X := 11.0
-const SERVICE_BACK := 29.0
-const SERVICE_FRONT := 37.0
+const SERVICE_BACK := 95.0
+const SERVICE_FRONT := 104.0
 const SERVICE_H := 12.0
 
 static func ground_y() -> float:
@@ -44,29 +44,31 @@ static func service_y() -> float:
 ## Tiers 3/4 are assembled around carved service/passage volumes in foundation.gd.
 static func tiers() -> Array:
 	return [
-		[ground_y(),ground_y()*5.0/9.0,60.0,52.0,58.0,50.0,4.0],
-		[ground_y()*5.0/9.0,ground_y()*2.0/9.0,54.0,46.0,52.0,44.0,3.0],
-		[ground_y()*2.0/9.0,service_y(),48.0,41.0,46.0,39.0,3.0],
-		[service_y(),street_y(),44.0,37.0,44.0,37.0,0.0],
-		[street_y(),garden_y(),34.0,27.0,34.0,27.0,0.0],
-		[garden_y(),sanctuary_y(),25.0,20.0,23.0,18.0,2.0],
-		[sanctuary_y(),garden_y()+82.0,17.0,14.0,17.0,14.0,1.0],
+		[ground_y(),ground_y()*5.0/9.0,260.0,210.0,210.0,168.0,10.0],
+		[ground_y()*5.0/9.0,ground_y()*2.0/9.0,202.0,160.0,166.0,132.0,8.0],
+		[ground_y()*2.0/9.0,service_y(),158.0,124.0,140.0,112.0,6.0],
+		[service_y(),street_y(),132.0,104.0,96.0,76.0,0.0],
+		[street_y(),garden_y(),84.0,64.0,58.0,44.0,0.0],
+		[garden_y(),sanctuary_y(),46.0,34.0,24.0,16.0,3.0],
+		[sanctuary_y(),garden_y()+82.0,22.0,15.0,17.0,14.0,1.0],
 	]
 
 ## Occupied terrace outer footprint and inner building, all supported by lower mass.
 static func terraces() -> Array:
 	return [
-		{"y":street_y(),"hx":44.0,"hz":37.0,"inner_x":34.0,"inner_z":27.0},
-		{"y":garden_y(),"hx":34.0,"hz":27.0,"inner_x":25.0,"inner_z":20.0},
+		{"y":street_y(),"hx":96.0,"hz":76.0,"inner_x":84.0,"inner_z":64.0},
+		{"y":garden_y(),"hx":58.0,"hz":44.0,"inner_x":46.0,"inner_z":34.0},
 	]
 
 ## [x,z,terrace index,width,depth,tall tree]. Keep the through routes >= 2.5 m wide.
 static func garden_beds() -> Array:
-	return [[-38.5,8,0,4.5,7.0,true],[38.5,8,0,4.5,7.0,true],
-		[-31,32,0,7.0,3.0,false],[31,32,0,7.0,3.0,false],
-		[-25,-32,0,7.0,3.0,true],[25,-32,0,7.0,3.0,false],
-		[-29.5,2,1,4.0,6.0,true],[29.5,2,1,4.0,6.0,true],
-		[-17,24,1,6.0,2.4,false],[17,24,1,6.0,2.4,false]]
+	return [[-90,-20,0,5.5,26.0,true],[90,-20,0,5.5,26.0,true],
+		[-90,20,0,5.5,18.0,true],[90,20,0,5.5,18.0,true],
+		[-56,70,0,30.0,4.0,false],[56,70,0,30.0,4.0,false],
+		[-44,-70,0,30.0,4.0,true],[44,-70,0,30.0,4.0,false],
+		[-52,-7,1,5.5,22.0,true],[52,-7,1,5.5,22.0,true],
+		[-29,39,1,22.0,3.5,false],[29,39,1,22.0,3.5,false],
+		[-24,-39,1,22.0,3.5,true],[24,-39,1,22.0,3.5,false]]
 
 static func stone_lift() -> Array:
 	return [[ground_y(),-0.35],[service_y(),0.05],[street_y(),0.2],[garden_y(),0.5],[crown_y(),0.8]]
@@ -75,7 +77,12 @@ static func stone_col(base: Color,p: Vector3,n: Vector3) -> Color:
 static func wall_base(n: Vector3) -> Color:
 	return WALL_X if absf(n.x)>absf(n.z) else WALL
 static func figures() -> Array:
-	return [Vector3(-25,street_y(),20),Vector3(-8,street_y(),22),Vector3(8,street_y(),20),
-		Vector3(24,street_y(),22),Vector3(-17,street_y(),31),Vector3(38,street_y(),19),
-		Vector3(-37,street_y(),-20),Vector3(-10,garden_y(),23),Vector3(10,garden_y(),23),
-		Vector3(28,garden_y(),-11),Vector3(2,garden_y(),22),Vector3(3,service_y(),34)]
+	return [Vector3(-48,street_y(),52),Vector3(-14,street_y(),54),Vector3(14,street_y(),52),
+		Vector3(48,street_y(),54),Vector3(18,street_y(),71),Vector3(90,street_y(),42),
+		Vector3(-90,street_y(),-42),Vector3(-12,garden_y(),39),Vector3(12,garden_y(),39),
+		Vector3(52,garden_y(),-23),Vector3(2,garden_y(),38),Vector3(3,service_y(),100)]
+
+static func tier_extents(index: int,y: float) -> Vector2:
+	var t: Array=tiers()[index]
+	var k := (y-float(t[0]))/float(t[1]-t[0])
+	return Vector2(lerpf(t[2],t[4],k),lerpf(t[3],t[5],k))

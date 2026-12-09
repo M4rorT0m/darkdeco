@@ -20,10 +20,10 @@ func build(b) -> void:
 				low = Plan.service_y()+17.0
 			if i==4:
 				low = Plan.street_y()+19.0
-			# Two broad vertical ribs per face, integrated into the stepped mass.
+			# Broad ribs converge with the inclined pyramid edges in both axes.
 			for sign_side in [-1.0,1.0]:
-				_panel(b,t,f,half*0.68*sign_side,3.8,low,t[1]-3.0,0.65,Kit.pier)
-				_panel(b,t,f,(half*0.68-1.6)*sign_side,0.32,low+3.0,t[1]-4.0,0.71,Kit.edge)
+				_panel(b,t,f,_span(t,f,low)*0.82*sign_side,3.8,low,t[1]-3.0,0.65,Kit.pier,_span(t,f,t[1]-3.0)*0.82*sign_side)
+				_panel(b,t,f,(_span(t,f,low+3.0)*0.82-1.3)*sign_side,0.32,low+3.0,t[1]-4.0,0.71,Kit.edge,(_span(t,f,t[1]-4.0)*0.82-1.3)*sign_side)
 			# A single shallow brow finishes each tier; the roof remains dark.
 			_panel(b,t,f,0,half*2.0-8.0,t[1]-2.0,t[1]-0.8,0.24,Kit.pier)
 			if i<3:
@@ -62,8 +62,8 @@ func _sanctuary(b,t: Array) -> void:
 	for f in 4:
 		var half: float = t[4] if f%2==0 else t[5]
 		for sign_side in [-1.0,1.0]:
-			_panel(b,t,f,sign_side*(half-3.1),2.6,y,y+57.0,0.55,Kit.pier)
-			_panel(b,t,f,sign_side*(half-4.1),0.28,y+2.0,y+54.0,0.61,Kit.edge)
+			_panel(b,t,f,sign_side*(_span(t,f,y)-5.0),2.6,y,y+57.0,0.55,Kit.pier,sign_side*(_span(t,f,y+57.0)-4.0))
+			_panel(b,t,f,sign_side*(_span(t,f,y+2.0)-6.0),0.28,y+2.0,y+54.0,0.61,Kit.edge,sign_side*(_span(t,f,y+54.0)-5.0))
 		if f!=0:
 			for k in [-1.0,1.0]:
 				_window(b,t,f,k*half*0.43,y+9.0,2.0,31.0,f==1 and k<0)
@@ -90,8 +90,8 @@ func _sanctuary(b,t: Array) -> void:
 	var glow := Paint.segment(anchor-Vector3.RIGHT*17.0+n*0.4,anchor+Vector3.RIGHT*17.0+n*0.4,7.0,0.24,Plan.LIT)
 	Kit.spill(b,_at(t,0,-21.0,y+39.0),Vector3.RIGHT*42.0,up*16.0,n,[glow])
 	# Entry light belongs on the solid roof in front of the portal, never beyond its edge.
-	var floor_src := Paint.segment(Vector3(0,y+1,20.8),Vector3(0,y+5,20.8),8.0,0.58,Plan.LIT)
-	Kit.spill(b,Vector3(-8,y+0.01,20.5),Vector3.RIGHT*16.0,Vector3.BACK*6.1,Vector3.UP,[floor_src])
+	var floor_src := Paint.segment(Vector3(0,y+1,34.8),Vector3(0,y+5,34.8),8.0,0.58,Plan.LIT)
+	Kit.spill(b,Vector3(-8,y+0.01,34.5),Vector3.RIGHT*16.0,Vector3.BACK*9.0,Vector3.UP,[floor_src])
 
 
 func _portal_dark(p: Vector3,n: Vector3) -> Color:
@@ -102,24 +102,25 @@ func _portal_stone(p: Vector3,n: Vector3) -> Color:
 
 func _service(b) -> void:
 	var y := Plan.service_y()
+	var back := Plan.SERVICE_BACK
 	# Freight loading is a recess inside the lowest occupied tier, with its floor
 	# carried by the previous solid step. Keep the centre of the court clear.
-	Kit.box(b,-7.2,7.2,y,y+10.5,29.03,29.3,Plan.DEEP)
+	Kit.box(b,-7.2,7.2,y,y+10.5,back+0.03,back+0.3,Plan.DEEP)
 	for x in [-7.0,7.0]:
-		Kit.box(b,x-0.7,x+0.7,y,y+10.7,29.3,29.9,Kit.pier)
-		b.solid_box(Vector3(x,y+5.35,29.6),Vector3(1.4,10.7,0.6))
-	Kit.box(b,-7.7,7.7,y+9.5,y+10.7,29.3,29.9,Kit.pier)
-	Kit.window(b,Vector3(-4,y+1.0,29.35),Vector3.BACK,1.4,5.7,true,2,2.0)
+		Kit.box(b,x-0.7,x+0.7,y,y+10.7,back+0.3,back+0.9,Kit.pier)
+		b.solid_box(Vector3(x,y+5.35,back+0.6),Vector3(1.4,10.7,0.6))
+	Kit.box(b,-7.7,7.7,y+9.5,y+10.7,back+0.3,back+0.9,Kit.pier)
+	Kit.window(b,Vector3(-4,y+1.0,back+0.35),Vector3.BACK,1.4,5.7,true,2,2.0)
 	for x in [-1.5,1.5,4.5]:
-		Kit.box(b,x-1.3,x+1.3,y+0.1,y+8.8,29.31,29.36,Plan.GLASS)
+		Kit.box(b,x-1.3,x+1.3,y+0.1,y+8.8,back+0.31,back+0.36,Plan.GLASS)
 	# One small crate stack against each flank, simple closed silhouettes.
 	for x in [-9.0,9.0]:
-		Kit.box(b,x-0.8,x+0.8,y,y+1.5,31.0,33.2,Kit.pier)
-		b.solid_box(Vector3(x,y+0.75,32.1),Vector3(1.6,1.5,2.2))
+		Kit.box(b,x-0.8,x+0.8,y,y+1.5,back+2.0,back+4.2,Kit.pier)
+		b.solid_box(Vector3(x,y+0.75,back+3.1),Vector3(1.6,1.5,2.2))
 	# The two utility runs end under the ceiling and connect to a wall-mounted box.
 	for x in [-9.4,-8.7]:
-		Kit.beam(b,Vector3(x,y+0.2,29.6),Vector3(x,y+9.4,29.6),0.16,0.16,Kit.edge)
-	Kit.box(b,-10.0,-8.1,y+7.0,y+9.3,29.1,29.8,Kit.pier)
+		Kit.beam(b,Vector3(x,y+0.2,back+0.6),Vector3(x,y+9.4,back+0.6),0.16,0.16,Kit.edge)
+	Kit.box(b,-10.0,-8.1,y+7.0,y+9.3,back+0.1,back+0.8,Kit.pier)
 
 
 ## The four actual wall planes: all detail follows the batter rather than floating
@@ -141,13 +142,18 @@ func _at(t: Array,face: int,along: float,y: float) -> Vector3:
 	return n*half+Vector3(n.z,0,-n.x)*along+Vector3.UP*y
 
 
-func _panel(b,t: Array,face: int,along: float,w: float,y0: float,y1: float,depth: float,shade) -> void:
+func _span(t: Array,face: int,y: float) -> float:
+	var ix := 2 if face%2==0 else 3
+	return lerpf(t[ix],t[ix+2],(y-float(t[0]))/float(t[1]-t[0]))
+
+
+func _panel(b,t: Array,face: int,along: float,w: float,y0: float,y1: float,depth: float,shade,along_top := INF) -> void:
 	var n := _normal(t,face)
 	var c := _cardinal(face)
 	var u := Vector3(c.z,0,-c.x)
-	var up := _up(t,face).normalized()
+	var upper_along := along if is_inf(along_top) else along_top
 	var a := _at(t,face,along-w*0.5,y0)-n*0.03
-	var d := _at(t,face,along-w*0.5,y1)-n*0.03
+	var d := _at(t,face,upper_along-w*0.5,y1)-n*0.03
 	var q := [a,a+u*w,d+u*w,d]
 	var e := n*(depth+0.03)
 	var count := maxi(1,ceili((y1-y0)/8.0))
@@ -156,10 +162,10 @@ func _panel(b,t: Array,face: int,along: float,w: float,y0: float,y1: float,depth
 		var high: Vector3=q[0].lerp(q[3],float(j+1)/count)+e
 		b.quad(low,low+u*w,high+u*w,high,shade,n)
 	b.quad(q[0],q[1],q[2],q[3],shade,-n)
-	var ns := [-up,u,up,-u]
 	for j in 4:
 		var k := (j+1)%4
-		b.quad(q[j],q[k],q[k]+e,q[j]+e,Plan.DEEP if j%2==0 else shade,ns[j])
+		var side_n: Vector3=(q[k]-q[j]).cross(n).normalized()
+		b.quad(q[j],q[k],q[k]+e,q[j]+e,Plan.DEEP if absf(side_n.y)>0.5 else shade,side_n)
 	# Any relief meeting an occupied terrace must block exactly where its visible
 	# stone projects: notably portal jambs and the upper sanctuary's corner ribs.
 	if absf(y0-Plan.garden_y())<0.05 or absf(y0-Plan.street_y())<0.05:

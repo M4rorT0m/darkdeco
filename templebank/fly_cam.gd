@@ -1,28 +1,39 @@
 extends "res://tower/fly_cam.gd"
-## H stepped silhouette, J shopping passage, T garden terrace, B entire city root.
+## H broad pyramid silhouette, J shopping passage, T garden terrace, B entire city root.
 const BranchPlan = preload("res://templebank/plan.gd")
 func setup(p_look,p_cfg,p_opts: Dictionary) -> void:
 	super.setup(p_look,p_cfg,p_opts)
 	if not opts.has("pose"):
 		home()
 func home() -> void:
-	_set_view(Vector3(-223.9,BranchPlan.street_y()+65,276.3),22)
-func _set_view(at: Vector3,heading: float) -> void:
-	pos=at
-	yaw=-deg_to_rad(heading)
+	var public_mid := (BranchPlan.service_y()+BranchPlan.crown_y())*0.5
+	_focus(Vector3(0,public_mid,0),22,430)
+
+## Aim with the same off-axis style lens as tools/views.py, keeping verticals upright.
+func _focus(target: Vector3,heading: float,distance: float) -> void:
+	var a := deg_to_rad(heading)
+	var forward := Vector3(sin(a),0,-cos(a))
+	var right := Vector3(cos(a),0,sin(a))
+	var side := (Builder.W*0.5-Builder.U0)*distance/Builder.F
+	pos=target-forward*distance-right*side
+	yaw=-a
 	pitch=0
 	lens_shift=0
 	_apply()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and not Sim.shot_mode:
 		match event.physical_keycode:
 			KEY_J:
-				_set_view(Vector3(-53.2,BranchPlan.street_y()+6,117),12)
+				var z := (BranchPlan.PASSAGE_BACK+BranchPlan.PASSAGE_FRONT)*0.5
+				_focus(Vector3(0,BranchPlan.street_y()+7,z),12,170)
 				return
 			KEY_T:
-				_set_view(Vector3(-58.2,BranchPlan.garden_y()+6,113.1),15)
+				_focus(Vector3(0,BranchPlan.garden_y()+10,39),18,145)
 				return
 			KEY_B:
-				_set_view(Vector3(-579.5,(BranchPlan.ground_y()+BranchPlan.crown_y())*0.5,715),22)
+				var mid := (BranchPlan.ground_y()+BranchPlan.crown_y())*0.5
+				var distance := (BranchPlan.crown_y()-BranchPlan.ground_y())*1.65
+				_focus(Vector3(0,mid,0),22,distance)
 				return
 	super._unhandled_input(event)

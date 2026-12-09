@@ -14,9 +14,10 @@ func build(b) -> void:
 	# The freight court opens onto a narrow continuous lower-tier roof. Its entire
 	# chamfered perimeter is protected; no short return fences cut across the ring.
 	var y := Plan.service_y()
-	var hx := 45.65
-	var hz := 38.65
-	var c := 3.0
+	var supporting_tier: Array=Plan.tiers()[2]
+	var hx := float(supporting_tier[4])-0.35
+	var hz := float(supporting_tier[5])-0.35
+	var c := float(supporting_tier[6])
 	_parapet(b,PackedVector3Array([Vector3(hx-c,y,hz),Vector3(-hx+c,y,hz),
 		Vector3(-hx,y,hz-c),Vector3(-hx,y,-hz+c),Vector3(-hx+c,y,-hz),
 		Vector3(hx-c,y,-hz),Vector3(hx,y,-hz+c),Vector3(hx,y,hz-c),Vector3(hx-c,y,hz)]),0.5,0.65)

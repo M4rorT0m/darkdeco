@@ -12,7 +12,7 @@ close to the lower station's hall and sign composition. The temple is **116 m wi
 the supporting forecourt is **120 × 102 m**. Its closed city foundation descends to
 the common ground at −450 m. Heights follow `openworld/plan.gd` when the layers change.
 
-Choose **M → AUREL BANK — Temple branch**, or launch with `--scene=templebank`.
+Press **1**, choose **M → AUREL BANK — Temple branch**, or launch with `--scene=templebank`.
 
 - **H**: overview of the temple and lantern forecourt.
 - **J**: close view of the monumental entrance.

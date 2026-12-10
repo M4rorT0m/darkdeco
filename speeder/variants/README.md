@@ -6,18 +6,23 @@ AUREL BANK remains available through M. Scene 7 retains the existing speeder.
 Two new wheel-less body studies interpret the supplied Mercedes references:
 
 - **Atlas / Tourer:** tall radiator face, long bonnet, upright split windscreen,
-  open rear passenger bench and folded roof; long rear fenders contain larger turbine inserts.
+  open rear passenger bench and folded roof; a crowned bonnet with rolled shoulders
+  opens into a broad scuttle. Long rear fenders contain larger turbine inserts.
 - **Velour / Roadster:** lower two-seat cabin, long narrow bonnet, swept fenders and
-  tapering boat tail, with four rounded turbine inserts fitted into the swept fenders.
+  tapering boat tail. Its arched bonnet has upright cheeks and curves into the existing
+  windscreen base; four rounded turbine inserts sit in the swept fenders.
 - **Speedster / Original:** the existing twin-turbine speeder, for comparison.
 
-Each turbine follows the actual fender profile. Its upper half tucks into the cover;
-its rounded lower casing extends below it and tapers into the rear return. The tourer's
-rear inserts are longer and deeper than the front pair. Thin parting lines distinguish
-the inserts from the body without hanging mounts or broad barrel bands.
-Open recessed fans, throats and centre bullets reuse the original speeder's geometry,
-deformed together with the casing so the intake stays joined. These visible inlets and
-the wheel-less silhouette retain the science-fiction character.
+Each turbine follows the actual fender profile at its upper shoulders. Broad, rounded
+lower casings now project both downward and sideways beyond the covers, tapering into
+the rear return. The front pair has full circular mouths ahead of the fender tips:
+open recessed fans, throats and centre bullets reuse the original speeder's geometry,
+deformed together with the casing so the intake stays joined. The central bumper leaves
+the openings clear. The tourer's rear inserts are longer and deeper than the front pair;
+their noses stay closed pending a possible separate upper intake design.
+Thin parting lines distinguish the inserts from the body without hanging mounts.
+Both bonnet shells use dedicated crown/shoulder/cheek profiles, with radiator surrounds,
+seams and vents following their actual surfaces.
 
 The palette stays painted slate/teal with small amber lamps. The existing full-size
 detective, front seats, footwells, yoke and gauges retain their established fit.
@@ -39,6 +44,9 @@ Space brake/undock, F dock/enter/exit, V cockpit, held RMB free look, R reset.
 Quiet-input upright recovery, turn stiffness and camera behaviour are unchanged.
 The variant collision cylinder is fitted to actual model and driver vertices around
 the existing pivot. Only its dimensions differ to cover the longer body.
+For the two broader bodies, the workshop's practice jetty moves 0.24 m outward as a
+whole, including its rails and colliders. The established boarding exit remains fully
+supported. The original speeder's jetty placement is unchanged.
 
 ```
 Godot --path . -- --scene=coachwork
@@ -57,7 +65,9 @@ behaviour and identical sampled flight traces under the same thrust, mouse and r
 Twelve Forward+ round-trip review views (front, rear, both sides, top and underside for
 each new body) contain **zero magenta back-face pixels** and no script errors or warnings.
 The floor is omitted for underside review; the empty background is intentional.
-The 74 assertions and twelve views were repeated after fitting the turbine inserts.
+The 74 assertions and twelve views were repeated after enlarging the turbines and
+sculpting the bonnets. An additional 18 clearance checks covered resting hull clearance,
+walker support, reboarding, full undocking and assisted redocking for all three bodies.
 
 ```sh
 "$GODOT" --headless --path . --script res://speeder/variants/check.gd -- --no-hud

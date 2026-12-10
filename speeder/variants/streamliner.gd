@@ -12,10 +12,13 @@ const FENDER := [Vector4(-4.08, 1.04, 0.055, 0.24), Vector4(-3.80, 1.10, 0.08, 0
 		Vector4(1.15, 0.62, 0.17, 0.25), Vector4(2.20, 1.17, 0.12, 0.35),
 		Vector4(2.95, 1.20, 0.13, 0.35), Vector4(3.65, 0.94, 0.12, 0.28),
 		Vector4(4.16, 0.65, 0.045, 0.06)]
+# x, crown height, shoulder height, half-width. A high narrow prow rolls into
+# the arched bonnet, then opens into a low, broad scuttle below the existing glass.
 const HOOD := [
-	Vector4(-3.85, 1.07, 0.49, 0.56), Vector4(-3.45, 1.08, 0.51, 0.64),
-	Vector4(-2.70, 1.07, 0.55, 0.74), Vector4(-1.60, 1.03, 0.55, 0.85),
-	Vector4(-0.65, 0.99, 0.51, 1.00), Vector4(-0.23, 0.96, 0.47, 1.09)]
+	Vector4(-3.85, 1.72, 1.29, 0.54), Vector4(-3.53, 1.78, 1.34, 0.58),
+	Vector4(-2.86, 1.83, 1.38, 0.66), Vector4(-2.02, 1.81, 1.37, 0.74),
+	Vector4(-1.22, 1.73, 1.34, 0.83), Vector4(-0.66, 1.58, 1.30, 0.98),
+	Vector4(-0.23, 1.43, 1.25, 1.09)]
 
 
 static func fender_section(x: float) -> Vector4:
@@ -29,7 +32,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 	_sweep(b, [Vector4(-3.8, 0.45, 0.13, 0.55), Vector4(-2.7, 0.42, 0.16, 1.08),
 		Vector4(-0.3, 0.39, 0.15, 1.18), Vector4(2.2, 0.39, 0.15, 1.19),
 		Vector4(3.75, 0.48, 0.13, 0.72), Vector4(4.37, 0.61, 0.055, 0.08)], 0.0, _dark)
-	_sweep(b, HOOD, 0.0, _paint, 3.1)
+	_bonnet(b)
 	# This deck starts behind both seat backs; the open cockpit has no hidden roof.
 	_sweep(b, [Vector4(2.10, 0.98, 0.63, 1.10), Vector4(2.35, 1.02, 0.67, 1.18),
 		Vector4(2.80, 1.00, 0.63, 1.15), Vector4(3.35, 0.91, 0.51, 0.99),
@@ -47,7 +50,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 		var x1: float = lerpf(-3.72, -0.24, float(i + 1) / 56.0)
 		var s0: Vector4 = _sample(HOOD, x0)
 		var s1: Vector4 = _sample(HOOD, x1)
-		b.beam(Vector3(x0, s0.y + s0.z + 0.004, 0), Vector3(x1, s1.y + s1.z + 0.004, 0),
+		b.beam(Vector3(x0, s0.y + 0.004, 0), Vector3(x1, s1.y + 0.004, 0),
 			0.014, 0.012, EDGE)
 	# Rear housings remain visible when the thin amber bar is switched off.
 	b.box(Vector3(4.17, 0.68, -0.36), Vector3(4.29, 0.79, 0.36), DEEP)
@@ -98,19 +101,30 @@ static func _headlamp(b, side: float) -> void:
 
 
 static func _grille(b) -> void:
-	# Rounded, narrow radiator face and a fine centre spine evoke the reference.
-	Cockpit._panel(b, -3.878, 0.07, 0.0, 0.58, 1.59, 0.57, 0.18, 0.0, EDGE)
-	Cockpit._panel(b, -3.89, 0.045, 0.0, 0.65, 1.53, 0.49, 0.14, 0.0, DEEP)
-	for i in 13:
-		var z: float = lerpf(-0.42, 0.42, float(i) / 12.0)
-		var low: float = 0.69 + 0.08 * pow(absf(z) / 0.42, 4.0)
-		var high: float = 1.49 - 0.07 * pow(absf(z) / 0.42, 4.0)
-		b.beam(Vector3(-3.899, low, z), Vector3(-3.899, high, z), 0.015, 0.018, "#526c75")
-	b.beam(Vector3(-3.912, 0.65, 0), Vector3(-3.912, 1.54, 0), 0.030, 0.032, EDGE)
+	# The radiator surround is the bonnet's actual front section, so its curved
+	# shoulders continue into the metal rather than sitting as a plate on a blob.
+	var outer := _hood_ring(-3.85)
+	var back := PackedVector3Array()
+	for i in outer.size():
+		outer[i].x = -3.90
+		back.append(outer[i] + Vector3(0.06, 0, 0))
+	b.loft(outer, back, EDGE)
+	var inner := PackedVector3Array()
+	back.clear()
+	for p in outer:
+		var inset := Vector3(-3.912, 1.10 + (p.y - 1.10) * 0.89, p.z * 0.87)
+		inner.append(inset)
+		back.append(inset + Vector3(0.015, 0, 0))
+	b.loft(inner, back, DEEP)
+	for i in 11:
+		var z: float = lerpf(-0.40, 0.40, float(i) / 10.0)
+		var high: float = 1.10 + (1.29 + 0.43 * sqrt(1.0 - pow(z / 0.47, 2.0)) - 1.10) * 0.89 - 0.025
+		b.beam(Vector3(-3.924, 0.63, z), Vector3(-3.924, high, z), 0.016, 0.020, "#526c75")
+	b.beam(Vector3(-3.934, 0.63, 0), Vector3(-3.934, 1.64, 0), 0.025, 0.030, EDGE)
 	# A plain Art Deco fin badge, deliberately no historical brand or insignia.
-	b.prism_z(PackedVector2Array([Vector2(-3.58, 1.59), Vector2(-3.49, 1.78),
-		Vector2(-3.28, 1.64)]), -0.018, 0.018, EDGE)
-	b.beam(Vector3(-3.96, 0.54, -1.32), Vector3(-3.96, 0.54, 1.32), 0.07, 0.065, "#5d757e")
+	b.prism_z(PackedVector2Array([Vector2(-3.58, 1.78), Vector2(-3.49, 1.94),
+		Vector2(-3.28, 1.80)]), -0.018, 0.018, EDGE)
+	b.beam(Vector3(-3.96, 0.54, -0.69), Vector3(-3.96, 0.54, 0.69), 0.07, 0.065, "#5d757e")
 
 
 static func _vents(b, side: float) -> void:
@@ -126,9 +140,54 @@ static func _vents(b, side: float) -> void:
 
 static func _hood_flank(x: float, y: float, side: float) -> Vector3:
 	var s: Vector4 = _sample(HOOD, x)
-	var r: float = clampf(absf((y - s.y) / s.z), 0.0, 1.0)
-	var width: float = s.w * pow(maxf(0.0, 1.0 - pow(r, 3.1)), 1.0 / 3.1)
+	var width: float
+	if y >= s.z:
+		var rise: float = clampf((y - s.z) / (s.y - s.z), 0.0, 1.0)
+		width = s.w * sqrt(maxf(0.0, 1.0 - rise * rise))
+	else:
+		# The side is almost upright; only the lowest corner turns back to the keel.
+		var height: float = clampf((y - 0.56) / (s.z - 0.56), 0.0, 1.0)
+		width = s.w * lerpf(0.88, 1.0, sqrt(height))
 	return Vector3(x, y, side * (width + 0.004))
+
+
+static func _bonnet(b) -> void:
+	# Dedicated arched crown, rolled shoulders and upright cheeks. The underside
+	# closes separately into the keel instead of mirroring the curved upper skin.
+	var rings: Array[PackedVector3Array] = []
+	for i in 81:
+		var x: float = lerpf(HOOD[0].x, HOOD[-1].x, float(i) / 80.0)
+		rings.append(_hood_ring(x))
+	b.poly(rings[0], _paint, Vector3.LEFT)
+	b.poly(rings[-1], _paint, Vector3.RIGHT)
+	for i in rings.size() - 1:
+		b.loft(rings[i], rings[i + 1], _paint, false)
+	# A fine shoulder seam follows the rolled edge and the flared scuttle.
+	for side: float in [-1.0, 1.0]:
+		for i in 60:
+			var x0: float = lerpf(-3.71, -0.27, float(i) / 60.0)
+			var x1: float = lerpf(-3.71, -0.27, float(i + 1) / 60.0)
+			var a: Vector4 = _sample(HOOD, x0)
+			var c: Vector4 = _sample(HOOD, x1)
+			b.beam(_hood_flank(x0, a.z + (a.y - a.z) * 0.29, side),
+				_hood_flank(x1, c.z + (c.y - c.z) * 0.29, side), 0.012, 0.014, "#68848b")
+
+
+static func _hood_ring(x: float) -> PackedVector3Array:
+	var s: Vector4 = _sample(HOOD, x)
+	var ring := PackedVector3Array()
+	# Upper half of an ellipse: smooth at both the centre crown and vertical cheeks.
+	for i in 33:
+		var a: float = PI * float(i) / 32.0
+		ring.append(Vector3(x, s.z + (s.y - s.z) * sin(a), s.w * cos(a)))
+	# The lower cheeks roll in just above the keel; no inflated lower half.
+	for height: float in [0.76, 0.50, 0.25, 0.08, 0.0]:
+		ring.append(Vector3(x, lerpf(0.56, s.z, height), -s.w * lerpf(0.88, 1.0, sqrt(height))))
+	ring.append(Vector3(x, 0.49, -s.w * 0.70))
+	ring.append(Vector3(x, 0.49, s.w * 0.70))
+	for height: float in [0.0, 0.08, 0.25, 0.50, 0.76]:
+		ring.append(Vector3(x, lerpf(0.56, s.z, height), s.w * lerpf(0.88, 1.0, sqrt(height))))
+	return ring
 
 
 static func _screen(world, geometry: Node3D) -> void:

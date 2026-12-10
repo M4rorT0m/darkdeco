@@ -7,6 +7,12 @@ const Turbines = preload("res://speeder/variants/turbines.gd")
 const DEEP := Color("#10181d")
 const EDGE := Color("#789397")
 const SLATE := Color("#607a80")
+# Bonnet sections are x, crown height, shoulder height, half width. The high,
+# narrow engine cover opens into a broad scuttle just ahead of the fixed screen.
+const BONNET := [Vector4(-3.94, 1.79, 1.44, 0.65), Vector4(-3.70, 1.84, 1.48, 0.69),
+		Vector4(-3.05, 1.87, 1.49, 0.73), Vector4(-2.15, 1.84, 1.46, 0.79),
+		Vector4(-1.35, 1.78, 1.42, 0.87), Vector4(-0.86, 1.69, 1.36, 0.98),
+		Vector4(-0.44, 1.56, 1.29, 1.13), Vector4(-0.12, 1.49, 1.25, 1.22)]
 const FENDER := [Vector4(-4.10, 0.64, 0.07, 0.10), Vector4(-3.65, 0.89, 0.14, 0.28),
 		Vector4(-2.85, 1.04, 0.20, 0.34), Vector4(-1.9, 0.81, 0.19, 0.34),
 		Vector4(-0.85, 0.47, 0.095, 0.29), Vector4(0.8, 0.44, 0.085, 0.29),
@@ -36,10 +42,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 	var b = world.new_builder(geometry, "tourer_coachwork")
 	b.light = 0.0
 	b.fog = 0.0
-	# The long bonnet is a full rounded solid, tapering to the tall radiator face.
-	_solid(b, [Vector4(-3.92, 1.10, 0.61, 0.64), Vector4(-3.76, 1.11, 0.65, 0.73),
-		Vector4(-2.95, 1.09, 0.64, 0.80), Vector4(-1.65, 1.02, 0.62, 0.94),
-		Vector4(-0.65, 0.95, 0.58, 1.14), Vector4(-0.12, 0.94, 0.54, 1.22)], 0.0, _paint, 3.2)
+	_bonnet(b)
 	# A low closed keel forms the floor of both cabins, without filling their footwells.
 	_solid(b, [Vector4(-0.25, 0.34, 0.10, 1.13), Vector4(0.7, 0.34, 0.12, 1.22),
 		Vector4(3.9, 0.34, 0.12, 1.22), Vector4(4.55, 0.42, 0.12, 1.05)], 0.0, _dark, 4.0)
@@ -62,6 +65,63 @@ static func build(world, geometry: Node3D) -> Node3D:
 	_windscreen(world, geometry)
 	Turbines.build(world, geometry, fender_section, 1.23, true)
 	return _rear_lights(world, geometry)
+
+
+static func _bonnet(b) -> void:
+	# A dedicated coachbuilt section: broad crowned lid, rolled shoulders, upright
+	# cheeks and small rounded bottom corners. The top is not an inflated box.
+	var rings: Array[PackedVector3Array] = []
+	for i in 97:
+		var x := lerpf(BONNET[0].x, BONNET[-1].x, float(i) / 96.0)
+		rings.append(_bonnet_ring(_bonnet_section(x)))
+	b.poly(rings[0], _paint, Vector3.LEFT)
+	b.poly(rings[-1], _paint, Vector3.RIGHT)
+	for i in rings.size() - 1:
+		b.loft(rings[i], rings[i + 1], _paint, false)
+
+
+static func _bonnet_section(x: float) -> Vector4:
+	for i in BONNET.size() - 1:
+		var a: Vector4 = BONNET[i]
+		var c: Vector4 = BONNET[i + 1]
+		if x <= c.x:
+			var before: Vector4 = BONNET[maxi(0, i - 1)]
+			var after: Vector4 = BONNET[mini(BONNET.size() - 1, i + 2)]
+			var t := clampf((x - a.x) / (c.x - a.x), 0.0, 1.0)
+			var ma := (c - before) / (c.x - before.x) * (c.x - a.x)
+			var mc := (after - a) / (after.x - a.x) * (c.x - a.x)
+			var t2 := t * t
+			var t3 := t2 * t
+			return a * (2 * t3 - 3 * t2 + 1) + ma * (t3 - 2 * t2 + t) + c * (-2 * t3 + 3 * t2) + mc * (t3 - t2)
+	return BONNET[-1]
+
+
+static func _bonnet_crown(s: Vector4, t: float, side: float) -> Vector3:
+	# Cubic section has a level central crown and a vertical tangent at the cheek.
+	var q := 1.0 - t
+	var z := s.w * (3.0 * q * q * t * 0.56 + 3.0 * q * t * t + t * t * t)
+	var y := s.y * (q * q * q + 3.0 * q * q * t) + (s.y - 0.10) * 3.0 * q * t * t + s.z * t * t * t
+	return Vector3(s.x, y, side * z)
+
+
+static func _bonnet_ring(s: Vector4) -> PackedVector3Array:
+	var ring := PackedVector3Array()
+	var low := 0.48
+	var corner := 0.12
+	for i in 17:
+		ring.append(_bonnet_crown(s, float(i) / 16.0, 1.0))
+	ring.append(Vector3(s.x, low + corner, s.w))
+	for i in range(1, 9):
+		var a := PI * 0.5 * float(i) / 8.0
+		ring.append(Vector3(s.x, low + corner - corner * sin(a), s.w - corner + corner * cos(a)))
+	ring.append(Vector3(s.x, low, -s.w + corner))
+	for i in range(1, 9):
+		var a := PI * 0.5 + PI * 0.5 * float(i) / 8.0
+		ring.append(Vector3(s.x, low + corner - corner * sin(a), -s.w + corner + corner * cos(a)))
+	ring.append(_bonnet_crown(s, 1.0, -1.0))
+	for i in range(1, 16):
+		ring.append(_bonnet_crown(s, 1.0 - float(i) / 16.0, -1.0))
+	return ring
 
 
 static func _paint(p: Vector3, n: Vector3) -> Color:
@@ -107,21 +167,46 @@ static func _fender(b, side: float) -> void:
 		Vector2(4.75, 0.91), Vector2(5.05, 0.68)]:
 		points.append(Vector3(p.x, p.y, side * 1.30))
 	_path(b, points, 0.018, "#49616b")
-	# The original speeder's smaller open turbines are attached separately beneath these skirts.
+	# Larger rounded turbine inserts nest into the sweep and project below the skirts.
 	# Running board, a narrow horizontal shelf joining the two repulsor clusters.
 	_solid(b, [Vector4(-1.3, 0.38, 0.045, 0.26), Vector4(-0.8, 0.36, 0.055, 0.31),
 		Vector4(1.7, 0.36, 0.055, 0.31), Vector4(2.25, 0.43, 0.045, 0.20)], side * 1.21, "#213640", 4.0)
 
 
 static func _hood_details(b, side: float) -> void:
-	# Three broad side breathing slots instead of a car's radiator slit texture.
+	# The broad louvres sit on the actual upright cheeks, below the rolled shoulder.
 	for i in 3:
-		var x: float = -2.95 + float(i) * 0.57
-		var z: float = side * lerpf(0.806, 0.928, float(i) / 2.0)
-		b.beam(Vector3(x, 1.18, z), Vector3(x + 0.36, 1.18, z + side * 0.045), 0.065, 0.22, DEEP)
-	# The restrained bonnet spine gives a strong forward axis.
+		var x: float = -2.97 + float(i) * 0.57
+		var front := PackedVector3Array()
+		for p: Vector2 in [Vector2(x + 0.035, 1.12), Vector2(x + 0.315, 1.12),
+			Vector2(x + 0.35, 1.155), Vector2(x + 0.35, 1.355),
+			Vector2(x + 0.315, 1.39), Vector2(x + 0.035, 1.39),
+			Vector2(x, 1.355), Vector2(x, 1.155)]:
+			front.append(Vector3(p.x, p.y, side * (_bonnet_section(p.x).w + 0.006)))
+		var back := PackedVector3Array()
+		for p in front:
+			back.append(p - Vector3(0, 0, side * 0.018))
+		b.loft(front, back, DEEP)
+	# A continuous shoulder seam separates the rolled lid from the long side cheeks.
+	for i in 64:
+		var a := _bonnet_section(lerpf(-3.88, -0.15, float(i) / 64.0))
+		var c := _bonnet_section(lerpf(-3.88, -0.15, float(i + 1) / 64.0))
+		b.beam(Vector3(a.x, a.z, side * (a.w + 0.005)),
+			Vector3(c.x, c.z, side * (c.w + 0.005)), 0.018, 0.018, EDGE)
 	if side > 0.0:
-		b.beam(Vector3(-3.65, 1.764, 0), Vector3(-1.62, 1.647, 0), 0.024, 0.025, EDGE)
+		for i in 64:
+			var a := _bonnet_section(lerpf(-3.83, -0.18, float(i) / 64.0))
+			var c := _bonnet_section(lerpf(-3.83, -0.18, float(i + 1) / 64.0))
+			b.beam(Vector3(a.x, a.y + 0.005, 0), Vector3(c.x, c.y + 0.005, 0),
+				0.015, 0.015, "#69858b")
+		# The rear lid seam curves across the crown, following its rolled section.
+		var ring := _bonnet_ring(_bonnet_section(-0.63))
+		for i in 16:
+			b.beam(ring[i] + Vector3(0, 0.004, 0), ring[i + 1] + Vector3(0, 0.004, 0),
+				0.012, 0.012, "#435e68")
+		for i in range(ring.size() - 16, ring.size()):
+			b.beam(ring[i] + Vector3(0, 0.004, 0), ring[(i + 1) % ring.size()] + Vector3(0, 0.004, 0),
+				0.012, 0.012, "#435e68")
 
 
 static func _headlamp(b, side: float) -> void:
@@ -134,29 +219,30 @@ static func _headlamp(b, side: float) -> void:
 
 
 static func _grille(b) -> void:
-	# The upright prow uses a broad shield-like radiator outline with large vertical flutes.
-	var outline := PackedVector2Array([Vector2(-0.56, 0.67), Vector2(0.56, 0.67),
-		Vector2(0.63, 1.39), Vector2(0.48, 1.65), Vector2(0, 1.75),
-		Vector2(-0.48, 1.65), Vector2(-0.63, 1.39)])
-	var front := PackedVector3Array()
+	# Rounded radiator shoulders continue the bonnet's crown and upright side cheeks.
+	# The frame is a single closed shape, not a pointed shield pasted onto a barrel.
+	var front := _bonnet_ring(BONNET[0])
 	var back := PackedVector3Array()
-	for p: Vector2 in outline:
-		front.append(Vector3(-3.954, p.y, p.x))
-		back.append(Vector3(-3.90, p.y, p.x))
+	for i in front.size():
+		front[i].x = -3.968
+		front[i].y = 1.13 + (front[i].y - 1.13) * 1.025
+		front[i].z *= 1.025
+		back.append(front[i] + Vector3(0.060, 0, 0))
 	b.loft(front, back, EDGE)
-	for i in outline.size():
-		outline[i] = Vector2(outline[i].x * 0.89, 1.2 + (outline[i].y - 1.2) * 0.88)
-	front.clear()
 	back.clear()
-	for p: Vector2 in outline:
-		front.append(Vector3(-3.965, p.y, p.x))
-		back.append(Vector3(-3.951, p.y, p.x))
+	for i in front.size():
+		front[i].x = -3.980
+		front[i].y = 1.13 + (front[i].y - 1.13) * 0.90
+		front[i].z *= 0.88
+		back.append(front[i] + Vector3(0.018, 0, 0))
 	b.loft(front, back, DEEP)
-	for z: float in [-0.40, -0.27, -0.135, 0.0, 0.135, 0.27, 0.40]:
-		b.beam(Vector3(-3.978, 0.79, z), Vector3(-3.978, 1.57 - absf(z) * 0.13, z), 0.024, 0.028, "#49636c")
+	for z: float in [-0.45, -0.30, -0.15, 0.0, 0.15, 0.30, 0.45]:
+		var high := 1.70 - 0.20 * pow(absf(z) / 0.54, 2.0)
+		b.beam(Vector3(-3.994, 0.60, z), Vector3(-3.994, high, z), 0.022, 0.025, "#49636c")
+	b.beam(Vector3(-4.002, 0.57, 0), Vector3(-4.002, 1.73, 0), 0.027, 0.028, EDGE)
 	# A tiny geometric fin, rather than a real-world badge.
-	b.prism_z(PackedVector2Array([Vector2(-3.72, 1.76), Vector2(-3.45, 1.78),
-		Vector2(-3.58, 1.91)]), -0.02, 0.02, EDGE)
+	b.prism_z(PackedVector2Array([Vector2(-3.72, 1.84), Vector2(-3.45, 1.86),
+		Vector2(-3.58, 1.98)]), -0.02, 0.02, EDGE)
 
 
 static func _rear_bench(b) -> void:
@@ -187,8 +273,9 @@ static func _folded_top(b) -> void:
 
 
 static func _bumpers(b) -> void:
-	_path(b, [Vector3(-3.88, 0.53, -1.40), Vector3(-4.12, 0.54, -1.1),
-		Vector3(-4.16, 0.54, 1.1), Vector3(-3.88, 0.53, 1.40)], 0.065, "#506e78")
+	# The short central bumper leaves both exposed turbine mouths completely clear.
+	_path(b, [Vector3(-3.98, 0.49, -0.68), Vector3(-4.12, 0.50, -0.51),
+		Vector3(-4.12, 0.50, 0.51), Vector3(-3.98, 0.49, 0.68)], 0.065, "#506e78")
 	_path(b, [Vector3(4.91, 0.50, -1.12), Vector3(5.20, 0.53, -0.76),
 		Vector3(5.20, 0.53, 0.76), Vector3(4.91, 0.50, 1.12)], 0.055, "#405c67")
 

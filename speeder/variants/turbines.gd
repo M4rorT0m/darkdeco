@@ -1,6 +1,6 @@
 extends RefCounted
-## Conformal turbine inserts: their upper surface follows the actual fender profile.
-## The original open throat, fan and bullet remain, inside a rounded integrated housing.
+## Prominent turbine inserts: wide rounded bellies sit below the swept fender covers.
+## The front pair has exposed circular mouths; the larger rear pair stays faired in.
 const Nacelle = preload("res://speeder/engine.gd")
 const SOURCE_FRONT := -3.38
 const SOURCE_REAR := -1.05
@@ -23,10 +23,10 @@ static func build(world, geometry: Node3D, profile: Callable, side_offset: float
 			fitted.radius = _outer_radius
 			fitted.side = side * side_offset
 			fitted.aft = aft
-			# Intake stays behind the fender tip. A longer rear insert fills the tourer's
-			# former tandem-wheel arch, then tapers into the rounded tail.
-			fitted.span = Vector2(2.28, 5.07) if tourer and aft else (
-				Vector2(1.95, 4.00) if aft else Vector2(-3.74, -1.43))
+			# A full circular mouth projects ahead of the front fender. The housing
+			# blends back under its cover; the long rear insert fills the tandem arch.
+			fitted.span = Vector2(2.18, 5.07) if tourer and aft else (
+				Vector2(1.85, 4.06) if aft else Vector2(-4.26, -1.36))
 			_build_insert(fitted)
 			b.commit()
 
@@ -54,12 +54,17 @@ static func _build_insert(b) -> void:
 		b.loft(Nacelle._ring(xs[i], 0.0, _outer_radius(xs[i])),
 			Nacelle._ring(xs[i + 1], 0.0, _outer_radius(xs[i + 1])), _case_paint, false)
 	b.poly(Nacelle._ring(SOURCE_REAR, 0.0, _outer_radius(SOURCE_REAR)), "#10181d", Vector3.RIGHT)
-	# All parts receive the same deformation, so the lip, throat and fan stay joined.
-	Nacelle._annulus(b, SOURCE_FRONT, 0.0, 0.445, 0.50, Nacelle._bezel, Vector3.LEFT)
-	Nacelle._inner_throat(b, 0.0, SOURCE_FRONT, 0.445, -3.10, 0.405)
-	b.poly(Nacelle._ring(-3.10, 0.0, 0.405), "#10181d", Vector3.LEFT)
-	Nacelle._fan(b, 0.0)
-	Nacelle._bullet(b, 0.0)
+	if b.aft:
+		# The rear pod is a closed fairing for now; a dorsal intake can be designed
+		# separately without a second forward-facing fan competing with the nose.
+		b.poly(Nacelle._ring(SOURCE_FRONT, 0.0, 0.50), _case_paint, Vector3.LEFT)
+	else:
+		# Lip, throat, fan and spinner share one mapping and stay aligned.
+		Nacelle._annulus(b, SOURCE_FRONT, 0.0, 0.445, 0.50, _intake_paint, Vector3.LEFT)
+		Nacelle._inner_throat(b, 0.0, SOURCE_FRONT, 0.445, -3.10, 0.405)
+		b.poly(Nacelle._ring(-3.10, 0.0, 0.405), "#10181d", Vector3.LEFT)
+		Nacelle._fan(b, 0.0)
+		Nacelle._bullet(b, 0.0)
 	# A restrained parting line distinguishes the insert from its painted cover.
 	# No hanging struts or broad barrel bands interrupt the continuous silhouette.
 	var x0 := -2.91
@@ -71,8 +76,12 @@ static func _build_insert(b) -> void:
 
 
 static func _case_paint(p: Vector3, n: Vector3) -> Color:
-	var c := Color("#172a34").lerp(Color("#38515b"), clampf((p.y - 0.18) / 1.05, 0.0, 1.0))
+	var c := Color("#1c303b").lerp(Color("#496773"), clampf((p.y + 0.25) / 1.35, 0.0, 1.0))
 	return c.lerp(Color("#10181d"), maxf(0.0, -n.y) * 0.65)
+
+
+static func _intake_paint(p: Vector3, _n: Vector3) -> Color:
+	return Color("#405d68").lerp(Color("#819da3"), clampf((p.y + 0.09) / 1.14, 0.0, 1.0))
 
 
 class FittedBuilder extends RefCounted:
@@ -89,15 +98,28 @@ class FittedBuilder extends RefCounted:
 		var f: Vector4 = profile.call(x)
 		var normalized := Vector2(p.y - Nacelle.HEIGHT, p.z) / float(radius.call(p.x))
 		var taper := lerpf(1.0, 0.14, smoothstep(0.78, 1.0, t))
-		# The full upper half sits just inside the curved cover, with matching width.
-		# The visible lower half is round and deeper on the long rear engine.
-		var centre := f.y - f.z * 0.38
-		var upper := maxf(0.015, f.y + f.z - 0.018 - centre)
-		var bottom := 0.32 - (0.13 if aft else 0.095) * sin(PI * t)
-		var lower := maxf(0.04, centre - bottom)
+		if aft:
+			taper *= lerpf(0.28, 1.0, smoothstep(0.0, 0.18, t))
+		# Lower, broader bellies project beyond the cover. The upper shoulders
+		# narrow back inside it, preserving the integrated fender/pod silhouette.
+		var centre := f.y - 0.35
+		var upper := maxf(0.05, f.y + f.z - 0.022 - centre)
+		var bottom := (-0.20 if aft else -0.13) - 0.09 * sin(PI * t)
+		var lower := maxf(0.12, centre - bottom)
+		var shoulder := smoothstep(0.0, 0.78, normalized.x)
+		var width := lerpf(f.w * 1.36 + 0.15, f.w * 0.91, shoulder)
+		var outward := 0.15 * (1.0 - shoulder) * taper
+		# Keep the entire front mouth and recessed fan round, then transition to
+		# the curved cover behind them. The lip sits ahead of the fender's tip.
+		var mouth := 0.0 if aft else 1.0 - smoothstep(0.13, 0.34, t)
+		centre = lerpf(centre, 0.48, mouth)
+		upper = lerpf(upper, 0.57, mouth)
+		lower = lerpf(lower, 0.57, mouth)
+		width = lerpf(width, 0.60, mouth)
+		outward = lerpf(outward, 0.15, mouth)
 		var rise := upper if normalized.x >= 0.0 else lower
 		return Vector3(x, centre + normalized.x * rise * taper,
-			side + normalized.y * f.w * 0.92 * taper)
+			side + signf(side) * outward + normalized.y * width * taper)
 
 	func ring(source: PackedVector3Array) -> PackedVector3Array:
 		var result := PackedVector3Array()

@@ -1,7 +1,8 @@
 # Speeder flight prototype
 
 Open with **M → Speeder · Flugtest** or `--scene=speeder`.
-Key **1** opens the AUREL BANK temple branch.
+Key **1** opens the new [body workshop](variants/README.md): Atlas tourer, Velour roadster
+and the original speeder, with free inspection and the unchanged flight controller.
 The original city remains available through **M → City** and `--scene=city`.
 **Scene 7** now starts beside this speeder on the MERIDIAN forecourt, with the city’s
 terraces, roofs and loading platforms available; see `openworld/speeder/README.md`.

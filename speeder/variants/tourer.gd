@@ -7,6 +7,29 @@ const Turbines = preload("res://speeder/variants/turbines.gd")
 const DEEP := Color("#10181d")
 const EDGE := Color("#789397")
 const SLATE := Color("#607a80")
+const FENDER := [Vector4(-4.10, 0.64, 0.07, 0.10), Vector4(-3.65, 0.89, 0.14, 0.28),
+		Vector4(-2.85, 1.04, 0.20, 0.34), Vector4(-1.9, 0.81, 0.19, 0.34),
+		Vector4(-0.85, 0.47, 0.095, 0.29), Vector4(0.8, 0.44, 0.085, 0.29),
+		Vector4(2.05, 0.57, 0.14, 0.30), Vector4(2.9, 0.93, 0.23, 0.34),
+		Vector4(4.14, 1.04, 0.22, 0.34), Vector4(4.82, 0.80, 0.13, 0.24),
+		Vector4(5.14, 0.61, 0.045, 0.06)]
+
+
+static func fender_section(x: float) -> Vector4:
+	# The same Catmull-Rom section used by the closed fender skin.
+	for i in FENDER.size() - 1:
+		var a: Vector4 = FENDER[i]
+		var c: Vector4 = FENDER[i + 1]
+		if x <= c.x:
+			var before: Vector4 = FENDER[maxi(0, i - 1)]
+			var after: Vector4 = FENDER[mini(FENDER.size() - 1, i + 2)]
+			var t := clampf((x - a.x) / (c.x - a.x), 0.0, 1.0)
+			var section: Vector4 = 0.5 * ((2.0 * a) + (-before + c) * t +
+				(2.0 * before - 5.0 * a + 4.0 * c - after) * t * t +
+				(-before + 3.0 * a - 3.0 * c + after) * t * t * t)
+			section.x = x
+			return section
+	return FENDER[-1]
 
 
 static func build(world, geometry: Node3D) -> Node3D:
@@ -37,7 +60,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 	_bumpers(b)
 	b.commit()
 	_windscreen(world, geometry)
-	Turbines.build(world, geometry, 2.45, true)
+	Turbines.build(world, geometry, fender_section, 1.23, true)
 	return _rear_lights(world, geometry)
 
 
@@ -75,12 +98,7 @@ static func _side(b, side: float) -> void:
 
 static func _fender(b, side: float) -> void:
 	# The pre-war fender sweep becomes a continuous hovering skirt, not a wheel arch.
-	_solid(b, [Vector4(-4.10, 0.64, 0.07, 0.10), Vector4(-3.65, 0.89, 0.14, 0.28),
-		Vector4(-2.85, 1.04, 0.20, 0.34), Vector4(-1.9, 0.81, 0.19, 0.34),
-		Vector4(-0.85, 0.47, 0.095, 0.29), Vector4(0.8, 0.44, 0.085, 0.29),
-		Vector4(2.05, 0.57, 0.14, 0.30), Vector4(2.9, 0.93, 0.23, 0.34),
-		Vector4(4.14, 1.04, 0.22, 0.34), Vector4(4.82, 0.80, 0.13, 0.24),
-		Vector4(5.14, 0.61, 0.045, 0.06)], side * 1.23, _dark, 2.5)
+	_solid(b, FENDER, side * 1.23, _dark, 2.5)
 	# A single pale piping line keeps the long sculptural sweep readable.
 	var points: Array = []
 	for p: Vector2 in [Vector2(-3.98, 0.73), Vector2(-3.55, 1.02), Vector2(-2.85, 1.22),

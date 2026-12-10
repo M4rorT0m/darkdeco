@@ -6,14 +6,18 @@ AUREL BANK remains available through M. Scene 7 retains the existing speeder.
 Two new wheel-less body studies interpret the supplied Mercedes references:
 
 - **Atlas / Tourer:** tall radiator face, long bonnet, upright split windscreen,
-  open rear passenger bench and folded roof; broad flowing fenders cover four exposed turbines.
+  open rear passenger bench and folded roof; long rear fenders contain larger turbine inserts.
 - **Velour / Roadster:** lower two-seat cabin, long narrow bonnet, swept fenders and
-  tapering boat tail, with four exposed turbines below the swept fenders.
+  tapering boat tail, with four rounded turbine inserts fitted into the swept fenders.
 - **Speedster / Original:** the existing twin-turbine speeder, for comparison.
 
-The turbines reuse the original speeder engine at 70% intake diameter: open recessed
-fans, centre bullets, casing bands and ribs. Their exposed housings keep the designs
-clearly science-fiction, rather than replicas of historical cars.
+Each turbine follows the actual fender profile. Its upper half tucks into the cover;
+its rounded lower casing extends below it and tapers into the rear return. The tourer's
+rear inserts are longer and deeper than the front pair. Thin parting lines distinguish
+the inserts from the body without hanging mounts or broad barrel bands.
+Open recessed fans, throats and centre bullets reuse the original speeder's geometry,
+deformed together with the casing so the intake stays joined. These visible inlets and
+the wheel-less silhouette retain the science-fiction character.
 
 The palette stays painted slate/teal with small amber lamps. The existing full-size
 detective, front seats, footwells, yoke and gauges retain their established fit.
@@ -53,6 +57,7 @@ behaviour and identical sampled flight traces under the same thrust, mouse and r
 Twelve Forward+ round-trip review views (front, rear, both sides, top and underside for
 each new body) contain **zero magenta back-face pixels** and no script errors or warnings.
 The floor is omitted for underside review; the empty background is intentional.
+The 74 assertions and twelve views were repeated after fitting the turbine inserts.
 
 ```sh
 "$GODOT" --headless --path . --script res://speeder/variants/check.gd -- --no-hud
@@ -67,6 +72,10 @@ releases the off-screen test window during a scene change.
 Native input and cockpit captures are written to ignored `screenshots/coachwork/`.
 On Windows run native checks through the existing hidden-desktop runner.
 
-![Atlas open tourer with four exposed turbines](reference/tourer.png)
+![Atlas open tourer with turbines fitted into its fenders](reference/tourer.png)
 
-![Velour roadster with the smaller original-style turbines](reference/streamliner.png)
+![Atlas side view showing the larger rear turbine](reference/tourer_side.png)
+
+![Velour roadster with rounded integrated turbines](reference/streamliner.png)
+
+![Velour side view showing the continuous fender and turbine profile](reference/streamliner_side.png)

@@ -6,10 +6,20 @@ const Turbines = preload("res://speeder/variants/turbines.gd")
 const Light = preload("res://tower/light.gd")
 const DEEP := Color("#10181d")
 const EDGE := Color("#83999d")
+const FENDER := [Vector4(-4.08, 1.04, 0.055, 0.24), Vector4(-3.80, 1.10, 0.08, 0.31),
+		Vector4(-3.15, 1.21, 0.13, 0.37), Vector4(-2.40, 1.10, 0.14, 0.35),
+		Vector4(-1.35, 0.68, 0.19, 0.29), Vector4(0.10, 0.57, 0.13, 0.23),
+		Vector4(1.15, 0.62, 0.17, 0.25), Vector4(2.20, 1.17, 0.12, 0.35),
+		Vector4(2.95, 1.20, 0.13, 0.35), Vector4(3.65, 0.94, 0.12, 0.28),
+		Vector4(4.16, 0.65, 0.045, 0.06)]
 const HOOD := [
 	Vector4(-3.85, 1.07, 0.49, 0.56), Vector4(-3.45, 1.08, 0.51, 0.64),
 	Vector4(-2.70, 1.07, 0.55, 0.74), Vector4(-1.60, 1.03, 0.55, 0.85),
 	Vector4(-0.65, 0.99, 0.51, 1.00), Vector4(-0.23, 0.96, 0.47, 1.09)]
+
+
+static func fender_section(x: float) -> Vector4:
+	return _sample(FENDER, x)
 
 
 static func build(world, geometry: Node3D) -> Node3D:
@@ -43,7 +53,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 	b.box(Vector3(4.17, 0.68, -0.36), Vector3(4.29, 0.79, 0.36), DEEP)
 	b.commit()
 	_screen(world, geometry)
-	Turbines.build(world, geometry, 1.95)
+	Turbines.build(world, geometry, fender_section, 1.20)
 	var lamps := Node3D.new()
 	lamps.name = "RearLights"
 	geometry.add_child(lamps)
@@ -57,13 +67,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 
 static func _side(b, side: float) -> void:
 	# The dark nacelle is a continuous flowing fender rather than a wheel arch.
-	var fender := [Vector4(-4.08, 1.04, 0.055, 0.24), Vector4(-3.80, 1.10, 0.08, 0.31),
-		Vector4(-3.15, 1.21, 0.13, 0.37), Vector4(-2.40, 1.10, 0.14, 0.35),
-		Vector4(-1.35, 0.68, 0.19, 0.29), Vector4(0.10, 0.57, 0.13, 0.23),
-		Vector4(1.15, 0.62, 0.17, 0.25), Vector4(2.20, 1.17, 0.12, 0.35),
-		Vector4(2.95, 1.20, 0.13, 0.35), Vector4(3.65, 0.94, 0.12, 0.28),
-		Vector4(4.16, 0.65, 0.045, 0.06)]
-	_sweep(b, fender, side * 1.20, _dark)
+	_sweep(b, FENDER, side * 1.20, _dark)
 	# Pale shoulders flow down into the running boards and rise again behind the seats.
 	var ribbon := [Vector4(-4.00, 1.04, 0.035, 0.22), Vector4(-3.18, 1.31, 0.06, 0.32),
 		Vector4(-2.42, 1.24, 0.06, 0.33), Vector4(-1.32, 0.86, 0.055, 0.28),

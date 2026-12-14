@@ -67,7 +67,8 @@ const POLICE_ROW := 1
 ## With C3 and C4 both hand-built the spawn bridges are planned but not built (spawn_bridge_built()):
 ## the opera's footbridge THE PROMENADE (opera/regions/promenade.gd) takes the L4 one's place.
 ## SERAPHINE faces south at the west end of the main canyon. No generated bridge lands at A3.
-const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "C4", "C3", "G3", "F2", "D2", "B2", "A3"]
+## LYSANDRE faces south on A2, one lot north of SERAPHINE.
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "C4", "C3", "G3", "F2", "D2", "B2", "A3", "A2"]
 ## Hand-built lots the depth dressing still rolls as their generated towers for the main canyon's
 ## viaducts and free towers (gen/backdrop_depth.gd by_gen), so adding them re-rolls nothing there.
 ## C3, C4, G3 (2026-12-09, the street above): a viaduct that would land on one of them is rolled but

@@ -11,12 +11,17 @@ const Workshop = preload("res://speeder/variants/vehicle.gd")
 const CLEARANCE := 3.2
 const RISE_SECONDS := 0.48
 
-var parked: Parked
+var unattended: Array[Parked] = []
+# MERIDIAN has a single second car. The test pier has two.
+var parked: Parked:
+	get: return unattended.front() if not unattended.is_empty() else null
 var atlas: Cabriolet
 var _atlas_size := Vector2.ZERO
-var _atlas_drop := 0.0
+var deck_drop := 0.0
 var _rise_left := 0.0
-var driving_atlas := false
+var model_name := "Speedster"
+var driving_atlas: bool:
+	get: return model_name == "Atlas"
 var _exit_pending := false
 var _depart_pending := false
 var registry: Node
@@ -48,15 +53,14 @@ func setup(world, opts: Dictionary) -> void:
 	collision_mask = Collisions.FLIGHT_LAYER
 	if driving_atlas:
 		collision_mask |= 4
-		parked = Parked.new()
-		get_parent().add_child(parked)
-		parked.setup(world, self, registry.original_pad)
+		_add_parked(world, "Speedster", Model, registry.original_pad)
 		_shadow_node.scale.x *= hull_shape.shape.height / 6.7
 		_shadow_node.scale.z *= 1.62
 	# Same stair slope tolerance as the established open-world detective.
 	pilot.walker.floor_max_angle = deg_to_rad(66.0)
-	pilot.walker.fall_reset_y = Plan.ground_y() - 30.0
-	registry.rebuilt.connect(_on_berths_rebuilt)
+	pilot.walker.fall_reset_y = _floor_level() - 30.0
+	if registry.has_signal("rebuilt"):
+		registry.rebuilt.connect(_on_berths_rebuilt)
 	if opts.has("start-flight"):
 		pilot.hide_pilot()
 		driver.visible = _show_driver
@@ -74,20 +78,31 @@ func _build_model(world, geometry: Node3D) -> void:
 	if Sim.scene != "openworld" or registry.home().id != registry.HOME_ID:
 		super._build_model(world, geometry)
 		return
-	driving_atlas = true
+	_build_atlas(world, geometry)
+	registry.pair_at_meridian(landing.hover_height())
+
+func _build_atlas(world, geometry: Node3D) -> void:
+	model_name = "Atlas"
 	rear_lights = Tourer.build(world, geometry)
 	atlas = Cabriolet.new()
 	atlas.setup(world, geometry)
-	driver = Driver.build(world, assembly, geometry, 1.0)
+	driver = Driver.build(world, assembly, geometry, 1.0 if world_mode else 0.0)
 	var dimensions := Workshop.measure_envelope(assembly)
 	_atlas_size = Vector2(dimensions.x, dimensions.y)
 	landing.set_envelope(_atlas_size)
-	_atlas_drop = maxf(0.0, landing.hover_height() + dimensions.z - Workshop.ATLAS_DECK_GAP)
-	registry.pair_at_meridian(landing.hover_height())
+	deck_drop = maxf(0.0, landing.hover_height() + dimensions.z - Workshop.ATLAS_DECK_GAP)
 
-func _exchange_vehicles() -> void:
-	parked.exchange(self)
-	driving_atlas = not driving_atlas
+func _add_parked(world, title: String, body: GDScript, pad: Dictionary) -> Parked:
+	var car := Parked.new()
+	car.name = "Parked" + title
+	car.model_name = title
+	get_parent().add_child(car)
+	car.setup(world, self, pad, body)
+	unattended.append(car)
+	return car
+
+func _exchange_vehicles(car: Parked) -> void:
+	car.exchange(self)
 	var hull := hull_shape.shape as CylinderShape3D
 	landing.set_envelope(Vector2(hull.height, hull.radius))
 	_rise_left = 0.0
@@ -97,11 +112,14 @@ func reset_at_dock() -> void:
 	_exit_pending = false
 	_depart_pending = false
 	_rise_left = 0.0
-	if parked:
-		if not driving_atlas:
-			_exchange_vehicles()
-		if not registry.original_pad.is_empty():
-			parked.move_to(registry.original_pad)
+	for car in unattended:
+		if car.model_name == "Atlas":
+			_exchange_vehicles(car)
+			break
+	for car in unattended:
+		var pad := _home_pad(car.model_name)
+		if not pad.is_empty():
+			car.move_to(pad)
 	if atlas:
 		atlas.set_pose(atlas.roof_amount, 0.0)
 		if not parked:
@@ -130,6 +148,9 @@ func reset_at_dock() -> void:
 		driver.visible = _show_driver
 		_exit_vehicle()
 	_update_visual(0.0)
+
+func _home_pad(_title: String) -> Dictionary:
+	return registry.original_pad
 
 func walk_camera_scale() -> float:
 	# Frame both cars on the forecourt. Blend back to the usual walking
@@ -197,6 +218,7 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, ban
 			var moving := command.length_squared() > 0.0
 			if state == State.Docked and is_ground_parked() and not brake and moving:
 				if _closing_doors():
+					_update_visual(delta)
 					return
 				_start_ground_flight()
 				_fly(delta, command, false, roll_input, bank_input)
@@ -206,15 +228,21 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, ban
 			global_position = berth["position"]
 			rotation.y = heading - PI / 2.0
 			if is_walking():
-				pilot.walker.collision_mask = collision_service.walker_mask_at(pilot.walker.global_position)
+				pilot.walker.collision_mask = _walker_mask_at(pilot.walker.global_position)
 				if pilot.walker.is_on_floor():
 					_last_floor = pilot.walker.global_position
 				elif pilot.walker.global_position.y < _last_floor.y - 15.0:
 					pilot.show_at(_last_floor + Vector3.UP * 0.03, pilot.walker.yaw)
 	_update_visual(delta)
 
+func _walker_mask_at(point: Vector3) -> int:
+	return collision_service.walker_mask_at(point)
+
+func _floor_level() -> float:
+	return Plan.ground_y()
+
 func minimum_height() -> float:
-	var floor_y := Plan.ground_y() + landing.hover_height()
+	var floor_y := _floor_level() + landing.hover_height()
 	if is_instance_valid(hull_shape) and hull_shape.shape is CylinderShape3D:
 		# The city's very large floor triangles can leave a pitched cylinder partly
 		# penetrating after a slide. Keep its actual lower edge above that floor;
@@ -223,7 +251,7 @@ func minimum_height() -> float:
 		var frame := hull_shape.global_basis
 		var extent_y := hull.height * .5 * absf(frame.y.y) + hull.radius * Vector2(frame.x.y, frame.z.y).length()
 		var center_y := hull_shape.global_position.y - global_position.y
-		floor_y = maxf(floor_y, Plan.ground_y() + extent_y - center_y + safe_margin)
+		floor_y = maxf(floor_y, _floor_level() + extent_y - center_y + safe_margin)
 	return floor_y
 
 func interact() -> void:
@@ -273,9 +301,9 @@ func interact() -> void:
 		State.Walking:
 			# riding a lift (openworld/lift/lift.gd): the key is the lift's, the speeder does not board
 			var choice := _boarding_target()
-			if choice != 0 and not has_meta("lift_ride"):
-				if choice == 2:
-					_exchange_vehicles()
+			if choice >= 0 and not has_meta("lift_ride"):
+				if choice > 0:
+					_exchange_vehicles(unattended[choice - 1])
 				pilot.hide_pilot()
 				driver.visible = _show_driver
 				state = State.Docked
@@ -295,7 +323,7 @@ func is_ground_parked() -> bool:
 	return bool(berth.get("ground", false))
 
 func _start_ground_flight() -> void:
-	_rise_left = RISE_SECONDS if driving_atlas else 0.0
+	_rise_left = RISE_SECONDS if deck_drop > 0.0 else 0.0
 	state = State.Flight
 	velocity = Vector3.ZERO
 	_route.clear()
@@ -436,7 +464,7 @@ func _exit_vehicle() -> void:
 	state = State.Walking
 	driver.visible = false
 	pilot.show_at(exit_at + Vector3.UP * 0.02, heading)
-	pilot.walker.collision_mask = collision_service.walker_mask_at(exit_at)
+	pilot.walker.collision_mask = _walker_mask_at(exit_at)
 	_last_floor = exit_at
 	var driver_side := Basis(Vector3.UP, heading - PI / 2.0) * Vector3.BACK
 	var side := 1.0 if (exit_at - global_position).dot(driver_side) >= 0.0 else -1.0
@@ -468,11 +496,15 @@ func _entry_distance(place: Dictionary) -> float:
 	return best
 
 func _boarding_target() -> int:
-	var current := _entry_distance(berth)
-	var other := _entry_distance(parked.berth) if parked else INF
-	if minf(current, other) >= 1.5:
-		return 0
-	return 1 if current <= other else 2
+	# Index zero is the controller's current car. Positive indices select a parked one.
+	var nearest := _entry_distance(berth)
+	var choice := 0
+	for i in unattended.size():
+		var distance := _entry_distance(unattended[i].berth)
+		if distance < nearest:
+			nearest = distance
+			choice = i + 1
+	return choice if nearest < 1.5 else -1
 
 func waypoint() -> Dictionary:
 	if state != State.Flight:
@@ -494,10 +526,9 @@ func prompt_text() -> String:
 	match state:
 		State.Walking:
 			var choice := _boarding_target()
-			if choice == 0:
+			if choice < 0:
 				return "Zum Speeder gehen, um einzusteigen"
-			var target_atlas := driving_atlas if choice == 1 else not driving_atlas
-			return "F · In den %s einsteigen" % ("Atlas" if target_atlas else "Speedster")
+			return "F · In den %s einsteigen" % (model_name if choice == 0 else unattended[choice - 1].model_name)
 		State.Docked:
 			if _exit_pending or _depart_pending or (driving_atlas and not atlas.doors_open and atlas.door_moving()):
 				return "Türen schließen"
@@ -523,20 +554,21 @@ func _note(message: String) -> void:
 ## coachwork, driver and eye point together inside that reserved space.
 ## A side berth already places the sill beside the jetty.
 func _boarding_drop() -> float:
-	if not driving_atlas or not is_ground_parked():
+	if deck_drop <= 0.0 or not is_ground_parked():
 		return 0.0
 	match state:
 		State.Walking, State.Docked:
-			return _atlas_drop
+			return deck_drop
 		State.Docking:
 			if _route_index == _route.size() - 1:
-				return _atlas_drop * (1.0 - smoothstep(0.0, 0.9, global_position.y - berth.position.y))
+				return deck_drop * (1.0 - smoothstep(0.0, 0.9, global_position.y - berth.position.y))
 		State.Flight:
 			if _rise_left > 0.0:
 				# Banking immediately after launch needs the clearance sooner.
 				var bank := absf(sin(roll.angle + _visual_bank))
-				var room := _atlas_drop - _atlas_size.y * bank - 0.5 * _atlas_size.x * absf(sin(_visual_pitch))
-				return clampf(room, 0.0, _atlas_drop * smoothstep(0.0, RISE_SECONDS, _rise_left))
+				var hull := hull_shape.shape as CylinderShape3D
+				var room := deck_drop - hull.radius * bank - 0.5 * hull.height * absf(sin(_visual_pitch))
+				return clampf(room, 0.0, deck_drop * smoothstep(0.0, RISE_SECONDS, _rise_left))
 	return 0.0
 
 func focus_position() -> Vector3:
@@ -544,6 +576,9 @@ func focus_position() -> Vector3:
 
 func _update_visual(delta: float) -> void:
 	super._update_visual(delta)
+	if delta > 0.0:
+		for car in unattended:
+			car.geometry.get_node("Rotors").advance(delta, false, 0.0)
 	assembly.position.y -= _boarding_drop()
 	if is_instance_valid(_shadow_node):
 		_shadow_node.visible = state in [State.Docked, State.Walking]

@@ -77,8 +77,12 @@ func set_envelope(size: Vector2) -> void:
 
 
 func hover_height() -> float:
+	return clearance_for(_hull.radius)
+
+
+static func clearance_for(radius: float) -> float:
 	# Leave clearance for the hull query's 3.5 cm margin above a solid deck.
-	return maxf(HOVER_HEIGHT, _hull.radius - PIVOT.y + 0.05)
+	return maxf(HOVER_HEIGHT, radius - PIVOT.y + 0.05)
 
 
 func find(at: Vector3, heading: float) -> Dictionary:

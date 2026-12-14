@@ -10,17 +10,18 @@ var lights: Node3D
 var hull := CollisionShape3D.new()
 var shadow: Node3D
 var speed_index := 7
+var model_name := "Speedster"
+var deck_drop := 0.0
 
 
-func setup(world, car, pad: Dictionary) -> void:
-	name = "ParkedSpeeder"
+func setup(world, car, pad: Dictionary, body: GDScript = Model) -> void:
 	collision_layer = 4
 	collision_mask = 0
 	geometry = Node3D.new()
 	geometry.name = "Model"
 	add_child(geometry)
 	geometry.scale = Vector3.ONE * Model.SCALE
-	lights = Model.build(world, geometry)
+	lights = body.build(world, geometry)
 	lights.visible = car.rear_light_on
 	hull.position = Vehicle.BODY_PIVOT
 	hull.rotation.z = PI / 2.0
@@ -38,6 +39,7 @@ func setup(world, car, pad: Dictionary) -> void:
 
 func move_to(pad: Dictionary) -> void:
 	berth = pad.duplicate()
+	geometry.position.y = -deck_drop if berth.get("ground", false) else 0.0
 	global_transform = Transform3D(Basis(Vector3.UP, float(berth.heading) - PI / 2.0), berth.position)
 	shadow.position = Vector3.UP * (float(berth.deck_y) + 0.008 - global_position.y)
 	shadow.rotation = Vector3.ZERO
@@ -53,7 +55,12 @@ func exchange(car) -> void:
 	# The active assembly carries its own suspension and seated pilot.
 	# Preserve the same deck clearance when leaving the empty car behind.
 	geometry.position.y = 0.0
-	previous_model.position.y = -car._boarding_drop()
+	var previous_name: String = car.model_name
+	car.model_name = model_name
+	model_name = previous_name
+	var previous_drop: float = car.deck_drop
+	car.deck_drop = deck_drop
+	deck_drop = previous_drop
 	car._geometry = geometry
 	geometry = previous_model
 	geometry.name = "Model"

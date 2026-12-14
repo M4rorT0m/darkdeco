@@ -151,11 +151,12 @@ func model_envelope() -> Vector2:
 
 ## Length and radius about the flight pivot, plus the lowest vertex relative
 ## to the model origin for boarding with the suspension lowered.
-static func measure_envelope(root: Node3D) -> Vector3:
+static func measure_envelope(root: Node3D, frame: Node3D = null) -> Vector3:
 	var half_length := 0.0
 	var radius := 0.0
 	var keel := INF
-	var inverse := root.global_transform.affine_inverse()
+	# A parked car's shadow and deck offset are outside the scaled model.
+	var inverse := (frame if frame else root).global_transform.affine_inverse()
 	for child in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := child as MeshInstance3D
 		if mesh_node.mesh == null:

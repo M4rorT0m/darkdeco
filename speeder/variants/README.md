@@ -1,0 +1,78 @@
+# Speeder body workshop
+
+Open **M → MORE → Tests and dev → Speeder · Karosserie-Werkstatt** or run
+`--scene=coachwork`. The open world stays on key 1 and retains its existing speeder.
+
+| Model | Body |
+|---|---|
+| Atlas · Tourer | Tall split screen, second bench and folded roof. A long, gently crowned bonnet rolls over into two banks of vertical louvres. Each rear fender covers one long turbine. |
+| Velour · Roadster | Open two-seater with a swept screen, a lower domed bonnet, three tapered side vents, a scalloped door line and a narrow boat tail. |
+| Speedster · Original | The existing twin-turbine speeder, included for comparison. |
+
+The front intakes sit ahead of the fenders. Each has a rolled rim, a recessed
+throat, swept fan blades and a central spinner. The engine shoulders follow
+the fender curves while the rounded lower casings project below and outboard.
+The inboard faces clear the footwells. The rear pods end in slim exhaust grilles.
+The upper faces of the rear fenders remain uninterrupted.
+
+## Compare and fly
+
+| Key | Workshop |
+|---|---|
+| J / K | Previous / next body at the current camera position |
+| WASD, Q / E, mouse | Move around the vehicle, descend / ascend, look around |
+| Shift, wheel | Move faster / change camera speed |
+| H | Return to the front three-quarter view |
+| V | Switch between the style lens and freely pitched perspective |
+| Enter | Fly the selected body at the practice jetty |
+| Backspace | Return to the same body and inspection view |
+| Tab, F3, M | Release cursor, toggle hints, open the scene menu |
+
+Flight uses the existing `speeder/actors/roadster.gd` and `speeder/camera.gd`.
+Use W/S for thrust, the wheel for the 5–350 km/h limit, A/D for roll, the mouse
+for yaw and pitch, Q/E for height and the arrow keys to strafe. Space brakes
+or undocks. F docks, enters or exits. V switches to the cockpit, held RMB
+enables free look and R resets the trial.
+
+```sh
+"$GODOT" --path . -- --scene=coachwork
+"$GODOT" --path . -- --scene=coachwork --variant=streamliner
+"$GODOT" --path . -- --scene=coachwork --variant=tourer --flight
+```
+
+Only one vehicle receives input at a time. Switching bodies or returning from
+a trial restores the camera pose, lens and speed. Leaving through the scene
+menu clears the view and flight mode while retaining the last selected body.
+
+## Implementation and checks
+
+`profile.gd` interpolates cross sections for the body, bonnet, running boards
+and engine casings. Trim follows the same surfaces. The original seats, yoke,
+gauges and full-size detective use their existing anchors. The vehicle fits a
+roll-safe cylinder around the scaled vertices of the new body and driver at the
+existing pivot. For the two wider bodies, the complete practice jetty, rails
+and colliders move 0.24 m outward. The original uses its normal berth.
+
+On macOS, run the integration and native input checks with Godot 4.7.2.
+
+```sh
+"$GODOT" --headless --path . --fixed-fps 60 --script res://speeder/variants/check.gd -- --no-hud
+"$GODOT" --path . --position -2500,-2500 --script res://speeder/variants/interaction_check.gd -- --hud
+```
+
+The first check compares flight traces, driver anchors, collider coverage and
+boarding for all three models. The second replays selection, camera restoration,
+boarding, undocking and flight controls. It writes captures to the ignored
+`screenshots/coachwork/` folder. On Windows use the hidden-desktop runner.
+
+For visual review use `--inside-check` from the front, front quarter, sides,
+rear, above and below. Add `--hide=floor` for the underside. With `--gap-color`
+the empty background and clear glass should show the test colour.
+
+![Atlas open tourer with recessed intakes](reference/tourer.png)
+
+![Atlas side view showing the longer rear turbine](reference/tourer_side.png)
+
+![Velour roadster with a low bonnet and swept screen](reference/streamliner.png)
+
+![Velour side view showing the continuous fender and turbine profile](reference/streamliner_side.png)

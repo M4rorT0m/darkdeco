@@ -41,6 +41,7 @@ const SCENES := {
 	"interior": "res://interior/scene.gd",
 	"casino": "res://casino/scene.gd",
 	"casino_exterior": "res://casino_exterior/scene.gd",
+	"casino_study": "res://casino_study/scene.gd",
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
 	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
 	"openworld": "res://openworld/scene.gd",   ## the open city at true scale (key 1, the default)
@@ -86,6 +87,7 @@ const SCENE_INFO := {
 	"lineup": ["world", "Every building in one row; N and P step from one to the next"],
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
 	"casino_exterior": ["world", "Orbit the casino exterior and inspect both entrances"],
+	"casino_study": ["world", "Fly around the guest arch, service doors and sunburst crown"],
 	"police": ["world", "CENTRAL: the police headquarters, watch head to cell block"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],

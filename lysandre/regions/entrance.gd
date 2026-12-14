@@ -43,12 +43,17 @@ func _screen(h: float) -> void:
 		var x := i * 3.0
 		var height := h - 9.5 * absi(i) - 3
 		var foot := 46.0 + absf(x) * 1.6
+		# With short city layers the outer blades can run out of wall.
+		var room := height - 6 - foot
+		if room <= 0.01:
+			continue
 		var reach := 1.7 + 0.52 * absi(i)
 		var pos := o + X * x
 		relief(pos, Z, [[-1.28, foot], [0, foot - 8], [1.28, foot], [1.28, height - 6],
 			[0, height], [-1.28, height - 6]], 0.1, reach, stone(P.PIER if i % 2 == 0 else P.WALL_X))
-		if i % 2 == 0:
-			strip(pos + Z * reach + U * (foot + 2), Z, 1.5, 23 - absf(i) * 2.1, 0.85 - absf(i) * 0.1, 3)
+		if i % 2 == 0 and room > 5:
+			var lamp := minf(23 - absf(i) * 2.1, room - 3)
+			strip(pos + Z * reach + U * (foot + 2), Z, 1.5, lamp, 0.85 - absf(i) * 0.1, 3)
 	# Pendant on the long axis. It hangs from the serrated lower edge of the screen.
 	relief(o, Z, [[-4.3, 45], [0, 37.5], [4.3, 45], [0, 57]], 0.1, 4.4, stone(TRIM))
 	relief(o, Z, [[-3.6, 45], [0, 38.2], [3.6, 45], [0, 55]], 4.3, 4.55, stone(INK))

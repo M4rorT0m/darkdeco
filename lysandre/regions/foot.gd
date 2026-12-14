@@ -2,14 +2,15 @@ extends RefCounted
 ## LYSANDRE, ground to L4. The two fluted residential wings bear on bundled
 ## piers with a dark slot down the middle of each. The deep trunk carries on
 ## below the lamps. A much smaller version of the twin piers frames the valet
-## doors on L2. The only other lights are in the service shafts on the flanks.
+## doors on L2. The air plant mounts on the outer piers and below the dock.
 ## The square roof belongs to this part. Everything on it belongs to the entry.
 
 const Plan = preload("res://lysandre/plan.gd")
 const Light = preload("res://tower/light.gd")
 const Paint = preload("res://tower/paint.gd")
+const Plant = preload("res://lysandre/plant.gd")
 
-const CORE := 46.0
+const CORE := Plan.CORE
 const DOCK := 11.0
 const NOSE := 59.6
 const SLOT := 51.5
@@ -37,6 +38,7 @@ func build(b) -> void:
 	b.box_d(0.35 - h, h - 0.35, top - 1.1, top - 0.65, 0.35 - h, h - 0.35, INK)
 	b.box_d(-h, h, top - 0.65, top, -h, h, _wall)
 	_valet(b, Plan.layer_y(1))
+	Plant.new().build(b)
 
 
 func _wall(p: Vector3, n: Vector3) -> Color:
@@ -85,7 +87,9 @@ func _bearing(b, n: Vector3, side: float, ground: float, low: float, top: float)
 	_rib(b, n, t, 6.9, SLOT - 1.0, 54.8, to - 5.0, to, _pier)
 	if n == Vector3.BACK or (n == Vector3.FORWARD and side > 0.0):
 		return
-	var y := Plan.layer_y(1) if side > 0.0 else Plan.layer_y(2) + n.x * 17.0
+	var floor_y := Plan.layer_y(1) if side > 0.0 else Plan.layer_y(2) + n.x * 17.0
+	# The window and the long point of the fan casing share this flute.
+	var y := minf(floor_y, Plan.fan_y(n) - 44.0)
 	var u := Vector3.UP.cross(n)
 	var p := u * t + Vector3.UP * y + n * (SLOT + 0.14)
 	var size := Vector3.UP * 14.0

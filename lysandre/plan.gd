@@ -8,7 +8,8 @@ extends RefCounted
 ## the garden and the fluted crowns. Champagne glass and the name are the lights
 ## from a distance. Only a few of the apartments have their shutters open.
 ##
-## foot      ground to L4, valet landing at L2
+## foot      ground to L4, valet landing at L2. Paired turbine housings
+##           repeat the wings' pendant cut. Feed pipes trace the four corners.
 ## house     L4 to L6, the plinth that holds the residences together
 ## entrance  L4 south, doormen under a fanlight and passenger canopy
 ## garden    L6, private court open to the sky on both ends
@@ -28,6 +29,7 @@ const LIT := Color("#d08e4d")
 const LIT_HOT := Color("#f6c27a")
 
 const FOOT := 56.0
+const CORE := 46.0
 const HOUSE_X := 50.0
 const HOUSE_Z := 32.0
 const CUT := 7.0
@@ -50,6 +52,10 @@ static func ground_y() -> float:
 
 static func entry_y() -> float:
 	return layer_y(3)
+
+
+static func fan_y(n: Vector3) -> float:
+	return maxf(56.0, entry_y() - 44.0 + n.x * 10.0)
 
 
 static func garden_y() -> float:

@@ -10,7 +10,7 @@ const PAD := Color("#2d4650")
 const EDGE := Color("#526d77")
 
 
-static func build(b, world, vehicle: Node3D) -> void:
+static func build(b, world, vehicle: Node3D, door_builders: Dictionary = {}) -> void:
 	var seats := Node3D.new()
 	seats.name = "Seats"
 	seats.position = SEAT_SHIFT
@@ -20,7 +20,8 @@ static func build(b, world, vehicle: Node3D) -> void:
 	for z: float in [-0.55, 0.55]:
 		_seat(seat_builder, z)
 		_footwell(b, z)
-		_side_trim(b, signf(z))
+		# On hinged doors the armrest and pull travel with the door leaf.
+		_side_trim(door_builders.get(signf(z), b), signf(z))
 	seat_builder.commit()
 	_dashboard(b)
 	_console(b)

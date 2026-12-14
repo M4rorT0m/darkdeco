@@ -11,6 +11,7 @@ static var selected := 0
 static var flight := false
 static var initialized := false
 static var inspection_view := {}
+static var atlas_roof_closed := false
 
 
 static func save_view(rig) -> void:

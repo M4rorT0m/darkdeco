@@ -12,6 +12,17 @@ const SIDE := [Vector4(-0.18, 0.93, 0.55, 0.089), Vector4(0.35, 0.93, 0.55, 0.14
 	Vector4(3.8, 1.00, 0.62, 0.15), Vector4(4.2, 1.00, 0.61, 0.137),
 	Vector4(4.54, 0.98, 0.59, 0.055)]
 const Prow = preload("res://speeder/variants/prow.gd")
+const HINGE_X := 0.18
+const HINGE_Z := 1.293
+const LATCH_X := 1.97
+# Bottom of the leaf and top of the sill share these stations. The rise at
+# the rear clears the fender even as the bottom edge sweeps out over it.
+const SILL := [
+	Vector2(HINGE_X, 0.745), Vector2(0.194, 0.671), Vector2(0.231, 0.612),
+	Vector2(0.288, 0.575), Vector2(0.36, 0.563), Vector2(0.67, 0.563),
+	Vector2(1.02, 0.563), Vector2(1.26, 0.571), Vector2(1.42, 0.603),
+	Vector2(1.58, 0.653), Vector2(1.73, 0.726), Vector2(1.86, 0.808),
+	Vector2(1.92, 0.861), Vector2(1.956, 0.917), Vector2(LATCH_X, 0.985)]
 
 
 static func build(world, geometry: Node3D) -> Node3D:
@@ -26,15 +37,21 @@ static func build(world, geometry: Node3D) -> Node3D:
 		Vector4(0.10, 0.34, 0.12, 1.22), Vector4(0.7, 0.34, 0.12, 1.22),
 		Vector4(3.9, 0.34, 0.12, 1.22), Vector4(4.55, 0.42, 0.12, 1.05)], 0.0, _dark, 4.0)
 	b.box(Vector3(-0.12, 0.40, -1.02), Vector3(4.45, 0.46, 1.02), DEEP)
+	var doors := {}
 	for side: float in [-1.0, 1.0]:
-		_side(b, side)
-	# Tall rounded rear quarter closes the cabin and carries the folded hood.
+		doors[side] = _side(b, world, geometry, side)
+	# Tall rounded rear quarter and a broad shelf for the sliding rear hem.
 	Profile.sweep(b, [Vector4(4.12, 0.98, 0.62, 1.23), Vector4(4.45, 0.98, 0.62, 1.22),
 		Vector4(4.85, 0.95, 0.58, 1.10), Vector4(5.12, 0.89, 0.43, 0.80),
 		Vector4(5.21, 0.87, 0.24, 0.24)], 0.0, _paint, 3.0)
-	Cockpit.build(b, world, geometry)
+	Profile.sweep(b, [Vector4(4.16, 1.43, 0.165, 1.185), Vector4(4.48, 1.415, 0.17, 1.19),
+		Vector4(4.58, 1.39, 0.17, 1.165), Vector4(4.73, 1.36, 0.13, 1.045)],
+		0.0, _paint, 7.0)
+	# The seat pads stay in the cabin. The elbow pads and pulls ride on the leaves.
+	Cockpit.build(b, world, geometry, doors)
+	for door in doors.values():
+		door.commit()
 	_rear_bench(b)
-	_folded_top(b)
 	_bumpers(b)
 	b.commit()
 	_windscreen(world, geometry)
@@ -53,38 +70,137 @@ static func _dark(p: Vector3, n: Vector3) -> Color:
 	return colour.lerp(Color("#0c161d"), maxf(0.0, -n.y) * 0.75)
 
 
-static func _side(b, side: float) -> void:
-	Profile.sweep(b, SIDE, side * 1.13, _paint, 4.0)
-	# Carry the line below the bonnet hinge over both doors and into the roof pivot.
+static func _side(b, world, geometry: Node3D, side: float):
+	var hinge := Node3D.new()
+	hinge.name = "DriverDoor" if side > 0 else "PassengerDoor"
+	hinge.position = Vector3(HINGE_X, 0.0, side * HINGE_Z)
+	geometry.add_child(hinge)
+	# Build in model space so the door, quarter and shared cockpit trim
+	# meet exactly. All door surfaces then rotate about the hinge axis.
+	var leaf := Node3D.new()
+	leaf.name = "Leaf"
+	leaf.position = -hinge.position
+	hinge.add_child(leaf)
+	var door = world.new_builder(leaf, "tourer_door")
+	door.light = 0.0
+	door.fog = 0.0
+	_wall(b, side, -0.18, HINGE_X, 5)
+	_wall(b, side, LATCH_X, 4.54, 32)
+	_opening(b, door, side)
+	_belt(b, side, -0.175, HINGE_X)
+	_belt(door, side, HINGE_X, LATCH_X)
+	_belt(b, side, LATCH_X, 4.47)
+	_door_trim(door, side)
+	for y: float in [0.85, 1.30]:
+		b.beam(Vector3(HINGE_X - 0.06, y, side * 1.257), Vector3(HINGE_X, y, side * HINGE_Z),
+			0.035, 0.04, "#4b6873")
+		b.beam(hinge.position + Vector3.UP * (y - 0.042), hinge.position + Vector3.UP * (y + 0.042),
+			0.028, 0.028, EDGE)
+	# Inside padded armrests at the second row, with the same leg room as the first.
+	b.box(Vector3(3.00, 1.04, side * 1.00 - 0.05), Vector3(3.85, 1.16, side * 1.00 + 0.05), "#253e48")
+	return door
+
+
+# The bevel across the thickness of the latch edge clears the fixed quarter
+# as the inner face of the door swings aft through the first few degrees.
+static func _bevel(p: Vector3) -> Vector3:
+	p.x -= 0.20 * (HINGE_Z - absf(p.z)) * smoothstep(1.03, 1.38, p.x)
+	return p
+
+
+static func _section(x: float, side: float, low := 0.0, high := 2.0) -> PackedVector3Array:
+	var s := Profile.sample(SIDE, x)
+	var bottom := maxf(low, s.y - s.z)
+	var top := minf(high, s.y + s.z)
+	var ring := PackedVector3Array()
+	var inner := PackedVector3Array()
+	for i in 21:
+		var y := lerpf(bottom, top, 0.5 - 0.5 * cos(PI * i / 20.0))
+		var w := s.w * pow(maxf(0.0, 1.0 - pow((y - s.y) / s.z, 4)), 0.25)
+		if (i == 0 and low <= s.y - s.z) or (i == 20 and high >= s.y + s.z):
+			w = 0.0
+		ring.append(_bevel(Vector3(x, y, side * (1.13 + w))))
+		if w > 0.0:
+			inner.append(_bevel(Vector3(x, y, side * (1.13 - w))))
+	inner.reverse()
+	ring.append_array(inner)
+	return ring
+
+
+# Fan the convex jambs from their centre. The almost-flat runs near the
+# middle of the superellipse would otherwise produce very thin triangles.
+static func _cap(b, ring: PackedVector3Array, outward: Vector3, jamb := true) -> void:
+	var centre := Vector3.ZERO
+	for p in ring:
+		centre += p
+	centre /= ring.size()
+	for i in ring.size():
+		b.tri(centre, ring[i - 1], ring[i], _dark if jamb else _paint, outward)
+
+
+static func _wall(b, side: float, start: float, end: float, steps: int) -> void:
+	var prev := _section(start, side)
+	_cap(b, prev, Vector3.LEFT, start == LATCH_X)
+	for i in steps:
+		var ring := _section(lerpf(start, end, (i + 1.0) / steps), side)
+		b.loft(prev, ring, _paint, false)
+		prev = ring
+	_cap(b, prev, Vector3.RIGHT, end == HINGE_X)
+
+
+static func _opening(b, door, side: float) -> void:
+	var sill := PackedVector3Array()
+	var panel := PackedVector3Array()
+	var seal := [Vector2(HINGE_X, 1.41), Vector2(HINGE_X, 1.15), Vector2(HINGE_X, 0.92)]
+	for cut: Vector2 in SILL:
+		var lower := _section(cut.x, side, 0.0, cut.y)
+		var upper := _section(cut.x, side, cut.y)
+		if sill.is_empty():
+			_cap(b, lower, Vector3.LEFT)
+			_cap(door, upper, Vector3.LEFT)
+		else:
+			b.loft(sill, lower, _paint, false)
+			door.loft(panel, upper, _paint, false)
+		sill = lower
+		panel = upper
+		seal.append(cut)
+	_cap(b, sill, Vector3.RIGHT)
+	_cap(door, panel, Vector3.RIGHT)
+	seal.append_array([Vector2(LATCH_X, 1.16), Vector2(LATCH_X, 1.31), Vector2(LATCH_X, 1.42)])
+	var points := []
+	for p: Vector2 in seal:
+		points.append(_bevel(Profile.cheek(SIDE, p.x, p.y, side * 1.13, 4.0)))
+	_path(door, points, 0.015, "#304851")
+	b.beam(Vector3(0.4, 0.558, side * 1.105), Vector3(1.04, 0.558, side * 1.105),
+		0.093, 0.012, "#6e8b94")
+
+
+static func _belt(b, side: float, start: float, end: float) -> void:
 	var prev := Vector3.ZERO
-	for i in 49:
-		var x := lerpf(-0.175, 4.47, float(i) / 48.0)
+	var steps := ceili((end - start) * 11.0)
+	for i in steps + 1:
+		var x := lerpf(start, end, float(i) / steps)
 		var s := Profile.sample(SIDE, x)
-		var bead := Profile.cheek(SIDE, x, s.y + s.z - 0.076, side * 1.13, 4.0)
+		var bead := _bevel(Profile.cheek(SIDE, x, s.y + s.z - 0.076, side * 1.13, 4.0))
 		if i > 0:
 			b.beam(prev, bead, 0.023, 0.047, "#334d57")
 			var offset := Vector3(0, 0.01, side * 0.013)
 			b.beam(prev + offset, bead + offset, 0.015, 0.021, EDGE)
 		prev = bead
-	for span: Vector2 in [Vector2(0.18, 1.97), Vector2(2.21, 4.06)]:
-		var s := Profile.sample(SIDE, span.x)
-		var e := Profile.sample(SIDE, span.y)
-		var line := [Vector2(span.x, s.y + s.z - 0.092), Vector2(span.x, 0.70),
-			Vector2(span.x + 0.05, 0.61), Vector2(span.x + 0.16, 0.566),
-			Vector2(span.y - 0.14, 0.566), Vector2(span.y - 0.035, 0.62),
-			Vector2(span.y, 0.70), Vector2(span.y, e.y + e.z - 0.092)]
-		for i in line.size() - 1:
-			for j in 6:
-				var a: Vector2 = line[i].lerp(line[i + 1], j / 6.0)
-				var c: Vector2 = line[i].lerp(line[i + 1], (j + 1) / 6.0)
-				b.beam(Profile.cheek(SIDE, a.x, a.y, side * 1.13, 4.0),
-					Profile.cheek(SIDE, c.x, c.y, side * 1.13, 4.0), 0.012, 0.012, "#344c55")
-		var grip := Profile.cheek(SIDE, span.y - 0.34, e.y + e.z - 0.212, side * 1.13, 4.0)
-		b.beam(grip - Vector3.RIGHT * 0.13, grip + Vector3.RIGHT * 0.13, 0.054, 0.065, "#334d57")
-		grip.z += side * 0.033
-		b.beam(grip - Vector3.RIGHT * 0.10, grip + Vector3.RIGHT * 0.12, 0.025, 0.033, EDGE)
-	# Inside padded armrests at the second row, with the same leg room as the first.
-	b.box(Vector3(3.00, 1.04, side * 1.00 - 0.05), Vector3(3.85, 1.16, side * 1.00 + 0.05), "#253e48")
+
+
+static func _door_trim(door, side: float) -> void:
+	var grip := Profile.cheek(SIDE, 1.63, 1.278, side * 1.13, 4.0)
+	door.beam(grip - Vector3.RIGHT * 0.13, grip + Vector3.RIGHT * 0.13, 0.054, 0.065, "#334d57")
+	grip.z += side * 0.033
+	door.beam(grip - Vector3.RIGHT * 0.10, grip + Vector3.RIGHT * 0.12, 0.025, 0.033, EDGE)
+	# Recessed upholstered card behind the armrest and pull.
+	var card := PackedVector2Array([Vector2(0.34, 0.83), Vector2(0.40, 0.746),
+		Vector2(1.34, 0.746), Vector2(1.69, 0.884), Vector2(1.77, 0.996),
+		Vector2(1.77, 1.295), Vector2(1.68, 1.36), Vector2(0.40, 1.36), Vector2(0.34, 1.30)])
+	door.prism_z(card, -side * 1.046, -side * 0.976, "#243b45")
+	door.beam(Vector3(0.47, 1.30, side * 0.976), Vector3(1.66, 1.30, side * 0.976),
+		0.014, 0.018, "#78969e")
 
 
 static func _rear_bench(b) -> void:
@@ -101,21 +217,6 @@ static func _rear_bench(b) -> void:
 	for z: float in [-0.84, 0.84]:
 		b.beam(Vector3(2.19, 0.54, z), Vector3(2.19, 1.23, z), 0.036, 0.036, "#344c56")
 	b.beam(Vector3(2.19, 1.23, -0.84), Vector3(2.19, 1.23, 0.84), 0.04, 0.04, EDGE)
-
-
-static func _folded_top(b) -> void:
-	# A compact soft-top stack sits behind the rear passengers, kept below the windscreen.
-	Profile.sweep(b, [Vector4(4.43, 1.585, 0.085, 0.97), Vector4(4.56, 1.62, 0.18, 1.00),
-		Vector4(4.84, 1.53, 0.20, 0.89), Vector4(4.95, 1.48, 0.11, 0.76)], 0.0, "#1c3039", 4.0)
-	# Straps wrap around the folds and buckle into the rear deck.
-	for side: float in [-1.0, 1.0]:
-		var z := side * 0.66
-		_path(b, [Vector3(4.42, 1.58, z), Vector3(4.46, 1.70, z), Vector3(4.56, 1.795, z),
-			Vector3(4.82, 1.72, z), Vector3(4.94, 1.58, z), Vector3(4.94, 1.44, z)], 0.042, "#405963")
-		var pivot := Vector3(4.15, 1.545, side * 1.218)
-		var end := Vector3(4.71, 1.65, side * 0.92)
-		_path(b, [pivot, Vector3(4.46, 1.67, side * 1.072), end], 0.031, EDGE)
-		b.beam(pivot, Vector3(4.74, 1.587, side * 0.91), 0.031, 0.029, "#79939a")
 
 
 static func _bumpers(b) -> void:

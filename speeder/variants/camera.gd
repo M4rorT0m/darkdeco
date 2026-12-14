@@ -8,6 +8,8 @@ const Hud = preload("res://speeder/hud.gd")
 var controller: Node
 var selector: CanvasLayer
 var _reloading := false
+var _car
+var _top_hint: Label
 
 
 func setup(look, cfg, opts: Dictionary) -> void:
@@ -69,6 +71,16 @@ func _exit_tree() -> void:
 	if Sim.scene != "coachwork":
 		Session.flight = false
 		Session.inspection_view.clear()
+		Session.atlas_roof_closed = false
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_top_hint) or not is_instance_valid(_car):
+		return
+	var caption := "C · Verdeck " + ("öffnen" if _car.atlas.roof_closed else "schließen")
+	if _car.can_move_doors():
+		caption += "     T · Türen " + ("schließen" if _car.atlas.doors_open else "öffnen")
+	_top_hint.text = caption
 
 
 func _make_selector() -> void:
@@ -90,11 +102,14 @@ func _make_selector() -> void:
 	panel.add_child(info)
 	helper._label(info, "KAROSSERIE-STUDIEN / %02d" % (Session.selected + 1), 12, Hud.MUTED)
 	helper._label(info, Session.TITLES[Session.selected], 22, Hud.INK)
+	_car = get_tree().get_first_node_in_group("speeder_vehicle")
+	if _car and _car.atlas:
+		_top_hint = helper._label(info, "", 15, Hud.INK)
 	if Session.flight:
 		helper._label(info, "Rücktaste · Zurück in die Werkstatt", 14, Hud.AMBER)
 		# Leave the cockpit's top-right flight controls unobscured.
 		panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		panel.offset_top = -126
+		panel.offset_top = -155 if _top_hint else -126
 		panel.offset_bottom = -22
 	else:
 		helper._label(info, Session.NOTES[Session.selected], 13, Hud.MUTED)

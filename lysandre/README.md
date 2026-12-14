@@ -14,6 +14,8 @@ Use **WASD** and **E/Q** to move. **F** toggles the city haze.
 | Key | View |
 | --- | --- |
 | H | Both wings and the main terrace |
+| I | Ventilation system below the main entrance |
+| O | Fan housing and pipe bends on the east pier |
 | J | Fanlight and arrival court |
 | N | Doorway under the canopy |
 | K | Reflecting pool and garden |
@@ -27,6 +29,16 @@ In **THE BUILDINGS** use N/P to step to LYSANDRE or launch with
 `--scene=lineup --lineup-at=lysandre`.
 
 ![Arrival from the main canyon](preview/arrival.jpg)
+
+## Below the entrance
+
+The two fan housings beneath the arrival court mirror the pendants on the
+towers. Follow the dark return lines past the valet landing to the third
+fan, then hold **Q** to descend along the corner pipes to the foundation.
+The fan blades are fixed. On the other three sides, the air intakes sit
+between the service windows.
+
+![The two upper fans and central outlet seen from the canyon](preview/plant.jpg)
 
 ## Checking the building
 

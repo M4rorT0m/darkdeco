@@ -25,6 +25,12 @@ func home() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if camera != null and active and not Sim.shot_mode and event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_I:
+				_view(Vector3(-133, House.entry_y() - 98, 346), 7, 0)
+				return
+			KEY_O:
+				_view(Vector3(3, House.entry_y() - 48, 101), 15, 6)
+				return
 			KEY_J:
 				_view(Vector3(9, House.entry_y() + 8, 119), -23, 12)
 				return

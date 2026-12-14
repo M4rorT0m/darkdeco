@@ -82,6 +82,16 @@ def views(gap, depth):
         ("doors", (-5, entry+1.7, 54, -3, -6), "under the canopy"),
         ("valet", (-8, body0+4, 76, 0, -6), "service landing at L2"),
         ("up", (0.0, layer_y(1, gap) + EYE, HALF_FOOT + 45.0, 0, -42), "from L2 looking up the front"),
+        ("plant", (-133, entry-98, 346, 7, 0), "air plant from below the arrival cornice"),
+        ("vanes", (3, entry-48, 101, 15, -6), "ducts and swept vanes on the east pier"),
+        ("hoses", (-27, body0-25, 108, -26, 1), "flexible returns on the west pier"),
+        ("cornice", (-28, entry-22, 111, 7, 0), "folded outlet beneath the entrance"),
+        ("plenum", (16, body0 * 0.41, 126, -29, -6), "central fan below the valet landing"),
+        ("rear", pose_for((0, entry-62, 52), 148, 153), "north and west service ducts"),
+        ("return", (-132, ground * 0.5, 103, 47, 0), "return elbows below L1"),
+        ("base", (110, ground+73, -207, -166, 2), "foundation from the north-east"),
+        ("side", (208, body0+36, 45, -90, 0), "intakes on the east face"),
+        ("shaft", (-99, ground * 0.37, 594, -7, 0), "lower service shafts"),
     ]
 
 
@@ -159,7 +169,7 @@ def main():
 
     if not done:
         raise SystemExit(1)
-    tw, th, cols = 836, 470, 3
+    tw, th, cols = (640, 360, 5) if len(done) >= 20 else (836, 470, 3)
     rows = (len(done) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * tw, rows * (th + 26)), (14, 21, 27))
     draw = ImageDraw.Draw(sheet)

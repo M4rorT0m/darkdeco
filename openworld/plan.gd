@@ -66,12 +66,14 @@ const POLICE_ROW := 1
 ## east, onto the Kreuzung avenue), B2 the apartments (front south; B2 keeps its name "Mordhaus").
 ## With C3 and C4 both hand-built the spawn bridges are planned but not built (spawn_bridge_built()):
 ## the opera's footbridge THE PROMENADE (opera/regions/promenade.gd) takes the L4 one's place.
-const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "C4", "C3", "G3", "F2", "D2", "B2"]
+## SERAPHINE faces south at the west end of the main canyon. No generated bridge lands at A3.
+## LYSANDRE faces south on A2, one lot north of SERAPHINE.
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "C4", "C3", "G3", "F2", "D2", "B2", "A3", "A2"]
 ## Hand-built lots the depth dressing still rolls as their generated towers for the main canyon's
 ## viaducts and free towers (gen/backdrop_depth.gd by_gen), so adding them re-rolls nothing there.
 ## C3, C4, G3 (2026-12-09, the street above): a viaduct that would land on one of them is rolled but
 ## not built, the free towers in front of their fronts are kept clear (TOWER_KEEP_CLEAR).
-const DEPTH_AS_GENERATED := ["C3", "C4", "G3"]
+const DEPTH_AS_GENERATED := ["C3", "C4", "G3", "A3"]
 ## CANYON KEEP-CLEAR (user decision, 2026-12-01): plan rectangles (x, d, width, depth) in which no
 ## free canyon tower (gen/backdrop_depth.gd _free_towers) may stand: the main canyon under the F3 /
 ## F4 bridge, where one looks down through the bridge's opening at STATION WEST's concourse (scene
@@ -79,7 +81,9 @@ const DEPTH_AS_GENERATED := ["C3", "C4", "G3"]
 ## draws, same place in the list), only not built, so the rest of the seed-1 city is unchanged.
 ## 2026-12-09 (the street, a proposal): the whole main canyon between the opera (C3) and the hotel
 ## (C4), and its north half in front of the exchange (G3).
-const TOWER_KEEP_CLEAR := [Rect2(190.0, -46.0, 70.0, 92.0), Rect2(-285.0, -46.0, 120.0, 92.0), Rect2(315.0, 0.0, 120.0, 46.0)]
+## Keep the same half-canyon open in front of SERAPHINE (A3).
+const TOWER_KEEP_CLEAR := [Rect2(190.0, -46.0, 70.0, 92.0), Rect2(-285.0, -46.0, 120.0, 92.0),
+		Rect2(315.0, 0.0, 120.0, 46.0), Rect2(-585.0, 0.0, 120.0, 46.0)]
 
 
 ## True when a free canyon tower's footprint [x0, x1, d0, d1] touches a TOWER_KEEP_CLEAR rectangle.

@@ -1,17 +1,18 @@
 # Speeder flight prototype
 
-Open with **1**, **M → Speeder · Flugtest**, or `--scene=speeder`.
-The original city remains available through **M → City** and `--scene=city`.
-**Scene 7** now starts beside this speeder on the MERIDIAN forecourt, with the city’s
-terraces, roofs and loading platforms available; see `openworld/speeder/README.md`.
+Open with **M → MORE → Tests and dev → Speeder · Flugtest** or `--scene=speeder`.
+Choose **Speeder · Karosserie-Werkstatt** in the same section or use `--scene=coachwork`
+to inspect and fly Atlas, Velour and the original in the [body workshop](variants/README.md).
+**1** opens the city beside the original speeder on the MERIDIAN forecourt.
+See [open-world controls](../openworld/speeder/README.md).
 
 The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
 untextured slate floor. There are no walls, ceiling or fog. **Space** releases the berth
 and moves the speeder clear of the platform; **F** exits onto the jetty instead.
 
-## Self-righting flight trial (scene 1)
+## Self-righting flight trial
 
-Scenes 1 and 7 use the same agile flight controller with full axial rolls and a
+The speeder trial and the city use the same agile flight controller with full axial rolls and
 idle attitude assistance. Full loops, inverted flight and connected roll/pitch
 manoeuvres remain controllable. The city subclass adds landing and ground starts;
 all flight tuning is inherited unchanged. `--classic-flight` selects the earlier

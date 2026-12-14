@@ -30,6 +30,8 @@ extends Node3D
 ##   auction F2  scene "auction"     front west, onto the E|F side canyon
 ##   club    D2  scene "club"        front east, onto the D|E side canyon (the Kreuzung avenue)
 ##   apartments B2 scene "apartments"  front south, onto the side canyon north of row 3
+##   seraphine A3 private residences    front south, onto the main canyon
+##   lysandre A2 private residences     front south, behind SERAPHINE
 ## MOVABLE buildings (none at the moment; the code stays for later use): an entry with a list of
 ##   lots ("lots") stands in one of them. In game, key O moves it to the next lot of its list (the
 ##   city is regenerated: the lot it leaves gets its generated tower back, the one it takes is left
@@ -90,6 +92,8 @@ const BUILDINGS := [
 	{"name": "auction", "scene": "res://auction/scene.gd", "lot": "F2", "front": "west"},
 	{"name": "club", "scene": "res://club/scene.gd", "lot": "D2", "front": "east"},
 	{"name": "apartments", "scene": "res://apartments/scene.gd", "lot": "B2", "front": "south"},
+	{"name": "seraphine", "scene": "res://seraphine/scene.gd", "lot": "A3", "front": "south"},
+	{"name": "lysandre", "scene": "res://lysandre/scene.gd", "lot": "A2", "front": "south"},
 	# a movable building (keys O / P) adds "lots": [...] (where it may stand; "lot" is where it starts)
 ]
 const FRONT_ORDER := ["south", "west", "north", "east"]

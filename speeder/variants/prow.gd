@@ -2,11 +2,12 @@ extends RefCounted
 ## The grille, hinged bonnet leaves and flared scuttle share the same sections.
 ## Model units, nose toward -X. Each station is x, crown, shoulder and half-width.
 const Profile = preload("res://speeder/variants/profile.gd")
+const SCUTTLE := Vector4(-0.12, 1.755, 1.550, 1.216)
 const ATLAS := [
-	Vector4(-3.92, 1.753, 1.478, 0.608), Vector4(-3.71, 1.784, 1.508, 0.632),
-	Vector4(-2.87, 1.813, 1.532, 0.692), Vector4(-1.83, 1.799, 1.508, 0.768),
-	Vector4(-1.18, 1.753, 1.461, 0.836), Vector4(-0.74, 1.664, 1.419, 0.939),
-	Vector4(-0.37, 1.542, 1.394, 1.134), Vector4(-0.12, 1.49, 1.39, 1.22)]
+	Vector4(-3.92, 1.696, 1.463, 0.608), Vector4(-3.71, 1.713, 1.482, 0.632),
+	Vector4(-2.87, 1.729, 1.505, 0.692), Vector4(-1.83, 1.736, 1.519, 0.768),
+	Vector4(-1.18, 1.741, 1.528, 0.836), Vector4(-0.74, 1.746, 1.536, 0.939),
+	Vector4(-0.37, 1.752, 1.545, 1.134), SCUTTLE]
 const VELOUR := [
 	Vector4(-3.81, 1.475, 1.180, 0.486), Vector4(-3.48, 1.566, 1.265, 0.554),
 	Vector4(-2.84, 1.648, 1.329, 0.624), Vector4(-2.05, 1.684, 1.365, 0.706),
@@ -43,8 +44,11 @@ func _lid(s: Vector4, side: float, t: float) -> Vector3:
 	# A broad plateau rolls over late on Atlas. Velour's two leaves fall away
 	# immediately from the central ridge, exposing a narrower domed cap.
 	var q := 1.0 - t
-	var w := 0.57 if upright else 0.42
-	var drop := 0.21 if upright else 0.56
+	# The Atlas crown broadens into the windscreen plinth while the
+	# longitudinal ridge and the shoulder both keep their gentle rise.
+	var flare := smoothstep(-0.86, SCUTTLE.x, s.x)
+	var w := lerpf(0.57, 0.84, flare) if upright else 0.42
+	var drop := lerpf(0.21, 0.055, flare) if upright else 0.56
 	var z := s.w * (3.0 * q * q * t * w + 3.0 * q * t * t + t * t * t)
 	var y := lerpf(s.y, s.z, 3.0 * q * t * t * drop + t * t * t)
 	y -= 0.018 * sin(PI * t) * q
@@ -79,10 +83,12 @@ func _ring(s: Vector4) -> PackedVector3Array:
 	return pts
 
 
+static func atlas_enamel(y: float) -> Color:
+	return Color("#304954").lerp(Color("#789499"), smoothstep(0.42, 1.56, y))
+
+
 func _paint(p: Vector3, n: Vector3) -> Color:
-	var low := Color("#304954") if upright else Color("#385664")
-	var high := Color("#789499") if upright else Color("#9cb5b6")
-	var colour := low.lerp(high, smoothstep(0.42, 1.56, p.y))
+	var colour := atlas_enamel(p.y) if upright else Color("#385664").lerp(Color("#9cb5b6"), smoothstep(0.42, 1.56, p.y))
 	# Painted bands of sky along the rolled edges and shadow under the sill.
 	var sky := maxf(n.y, 0.0)
 	colour = colour.lerp(Color("#52707c") if upright else Color("#76969e"), sky * 0.68)
@@ -174,6 +180,11 @@ static func _flute(p: Vector3, n: Vector3) -> Color:
 	return Color("#55707b").lerp(Color("#9bb3b7"), smoothstep(0.54, 1.57, p.y))
 
 
+func _moulding(b, a: Vector4, c: Vector4, side: float) -> void:
+	b.beam(_lid(a, side, 1.0), _lid(c, side, 1.0), 0.025, 0.028, STEEL)
+	b.beam(_lid(a, side, 0.97), _lid(c, side, 0.97), 0.019, 0.018, SILVER)
+
+
 func _trim(b) -> void:
 	var seam_x := -0.69 if upright else -0.56
 	var previous: Vector4 = stations[0]
@@ -184,8 +195,7 @@ func _trim(b) -> void:
 		b.beam(a, c, 0.042, 0.018, STEEL)
 		b.beam(a + Vector3.UP * 0.012, c + Vector3.UP * 0.012, 0.015, 0.015, SILVER)
 		for side: float in [-1.0, 1.0]:
-			b.beam(_lid(previous, side, 1.0), _lid(s, side, 1.0), 0.025, 0.028, STEEL)
-			b.beam(_lid(previous, side, 0.97), _lid(s, side, 0.97), 0.019, 0.018, SILVER)
+			_moulding(b, previous, s, side)
 		previous = s
 	for side: float in [-1.0, 1.0]:
 		for i in STEPS:
@@ -193,6 +203,12 @@ func _trim(b) -> void:
 			var c := _lid(previous, side, float(i + 1) / STEPS)
 			b.beam(a, c, 0.021, 0.018, "#39545f")
 		if upright:
+			# Carry the bright waist moulding around the widening cowl.
+			var last := previous
+			for j in range(1, 13):
+				var section := Profile.sample(stations, lerpf(seam_x, SCUTTLE.x, j / 12.0))
+				_moulding(b, last, section, side)
+				last = section
 			_louvres(b, side)
 		else:
 			_streaks(b, side)

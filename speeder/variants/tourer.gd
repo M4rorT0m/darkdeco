@@ -8,8 +8,9 @@ const Turbines = preload("res://speeder/variants/turbines.gd")
 const Manifolds = preload("res://speeder/variants/manifolds.gd")
 const DEEP := Color("#10181d")
 const EDGE := Color("#a3bbbd")
-const SIDE := [Vector4(-0.18, 0.93, 0.55, 0.089), Vector4(0.35, 0.93, 0.55, 0.14),
-	Vector4(1.7, 0.93, 0.55, 0.15), Vector4(2.7, 0.97, 0.59, 0.15),
+const SIDE := [Vector4(-0.13, 1.007, 0.627, 0.087), Vector4(0.18, 1.002, 0.622, 0.134),
+	Vector4(0.86, 0.974, 0.594, 0.146), Vector4(1.7, 0.952, 0.572, 0.15),
+	Vector4(2.7, 0.97, 0.59, 0.15),
 	Vector4(3.8, 1.00, 0.62, 0.15), Vector4(4.2, 1.00, 0.61, 0.137),
 	Vector4(4.54, 0.98, 0.59, 0.055)]
 const Prow = preload("res://speeder/variants/prow.gd")
@@ -31,6 +32,14 @@ static func build(world, geometry: Node3D) -> Node3D:
 	b.light = 0.0
 	b.fog = 0.0
 	Prow.build(b, true)
+	# Roll the screen base back over the dashboard. Its underside overlaps
+	# the original dash so the gauges and the driver's eyeline stay put.
+	var level := Prow.SCUTTLE.y
+	Profile.sweep(b, [Vector4(-0.17, 1.535, 0.166, 1.062),
+		Vector4(-0.102, 1.54, level - 1.54, 1.174),
+		Vector4(-0.025, 1.527, level - 1.553, 1.163),
+		Vector4(0.115, 1.514, 0.133, 1.022), Vector4(0.195, 1.495, 0.099, 0.95),
+		Vector4(0.31, 1.46, 0.051, 0.94)], 0.0, _coaming, 7.0)
 	# Run the keel under the bonnet and both rows of seats. Its shoulders
 	# bridge the low point of the running boards just ahead of the doors.
 	Profile.sweep(b, [Vector4(-3.90, 0.49, 0.075, 0.53), Vector4(-3.38, 0.42, 0.14, 0.92),
@@ -63,6 +72,8 @@ static func build(world, geometry: Node3D) -> Node3D:
 
 static func _paint(p: Vector3, n: Vector3) -> Color:
 	var colour := Color("#3d555e").lerp(Color("#789195"), clampf((p.y - 0.3) / 1.4, 0.0, 1.0))
+	if p.x < HINGE_X:
+		colour = Prow.atlas_enamel(p.y).lerp(colour, smoothstep(Prow.SCUTTLE.x, HINGE_X, p.x))
 	colour = colour.lerp(Color("#4d6770"), maxf(0.0, n.y) * 0.40)
 	return colour.lerp(DEEP, maxf(0.0, -n.y) * 0.86)
 
@@ -70,6 +81,13 @@ static func _paint(p: Vector3, n: Vector3) -> Color:
 static func _dark(p: Vector3, n: Vector3) -> Color:
 	var colour := DEEP.lerp(Color("#29414b"), clampf(p.y / 1.5, 0.0, 1.0) * 0.85)
 	return colour.lerp(Color("#0c161d"), maxf(0.0, -n.y) * 0.75)
+
+
+static func _coaming(p: Vector3, n: Vector3) -> Color:
+	# Painted returns under the pillars turn into a padded dashboard inside.
+	var inner := Color("#213641").lerp(Color("#405b64"), smoothstep(1.47, 1.74, p.y))
+	var outside := smoothstep(0.93, 1.10, absf(p.z))
+	return inner.lerp(_paint(p, n), outside)
 
 
 static func _side(b, world, geometry: Node3D, side: float):
@@ -86,10 +104,10 @@ static func _side(b, world, geometry: Node3D, side: float):
 	var door = world.new_builder(leaf, "tourer_door")
 	door.light = 0.0
 	door.fog = 0.0
-	_wall(b, side, -0.18, HINGE_X, 5)
+	_wall(b, side, SIDE[0].x, HINGE_X, 5)
 	_wall(b, side, LATCH_X, 4.54, 32)
 	_opening(b, door, side)
-	_belt(b, side, -0.175, HINGE_X)
+	_belt(b, side, Prow.SCUTTLE.x, HINGE_X)
 	_belt(door, side, HINGE_X, LATCH_X)
 	_belt(b, side, LATCH_X, 4.47)
 	_door_trim(door, side)
@@ -153,7 +171,7 @@ static func _wall(b, side: float, start: float, end: float, steps: int) -> void:
 static func _opening(b, door, side: float) -> void:
 	var sill := PackedVector3Array()
 	var panel := PackedVector3Array()
-	var seal := [Vector2(HINGE_X, 1.41), Vector2(HINGE_X, 1.15), Vector2(HINGE_X, 0.92)]
+	var seal := [Vector2(HINGE_X, _belt_height(HINGE_X)), Vector2(HINGE_X, 1.15), Vector2(HINGE_X, 0.92)]
 	for cut: Vector2 in SILL:
 		var lower := _section(cut.x, side, 0.0, cut.y)
 		var upper := _section(cut.x, side, cut.y)
@@ -168,7 +186,7 @@ static func _opening(b, door, side: float) -> void:
 		seal.append(cut)
 	_cap(b, sill, Vector3.RIGHT)
 	_cap(door, panel, Vector3.RIGHT)
-	seal.append_array([Vector2(LATCH_X, 1.16), Vector2(LATCH_X, 1.31), Vector2(LATCH_X, 1.42)])
+	seal.append_array([Vector2(LATCH_X, 1.16), Vector2(LATCH_X, 1.31), Vector2(LATCH_X, _belt_height(LATCH_X))])
 	var points := []
 	for p: Vector2 in seal:
 		points.append(_bevel(Profile.cheek(SIDE, p.x, p.y, side * 1.13, 4.0)))
@@ -177,13 +195,17 @@ static func _opening(b, door, side: float) -> void:
 		0.093, 0.012, "#6e8b94")
 
 
+static func _belt_height(x: float) -> float:
+	var s := Profile.sample(SIDE, x)
+	return s.y + s.z - 0.076
+
+
 static func _belt(b, side: float, start: float, end: float) -> void:
 	var prev := Vector3.ZERO
 	var steps := ceili((end - start) * 11.0)
 	for i in steps + 1:
 		var x := lerpf(start, end, float(i) / steps)
-		var s := Profile.sample(SIDE, x)
-		var bead := _bevel(Profile.cheek(SIDE, x, s.y + s.z - 0.076, side * 1.13, 4.0))
+		var bead := _bevel(Profile.cheek(SIDE, x, _belt_height(x), side * 1.13, 4.0))
 		if i > 0:
 			b.beam(prev, bead, 0.023, 0.047, "#334d57")
 			var offset := Vector3(0, 0.01, side * 0.013)
@@ -242,21 +264,26 @@ static func _windscreen(world, geometry: Node3D) -> void:
 	b.target = b.custom_buffer(glass)
 	# StandardMaterial uses vertex alpha as opacity; painted buffers use it for fog.
 	b.fog = 1.0
-	var front := PackedVector3Array([Vector3(-0.10, 1.47, -1.08), Vector3(-0.10, 1.47, 1.08),
-		Vector3(0.20, 2.26, 1.04), Vector3(0.20, 2.26, -1.04)])
+	var foot := Vector3(-0.075, Prow.SCUTTLE.y, 0.0)
+	var header := Vector3(0.19, 2.35, 0.0)
+	var bottom := Vector3.BACK * 1.08
+	var top := Vector3.BACK * 1.04
+	var front := PackedVector3Array([foot - bottom, foot + bottom, header + top, header - top])
 	var back := PackedVector3Array()
 	for p in front:
 		back.append(p + Vector3(0.016, 0, 0))
 	b.loft(front, back, "#97b6bd")
 	b.target = b.surf
 	b.fog = 0.0
-	b.beam(Vector3(-0.12, 1.432, -1.14), Vector3(-0.12, 1.432, 1.14), 0.085, 0.074, "#618088")
+	var socket := foot - Vector3.UP * 0.034
+	b.beam(socket - bottom, socket + bottom, 0.084, 0.072, "#618088")
 	for i in 4:
 		b.beam(front[i], front[(i + 1) % 4], 0.032, 0.032, EDGE)
-	b.beam(Vector3(-0.10, 1.47, 0), Vector3(0.20, 2.26, 0), 0.018, 0.018, "#6e8992")
+	b.beam(foot, header, 0.018, 0.018, "#6e8992")
 	for side: float in [-1.0, 1.0]:
-		b.beam(Vector3(-0.05, 1.61, side * 1.09), Vector3(-0.21, 1.80, side * 1.28), 0.025, 0.025, "#58757e")
-		Model._pod(b, [Vector4(-0.23, 1.83, 0.09, 0.065), Vector4(-0.20, 1.83, 0.09, 0.065)], side * 1.28, "#73929b")
+		var mount := (foot + side * bottom).lerp(header + side * top, 0.12)
+		b.beam(mount, Vector3(-0.21, 1.933, side * 1.28), 0.025, 0.025, "#58757e")
+		Model._pod(b, [Vector4(-0.23, 1.96, 0.09, 0.065), Vector4(-0.20, 1.96, 0.09, 0.065)], side * 1.28, "#73929b")
 	b.commit()
 
 

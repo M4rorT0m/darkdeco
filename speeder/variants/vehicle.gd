@@ -109,13 +109,16 @@ func _exit_vehicle() -> void:
 	# blocker to the parked vehicle and retire it before moving the hinges.
 	if not _door_blocker:
 		var hinge := assembly.get_node("Model/DriverDoor") as Node3D
+		# Follow the raised door shoulder as well as the low step.
+		var leaf := hinge.get_node("Leaf/surfaces") as MeshInstance3D
+		var bounds := leaf.get_aabb()
 		var box := BoxShape3D.new()
-		box.size = Vector3(1.79, 0.79, 0.30) * Model.SCALE
+		box.size = Vector3(1.79, bounds.size.y, 0.30) * Model.SCALE
 		_door_blocker = CollisionShape3D.new()
 		_door_blocker.name = "ParkedDoor"
 		_door_blocker.shape = box
 		add_child(_door_blocker)
-		_door_blocker.position = to_local(hinge.to_global(Vector3(0.895, 1.07, -0.164)))
+		_door_blocker.position = to_local(hinge.to_global(Vector3(0.895, bounds.get_center().y, -0.164)))
 		_door_blocker.rotation.y = hinge.rotation.y
 	_door_blocker.disabled = false
 

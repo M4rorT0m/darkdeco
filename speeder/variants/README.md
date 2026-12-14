@@ -15,7 +15,10 @@ the fender curves while the rounded lower casings project below and outboard.
 The inboard faces clear the footwells. The rear pods end in slim exhaust grilles.
 The upper faces of the rear fenders remain uninterrupted.
 
-On the Atlas, the three pipes curve into a single collector ahead of each
+The Atlas bonnet rises gently into a higher windscreen base. Its bright
+shoulder trim continues along the tops of the doors. The front roof bow
+meets the raised frame while the seats, eye point and controls stay in place.
+The three pipes curve into a single collector ahead of each
 front door. The shared pipe follows the outer edge of the running board
 below the door and feeds into the rear turbine housing.
 

@@ -94,7 +94,7 @@ func _pose_roof() -> void:
 		PI - 0.08,
 		lerpf(0.043, PI - 0.015, smoothstep(0.185, 0.755, t)),
 		lerpf(PI - 0.043, PI + 0.045, smoothstep(0.40, 0.96, t)),
-		lerpf(0.043, PI + 0.04, smoothstep(0.0, 0.47, t)) + 0.13 * smoothstep(0.84, 1.0, t)
+		lerpf(0.043, PI + 0.04, smoothstep(0.0, 0.47, t)) + 0.03 * smoothstep(0.84, 1.0, t)
 	]
 	var point := rear
 	var tension := smoothstep(0.58, 0.93, t)

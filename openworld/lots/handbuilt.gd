@@ -90,6 +90,7 @@ const BUILDINGS := [
 	{"name": "auction", "scene": "res://auction/scene.gd", "lot": "F2", "front": "west"},
 	{"name": "club", "scene": "res://club/scene.gd", "lot": "D2", "front": "east"},
 	{"name": "apartments", "scene": "res://apartments/scene.gd", "lot": "B2", "front": "south"},
+	{"name": "lysandre", "scene": "res://lysandre/scene.gd", "lot": "A3", "front": "south"},
 	# a movable building (keys O / P) adds "lots": [...] (where it may stand; "lot" is where it starts)
 ]
 const FRONT_ORDER := ["south", "west", "north", "east"]

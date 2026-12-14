@@ -66,12 +66,13 @@ const POLICE_ROW := 1
 ## east, onto the Kreuzung avenue), B2 the apartments (front south; B2 keeps its name "Mordhaus").
 ## With C3 and C4 both hand-built the spawn bridges are planned but not built (spawn_bridge_built()):
 ## the opera's footbridge THE PROMENADE (opera/regions/promenade.gd) takes the L4 one's place.
-const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "C4", "C3", "G3", "F2", "D2", "B2"]
+## A3 at the west end of the main canyon is LYSANDRE, facing south.
+const HANDBUILT_LOTS := ["D4", "E4", "D3", "F3", "F4", "E2", "E3", "C4", "C3", "G3", "F2", "D2", "B2", "A3"]
 ## Hand-built lots the depth dressing still rolls as their generated towers for the main canyon's
 ## viaducts and free towers (gen/backdrop_depth.gd by_gen), so adding them re-rolls nothing there.
 ## C3, C4, G3 (2026-12-09, the street above): a viaduct that would land on one of them is rolled but
 ## not built, the free towers in front of their fronts are kept clear (TOWER_KEEP_CLEAR).
-const DEPTH_AS_GENERATED := ["C3", "C4", "G3"]
+const DEPTH_AS_GENERATED := ["C3", "C4", "G3", "A3"]
 ## CANYON KEEP-CLEAR (user decision, 2026-12-01): plan rectangles (x, d, width, depth) in which no
 ## free canyon tower (gen/backdrop_depth.gd _free_towers) may stand: the main canyon under the F3 /
 ## F4 bridge, where one looks down through the bridge's opening at STATION WEST's concourse (scene

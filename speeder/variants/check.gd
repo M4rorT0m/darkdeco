@@ -113,7 +113,7 @@ func _flight_trace() -> Array:
 	vehicle.dock.set_berthed(false)
 	vehicle._update_visual(0.0)
 	var result: Array = []
-	# Trigger an arrow roll at speed, then hold Q under thrust after the
+	# Trigger an arrow roll at speed, then hold A under thrust after the
 	# single roll has completed.
 	for i in 180:
 		await physics_frame

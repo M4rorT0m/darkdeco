@@ -144,7 +144,7 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, bank_i
 
 
 func _steer(delta: float, pitch: float) -> Vector2:
-	# Mouse steering sets course and pitch independently of the Q/E roll.
+	# Mouse steering sets course and pitch independently of the A/D roll.
 	var yaw_rate := Dynamics.yaw_rate(_motion_speed)
 	var lead := yaw_rate * AIM_LEAD_SECONDS
 	var yaw_error := clampf(wrapf(aim_yaw - heading, -PI, PI), -lead, lead)
@@ -168,7 +168,7 @@ func _step_roll(delta: float, arrow: float, bank_input: float, brake: bool) -> v
 	var can_roll := forward_speed * 3.6 >= Dynamics.FREE_FLIGHT_KMH - 0.01
 	var manual := absf(bank_input) > 0.001 and not brake
 	var pressed := absf(arrow) > 0.001
-	# Q/E can take over mid-manoeuvre. The arrows still request a single roll.
+	# A/D can take over mid-manoeuvre. The arrows still request a single roll.
 	if manual:
 		_roll_direction = 0.0
 	elif pressed and not _roll_held and not brake and can_roll and _roll_direction == 0.0:

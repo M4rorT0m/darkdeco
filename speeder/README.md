@@ -43,8 +43,8 @@ release the berth and keep holding it to climb once clear of the platform.
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward / brake then reverse at up to 18 km/h | Forward / back |
-| A / D | Strafe left / right | Left / right |
-| Q / E | Bank left / right, continuous rolls from 60 km/h forward | — |
+| A / D | Bank left / right, continuous rolls from 60 km/h forward | Left / right |
+| Q / E | Strafe left / right | — |
 | Space or ↑ | Climb. Press Space to leave the berth | — |
 | Shift or ↓ | Descend | Shift runs |
 | Ctrl | Brake to a hover, including on approach | — |
@@ -55,11 +55,16 @@ release the berth and keep holding it to climb once clear of the platform.
 | Tab | Release or capture cursor; flight brakes while released | Release or capture cursor |
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
-**A/D** moves sideways without changing heading. The body leans into the
-acceleration, rocks back gently when you release the key and settles. Hold **Q**
-or **E** to bank around the nose-to-tail axis. At a hover the limit is 25°.
+**Q/E** moves sideways without changing heading. The body leans into the
+acceleration, rocks back gently when you release the key and settles. Hold **A**
+or **D** to bank around the nose-to-tail axis. At a hover the limit is 25°.
 At **60 km/h forward** and above, keep holding to roll through successive
 revolutions. Release to return upright. The mouse controls heading and pitch.
+
+For small corrections, lower the speed limit to **5 km/h** with the wheel.
+Tap **Q** to slide left or **E** to slide right, then press **F** to park.
+
+![Atlas lining up on the test pier at the lowest speed limit](pier/reference/approach_controls.png)
 
 In both chase and cockpit views, move the mouse left or right to steer, up to
 climb and down to dive. Horizontal steering gets stiffer at speed. The nose

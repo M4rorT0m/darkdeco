@@ -192,8 +192,8 @@ func _physics_process(delta: float) -> void:
 	if captured:
 		command.z = _axis(KEY_W, KEY_S)
 		if upright_flight():
-			command.x = _axis(KEY_D, KEY_A)
-			bank_input = _axis(KEY_E, KEY_Q)
+			command.x = _axis(KEY_E, KEY_Q)
+			bank_input = _axis(KEY_D, KEY_A)
 			var climb := Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_UP)
 			var descend := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_DOWN)
 			command.y = float(climb) - float(descend)
@@ -531,7 +531,7 @@ func docking_obstacle() -> String:
 	if absf(offset.y) > 0.7:
 		return "Auf Höhe der Anlegestelle gehen · Leertaste / Shift" if upright_flight() else "Auf Höhe der Anlegestelle gehen · Q / E"
 	if absf(offset.z) > 0.65:
-		return "Seitlich ausrichten · A / D" if upright_flight() else "Seitlich ausrichten · Pfeiltasten ← / →"
+		return "Seitlich ausrichten · Q / E" if upright_flight() else "Seitlich ausrichten · Pfeiltasten ← / →"
 	if absf(wrapf(heading - PI / 2.0, -PI, PI)) > deg_to_rad(25.0):
 		return "Nase in Pfeilrichtung drehen"
 	if velocity.length() > DOCK_SPEED:

@@ -24,8 +24,8 @@ a single original speeder.
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then reverse at up to 18 km/h | Walk |
-| A / D | Strafe left / right | Walk sideways |
-| Q / E | Bank left / right, continuous rolls from 60 km/h forward | — |
+| A / D | Bank left / right, continuous rolls from 60 km/h forward | Walk sideways |
+| Q / E | Strafe left / right | — |
 | Left / right arrows | One roll per press from 60 km/h forward speed | Walk sideways |
 | R | Reset both cars at MERIDIAN and return on foot beside Atlas | Same |
 | Tab | Release/capture mouse; brakes while released | Release/capture mouse |
@@ -44,12 +44,12 @@ the setting survives landing, re-entry and R reset. Reverse, strafe and vertical
 movement reach 5 m/s each. The selected limit caps combined movement too.
 The cockpit speedometer tracks actual travel speed in km/h.
 
-Use **A/D** to slide alongside a berth while keeping your heading. The hull leans
-into the movement and rocks back gently on release. Hold **Q** or **E** to
+Use **Q/E** to slide alongside a berth while keeping your heading. The hull leans
+into the movement and rocks back gently on release. Hold **A** or **D** to
 roll left or right around the longitudinal axis. The speeder banks up to 25°
 in a hover. From 60 km/h forward it can keep rolling until you release the key.
 For one automatic roll at that speed, tap **←** or **→**. The speeder rights
-itself after the manoeuvre. Q/E alone leave a parked car at rest.
+itself after the manoeuvre. A/D alone leave a parked car at rest.
 
 In chase and cockpit views, move the mouse left or right to steer and up or
 down to pitch. Horizontal steering stiffens at speed. The nose eases to a stop

@@ -62,7 +62,7 @@ func run() -> void:
 	check(vehicle.pilot.walker.collision_mask == 5, "MERIDIAN retains its authored walking navigation")
 	await _check_direct_start(Vector3(0, 1, 0), "Up climb")
 	await _check_direct_start(Vector3(0, 0, 1), "W forward")
-	await _check_direct_start(Vector3.RIGHT, "D strafe")
+	await _check_direct_start(Vector3.RIGHT, "E strafe")
 	await _check_strafe_recovery()
 	await _check_city_roll_recovery()
 	await _check_city_maneuvers()

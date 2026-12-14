@@ -378,7 +378,7 @@ func _check_held_rolls() -> void:
 			else:
 				await cruise(kmh)
 			var command := Vector3.BACK if kmh > 0.0 else Vector3.ZERO
-			var label := "%s at %.0f km/h: " % ["Q" if side < 0.0 else "E", kmh]
+			var label := "%s at %.0f km/h: " % ["A" if side < 0.0 else "D", kmh]
 			var start: Vector3 = vehicle.focus_position()
 			var arc := 0.0
 			var min_step := INF
@@ -510,7 +510,7 @@ func _check_movement() -> void:
 		var right := Basis(Vector3.UP, vehicle.heading).x
 		await tick(45, Vector3.RIGHT * side)
 		check(vehicle.velocity.normalized().dot(right) * side > .999,
-			"A/D strafe relative to the new heading without gaining altitude")
+			"Q/E strafe relative to the new heading without gaining altitude")
 		await tick(180)
 		check(vehicle.velocity.length() < .01 and body_frame().y.y > .999, "released strafe settles into upright hover")
 	place()

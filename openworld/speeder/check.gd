@@ -286,12 +286,12 @@ func _check_ground_departure() -> void:
 
 func _check_native_controls() -> void:
 	var start := Vector3(0, Plan.top_y() + 1000.0, 0)
-	for code in [KEY_Q, KEY_E]:
+	for code in [KEY_A, KEY_D]:
 		vehicle.reset_at_dock()
 		await key(KEY_F, true)
 		await key(KEY_F, false)
 		var label := OS.get_keycode_string(code)
-		var direction := -1.0 if code == KEY_Q else 1.0
+		var direction := -1.0 if code == KEY_A else 1.0
 		await hold_key(code, 30)
 		check(vehicle.state == Vehicle.State.Docked and vehicle._route.is_empty(),
 			label + " alone leaves the car parked")
@@ -322,9 +322,9 @@ func _check_native_controls() -> void:
 				"captured mouse steers %s in %s" % [direction, "cockpit" if cockpit else "chase"])
 	await key(KEY_V, true)
 	await key(KEY_V, false)
-	for code in [KEY_A, KEY_D]:
+	for code in [KEY_Q, KEY_E]:
 		_place_flight(start, 0.0)
-		var direction := 1.0 if code == KEY_D else -1.0
+		var direction := 1.0 if code == KEY_E else -1.0
 		await hold_key(code, 30)
 		var delta_pos := vehicle.global_position - start
 		check(delta_pos.x * direction > .5 and Vector2(delta_pos.y, delta_pos.z).length() < .02
@@ -358,12 +358,12 @@ func _check_full_roll() -> void:
 	var seated_transform: Transform3D = vehicle.driver.transform
 	var start := vehicle.global_position
 	await key(KEY_W, true)
-	var roll_keys := [KEY_RIGHT, KEY_LEFT, KEY_Q, KEY_E] if vehicle.upright_flight() else [KEY_D, KEY_A]
+	var roll_keys := [KEY_RIGHT, KEY_LEFT, KEY_A, KEY_D] if vehicle.upright_flight() else [KEY_D, KEY_A]
 	for code in roll_keys:
 		if not vehicle.upright_flight():
 			vehicle.roll.reset()
 		var turned := 0.0
-		var direction := -1.0 if code in [KEY_D, KEY_RIGHT, KEY_E] else 1.0
+		var direction := -1.0 if code in [KEY_D, KEY_RIGHT] else 1.0
 		var min_up := 1.0
 		await key(code, true)
 		for i in 300:
@@ -373,7 +373,7 @@ func _check_full_roll() -> void:
 			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
 			min_up = minf(min_up, vehicle.cockpit_transform().basis.y.y)
 		await key(code, false)
-		if code in [KEY_Q, KEY_E]:
+		if vehicle.upright_flight() and code in [KEY_A, KEY_D]:
 			check(vehicle.maneuver_speed() > Vehicle.MAX_SPEED - 0.5, "continuous roll preserves forward speed")
 			check(turned * direction > TAU * 2.0 and min_up < -.98 and absf(vehicle.heading) < .001,
 				OS.get_keycode_string(code) + " rolls continuously around the nose axis at speed")

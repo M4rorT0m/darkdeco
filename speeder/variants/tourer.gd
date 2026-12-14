@@ -17,6 +17,8 @@ const Prow = preload("res://speeder/variants/prow.gd")
 const HINGE_X := 0.18
 const HINGE_Z := 1.293
 const LATCH_X := 1.97
+const TAIL_LAMP_Z := 1.262 # align each lamp with its turbine outlet
+const TAIL_LAMP_Y := 0.965
 # Bottom of the leaf and top of the sill share these stations. The rise at
 # the rear clears the fender even as the bottom edge sweeps out over it.
 const SILL := [
@@ -63,6 +65,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 		door.commit()
 	_rear_bench(b)
 	_bumpers(b)
+	_lamp_housings(b)
 	b.commit()
 	_windscreen(world, geometry)
 	Turbines.build(world, geometry, true)
@@ -287,6 +290,21 @@ static func _windscreen(world, geometry: Node3D) -> void:
 	b.commit()
 
 
+# Bed the torpedo-shaped buckets into the descending wings. The turned
+# bezels and smoked lenses stay on the car when the lights are off.
+static func _lamp_housings(b) -> void:
+	var y := TAIL_LAMP_Y
+	for side: float in [-1.0, 1.0]:
+		var z := side * TAIL_LAMP_Z
+		Model._pod(b, [Vector4(4.39, 1.12, 0.034, 0.044),
+			Vector4(4.60, 1.073, 0.114, 0.092), Vector4(4.83, 1.011, 0.149, 0.14),
+			Vector4(4.98, 0.976, 0.16, 0.16), Vector4(5.051, y, 0.152, 0.152)], z, _dark)
+		Model._pod(b, [Vector4(5.022, y, 0.156, 0.156), Vector4(5.052, y, 0.16, 0.16),
+			Vector4(5.073, y, 0.142, 0.142)], z, Turbines._silver)
+		Model._pod(b, [Vector4(5.068, y, 0.133, 0.133), Vector4(5.087, y, 0.127, 0.127)], z, DEEP)
+		Model._pod(b, [Vector4(5.085, y, 0.112, 0.112), Vector4(5.103, y, 0.074, 0.074)], z, "#364a52")
+
+
 static func _rear_lights(world, geometry: Node3D) -> Node3D:
 	var node := Node3D.new()
 	node.name = "RearLights"
@@ -294,19 +312,19 @@ static func _rear_lights(world, geometry: Node3D) -> Node3D:
 	var b = world.new_builder(node, "tourer_tail_lamps")
 	b.light = 0.0
 	b.fog = 0.0
-	# Recess the trim into the tail, leaving just the amber line proud.
-	for i in 24:
-		var a := _tail_point(float(i) / 12.0 - 1.0)
-		var c := _tail_point(float(i + 1) / 12.0 - 1.0)
-		b.beam(a, c, 0.126, 0.11, DEEP)
-		b.beam(a + Vector3.RIGHT * 0.057, c + Vector3.RIGHT * 0.057, 0.031, 0.073, "#7e6043")
-		b.beam(a + Vector3.RIGHT * 0.071, c + Vector3.RIGHT * 0.071, 0.026, 0.04, "#f6c27a")
+	var y := TAIL_LAMP_Y
+	for side: float in [-1.0, 1.0]:
+		var z := side * TAIL_LAMP_Z
+		# The amber reflection touches the inner lip of the housing.
+		Model._pod(b, [Vector4(5.082, y, 0.13, 0.13), Vector4(5.091, y, 0.124, 0.124)], z, "#95603a")
+		Model._pod(b, [Vector4(5.089, y, 0.113, 0.113), Vector4(5.107, y, 0.097, 0.097),
+			Vector4(5.119, y, 0.066, 0.066), Vector4(5.123, y, 0.03, 0.03)], z, _lens)
 	b.commit()
 	return node
 
 
-static func _tail_point(t: float) -> Vector3:
-	return Vector3(5.196 - 0.079 * pow(t, 4), 0.95 + 0.022 * t * t, 0.785 * t)
+static func _lens(_p: Vector3, n: Vector3) -> Color:
+	return Color("#cc8348").lerp(Color("#ffd694"), pow(maxf(0.0, n.x), 5.0))
 
 
 static func _path(b, points: Array, width: float, shade) -> void:

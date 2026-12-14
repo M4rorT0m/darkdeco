@@ -56,6 +56,7 @@ const SCENES := {
 	"footbench": "res://foot/bench/scene.gd",   ## the foot kit's bench: three plain hosts under the city fog (menu, no key)
 	"bank": "res://bank/scene.gd",   ## AUREL RESERVE: a stepped bank with a rooftop temple (key 4)
 	"valmont": "res://valmont/scene.gd",   ## WIP: one building, VALMONT, a billionaire's party tower, free fly (menu, no key)
+	"lysandre": "res://lysandre/scene.gd",   ## private residences and sky salon
 	"plaza": "res://plaza/scene.gd",   ## WIP: THE PLAZA in lot E3 (a square at L2, a flight garage whose roof at L4 is the casino's and VALMONT's flight deck), free fly (menu, no key)
 	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
 	"station": "res://station/scene.gd",   ## WIP: a broad department store (MERIDIAN) with a train station at its foot, free fly (menu, no key)
@@ -92,6 +93,7 @@ const SCENE_INFO := {
 	"footbench": ["world", "The foot kit's bench: lower levels on three plain hosts"],
 	"bank": ["world", "AUREL RESERVE: rooftop temple, terraces and an air dock"],
 	"valmont": ["world", "VALMONT, a billionaire's party tower, free fly"],
+	"lysandre": ["world", "LYSANDRE, private residences beneath a suspended sky salon"],
 	"plaza": ["world", "THE PLAZA: a square at station level and the shared flight deck above it, free fly"],
 	"backdrop": ["world", "Five plain background buildings in a row, free fly"],
 	"station": ["world", "MERIDIAN: a department store, a train station at its foot"],

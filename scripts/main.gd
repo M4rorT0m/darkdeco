@@ -55,7 +55,8 @@ const SCENES := {
 	"club": "res://club/scene.gd",   ## WIP: one building, a members' club (menu, no key)
 	"apartments": "res://apartments/scene.gd",   ## WIP: one building, an apartment house (menu, no key)
 	"footbench": "res://foot/bench/scene.gd",   ## the foot kit's bench: three plain hosts under the city fog (menu, no key)
-	"bank": "res://bank/scene.gd",   ## AUREL RESERVE: a stepped bank with a rooftop temple (key 4)
+	"bank": "res://bank/scene.gd",   ## AUREL RESERVE
+	"templebank": "res://templebank/scene.gd",
 	"valmont": "res://valmont/scene.gd",   ## WIP: one building, VALMONT, a billionaire's party tower, free fly (menu, no key)
 	"seraphine": "res://seraphine/scene.gd",
 	"lysandre": "res://lysandre/scene.gd",   ## private residences and sky salon
@@ -94,6 +95,7 @@ const SCENE_INFO := {
 	"apartments": ["world", "The apartment house, free fly"],
 	"footbench": ["world", "The foot kit's bench: lower levels on three plain hosts"],
 	"bank": ["world", "AUREL RESERVE: rooftop temple, terraces and an air dock"],
+	"templebank": ["world", "AUREL BANK, shopping galleries and a garden temple"],
 	"valmont": ["world", "VALMONT, a billionaire's party tower, free fly"],
 	"seraphine": ["world", "Private residences with a sky salon and a suspended jewel"],
 	"lysandre": ["world", "LYSANDRE, private residences beneath a suspended sky salon"],

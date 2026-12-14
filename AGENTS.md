@@ -19,7 +19,8 @@ Read this file, then `docs/SCENES.md`, before changing anything.
 | police | `police/` (programme: `police/PROGRAM.html`) | WIP: the police headquarters CENTRAL, a watch tower with a depot flank on the lot either side, three lots wide (scene menu, M) |
 | press | `press/` | WIP: one building, the newspaper house (scene menu, M) |
 | blank | `blank/` | template: an empty building to copy for a new building (no key, `--scene=blank`; `docs/BUILDING_GUIDE.md`) |
-| bank | `bank/` | AUREL RESERVE: a broad rounded bank with a rooftop temple, terraces and an air dock (key 4; `bank/README.md`) |
+| bank | `bank/` | AUREL RESERVE with a rooftop temple, terraces and an air dock (M → MORE, `bank/README.md`) |
+| templebank | `templebank/` | AUREL BANK with shopping galleries and a garden temple (M → MORE, `templebank/README.md`) |
 | lineup | `lineup/` | THE BUILDINGS (key 2): every hand-built single building in one row, built from the open world's own files; N / P step between them |
 | backdrop | `backdrop/` | five plain background buildings in a lineup (scene menu, M) |
 | station | `station/` | WIP: one building, the department store MERIDIAN with STATION WEST at its foot; installed in open-world lot F4 (scene menu, M) |

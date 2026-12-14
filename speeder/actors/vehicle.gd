@@ -661,7 +661,7 @@ func _process(_delta: float) -> void:
 		_update_visual(0.0)
 
 
-func _update_visual(_delta: float) -> void:
+func _update_visual(delta: float) -> void:
 	# Full flight attitude is expressed in world space, independently of its public
 	# projected yaw. Model and collision share one pivot and one pitched frame.
 	var attitude: Basis
@@ -687,6 +687,8 @@ func _update_visual(_delta: float) -> void:
 			hull_shape.basis = Basis(Vector3.BACK, PI / 2.0 + _visual_pitch)
 	assembly.basis = attitude
 	Cockpit.set_speed_kmh(_geometry, _motion_speed * 3.6)
+	if delta > 0.0:
+		_geometry.get_node("Rotors").advance(delta, not inspection and not is_walking(), _motion_speed)
 	assembly.position = BODY_PIVOT - attitude * BODY_PIVOT
 	assembly.position.y += 0.032 * sin(Sim.t * 1.1) if inspection or state == State.Flight else 0.0
 	if is_instance_valid(_shadow_node):

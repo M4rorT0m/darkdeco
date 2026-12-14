@@ -5,6 +5,7 @@ extends RefCounted
 const Profile = preload("res://speeder/variants/profile.gd")
 const Model = preload("res://speeder/model.gd")
 const Nacelle = preload("res://speeder/engine.gd")
+const Rotors = preload("res://speeder/rotors.gd")
 const INK := Color("#0c171e")
 const METAL := Color("#8da8ad")
 const MOUTH := -4.20
@@ -55,6 +56,7 @@ const REAR_VELOUR := [
 static func build(world, geometry: Node3D, tourer: bool) -> void:
 	var wing := ATLAS if tourer else VELOUR
 	var aft := REAR_ATLAS if tourer else REAR_VELOUR
+	Rotors.new().setup(world, geometry, Vector3(-4.064, HUB_Y, AXIS), _fan, 0.0)
 	for side: float in [-1.0, 1.0]:
 		var cover = world.new_builder(geometry, "swept_wing")
 		cover.light = 0.0
@@ -224,6 +226,13 @@ static func _intake(b, z: float, outer: PackedVector3Array) -> void:
 			_join(b, prev, ring, shades[i - 1])
 		prev = ring
 	_join(b, prev, outer, shades[-1])
+	Model._pod(b, [Vector4(-4.162, HUB_Y, 0.025, 0.025), Vector4(-4.154, HUB_Y, 0.066, 0.066),
+		Vector4(-4.124, HUB_Y, 0.115, 0.115), Vector4(-4.068, HUB_Y, 0.15, 0.15),
+		Vector4(-3.96, HUB_Y, 0.162, 0.162)], z, _enamel)
+	Model._pod(b, [Vector4(-4.169, HUB_Y, 0.036, 0.036), Vector4(-4.14, HUB_Y, 0.065, 0.065)], z, _silver)
+
+
+static func _fan(b, side: float) -> void:
 	# Swept vanes have a broad painted face and a lighter leading bevel. Keeping
 	# them close to the rim leaves the full fan visible at the front-quarter view.
 	var pitch := TAU / Nacelle.VANES
@@ -233,22 +242,18 @@ static func _intake(b, z: float, outer: PackedVector3Array) -> void:
 		for polar: Vector2 in [Vector2(0.127, 0.39), Vector2(0.31, 0.17), Vector2(0.455, 0.0),
 				Vector2(0.455, pitch * 0.76), Vector2(0.29, pitch * 0.76 + 0.16),
 				Vector2(0.127, pitch * 0.86 + 0.39)]:
-			face.append(Vector3(-4.064, HUB_Y + sin(a + polar.y) * polar.x, z + cos(a + polar.y) * polar.x))
+			face.append(Nacelle.fan_point(polar, a, side))
 		var back := PackedVector3Array()
 		for p in face:
 			back.append(p + Vector3(0.086, 0.0, 0.0))
 		b.loft(face, back, _blade)
 		b.beam(face[1] + Vector3.LEFT * 0.002, face[2] + Vector3.LEFT * 0.002, 0.009, 0.009, METAL)
-	Model._pod(b, [Vector4(-4.162, HUB_Y, 0.025, 0.025), Vector4(-4.154, HUB_Y, 0.066, 0.066),
-		Vector4(-4.124, HUB_Y, 0.115, 0.115), Vector4(-4.068, HUB_Y, 0.15, 0.15),
-		Vector4(-3.96, HUB_Y, 0.162, 0.162)], z, _enamel)
-	Model._pod(b, [Vector4(-4.169, HUB_Y, 0.036, 0.036), Vector4(-4.14, HUB_Y, 0.065, 0.065)], z, _silver)
 
 
 static func _blade(p: Vector3, n: Vector3) -> Color:
 	if n.x > -0.5:
 		return INK
-	var h := clampf((p.y - HUB_Y + 0.46) / 0.92, 0.0, 1.0)
+	var h := clampf((p.y + 0.46) / 0.92, 0.0, 1.0)
 	return Color("#304958").lerp(Color("#819ba2"), h)
 
 

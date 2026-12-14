@@ -251,10 +251,9 @@ func _fit_list() -> void:
 
 ## The top rows: the scenes of SCENE_KEYS that SCENES registers, in SCENE_KEYS order.
 func _top() -> Array:
-	var c: Dictionary = _main.get_script().get_script_constant_map()
-	var scenes: Dictionary = c.get("SCENES", {})
+	var scenes: Dictionary = _main.SCENES
 	var out: Array = []
-	for n in c.get("SCENE_KEYS", []):
+	for n in _main.SCENE_KEYS:
 		if scenes.has(n) and not out.has(n):
 			out.append(n)
 	return out
@@ -264,11 +263,10 @@ func _top() -> Array:
 ## SCENE_INFO order, then every scene of SCENES that SCENE_INFO does not list, under "Other";
 ## the top rows (skip) left out.
 func _groups(skip: Array) -> Array:
-	var c: Dictionary = _main.get_script().get_script_constant_map()
-	var scenes: Dictionary = c.get("SCENES", {})
-	var info: Dictionary = c.get("SCENE_INFO", {})
+	var scenes: Dictionary = _main.SCENES
+	var info: Dictionary = _main.SCENE_INFO
 	var out: Array = []
-	for g in c.get("SCENE_GROUPS", []):
+	for g in _main.SCENE_GROUPS:
 		var names: Array = []
 		for n in info:
 			if scenes.has(n) and not skip.has(n) and String(info[n][0]) == String(g[0]):
@@ -363,10 +361,9 @@ func _build() -> void:
 	_scroll.add_child(list)
 	_list = list
 
-	var c: Dictionary = _main.get_script().get_script_constant_map()
-	var scenes: Dictionary = c.get("SCENES", {})
-	var info: Dictionary = c.get("SCENE_INFO", {})
-	var keys: Array = c.get("SCENE_KEYS", [])
+	var scenes: Dictionary = _main.SCENES
+	var info: Dictionary = _main.SCENE_INFO
+	var keys: Array = _main.SCENE_KEYS
 	var desc_of := func(n: String) -> String:
 		return String(info[n][1]) if info.has(n) and (info[n] as Array).size() > 1 else ""
 	# the top rows, each with its digit
@@ -624,9 +621,8 @@ func _run_selftest() -> void:
 	var pl := get_tree().get_first_node_in_group("player")
 	if pl != null and "_active" in pl:
 		pl.set("_active", true)
-	var c: Dictionary = _main.get_script().get_script_constant_map()
-	var keys: Array = c["SCENE_KEYS"]
-	var scenes: Dictionary = c["SCENES"]
+	var keys: Array = _main.SCENE_KEYS
+	var scenes: Dictionary = _main.SCENES
 	print("[menu-test] scene %s, walker %s, camera rig %s" % [Sim.scene, "yes" if pl != null else "no",
 		_main.rig.get_script().resource_path if _main.rig != null else "none"])
 

@@ -32,6 +32,7 @@ const Sim = preload("res://scripts/sim.gd")
 const Builder = preload("res://scripts/builder.gd")
 
 const SCENES := {
+	"vale": "res://vale/scene.gd",
 	"city": "res://scripts/scenes/city.gd",
 	"speeder": "res://speeder/scene.gd",
 	"coachwork": "res://speeder/variants/scene.gd",
@@ -100,6 +101,7 @@ const SCENE_INFO := {
 	"footbench": ["world", "The foot kit's bench: lower levels on three plain hosts"],
 	"bank": ["world", "AUREL RESERVE: rooftop temple, terraces and an air dock"],
 	"templebank": ["world", "AUREL BANK, shopping galleries and a garden temple"],
+	"vale": ["world", "A collector's skyscraper with a reception on the terraces"],
 	"valmont": ["world", "VALMONT, a billionaire's party tower, free fly"],
 	"seraphine": ["world", "Private residences with a sky salon and a suspended jewel"],
 	"lysandre": ["world", "LYSANDRE, private residences beneath a suspended sky salon"],

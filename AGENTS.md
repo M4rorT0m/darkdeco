@@ -11,6 +11,7 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   | scene | folder / config | status |
   |---|---|---|
   | city | `regions/`, `scripts/scenes/city.gd` | done, the reference look |
+  | vale | `vale/` | Vale House and its rooftop reception (M → MORE) |
   | casino_exterior | `casino_exterior/` | Casino exterior with an orbit camera (M → MORE) |
   | casino_study | `casino_study/` | Casino building study with a free camera (M → MORE) |
   | rooftops | `rooftops/` | concept stage (`concepts/`) |

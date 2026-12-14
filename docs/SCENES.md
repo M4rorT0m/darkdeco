@@ -6,6 +6,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | name | config | what |
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
+| `vale` | `vale/scene.gd` | Vale House under M → MORE. H frames the whole house, Z the archive, X the arrival hall, J the reception terrace and C the penthouse. F6 also works from `vale/vale_house.tscn`. |
 | `casino_exterior` | `casino_exterior/scene.gd` | Standalone casino exterior with an orbit camera under M → MORE. R frames the tower, H and J frame the entrances, C the crown and B the foundation. |
 | `casino_study` | `casino_study/scene.gd` | Full-height casino study with a free camera under M → MORE. H frames the whole building, J the guest entrance, O the service side and C the crown. The empty template remains in `blank/`. |
 | `speeder` | `speeder/scene.gd` | self-righting flight trial (M → MORE): agile movement, full A/D rolls and unrestricted local mouse pitch through loops and inverted flight; combined attitude recovers upright after quiet input at every speed. W/S thrust, wheel 5–350 km/h, Q/E height, arrows strafe, Space brake/undock, F dock/exit/enter at one test jetty, R reset. Chase camera follows large rolls and settles upright; V cockpit, held-right-mouse free look. The open world shares this flight controller. `--classic-flight` selects the previous model for comparison. `--inspect` (or `--pose` / `--free`) preserves the empty workshop. Controls and scope: `speeder/README.md`. |

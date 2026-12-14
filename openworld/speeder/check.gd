@@ -90,6 +90,13 @@ func run() -> void:
 	check(get_nodes_in_group("player").size() == 1, "one active player identity")
 	check(not vehicle.driver.visible and vehicle.pilot.visible, "on-foot and seated representations do not overlap")
 	check(vehicle.pilot.walker.global_position.distance_to(registry.home().exit) < .05, "player spawns at supported boarding point")
+	var camera := root.get_camera_3d()
+	check(camera.global_position.distance_to(vehicle.focus_position()) > 9.0, "spawn camera clears the detective and both hulls")
+	if vehicle.parked:
+		for car: Node3D in [vehicle, vehicle.parked]:
+			for x in [-3.4, 3.4]:
+				for z in [-1.4, 1.4]:
+					check(camera.is_position_in_frustum(car.to_global(Vector3(x, 0.8, z))), "both cars fit in the starting view")
 	check(vehicle.pilot.walker.rig.global_basis.get_scale().is_equal_approx(Vector3.ONE), "walking detective remains normal size")
 	check(vehicle.assembly.get_node("Model").global_basis.get_scale().is_equal_approx(Vector3.ONE * .8), "speeder remains at approved scale")
 	_check_berths()
@@ -99,6 +106,7 @@ func run() -> void:
 	await key(KEY_F, true)
 	await key(KEY_F, false)
 	check(vehicle.state == Vehicle.State.Docked, "F enters the parked world speeder")
+	await _check_pair()
 	var brake_key := KEY_CTRL if vehicle.upright_flight() else KEY_SPACE
 	await key(brake_key, false)
 	await hold_key(brake_key, 1)
@@ -111,6 +119,56 @@ func run() -> void:
 	vehicle.reset_at_dock()
 	check(vehicle.is_walking() and vehicle.berth.id == "meridian_plaza", "R reset returns to MERIDIAN on foot")
 	await finish()
+
+
+func _check_pair() -> void:
+	check(vehicle.driving_atlas and is_instance_valid(vehicle.parked), "Atlas and Speedster share the plaza")
+	if not vehicle.driving_atlas or not is_instance_valid(vehicle.parked):
+		return
+	var atlas_pos := vehicle.global_position
+	var other_pos: Vector3 = vehicle.parked.global_position
+	var atlas_model: Node3D = vehicle._geometry
+	check(atlas_pos.distance_to(other_pos) > 5.0 and atlas_pos.distance_to(other_pos) < 9.0,
+		"two independent parking places on the same deck")
+	check(vehicle.test_move(vehicle.global_transform, other_pos - atlas_pos), "parked Speedster blocks the Atlas")
+	check(vehicle.hull_shape.shape.radius > 1.7 and vehicle.parked.hull.shape.radius < 1.4, "Atlas has its own hull")
+	await key(KEY_C, true)
+	await key(KEY_C, false)
+	await key(KEY_T, true)
+	await key(KEY_T, false)
+	await tick(60)
+	check(vehicle.atlas.roof_amount > 0.1 and vehicle.atlas.door_amount == 1.0, "C and T operate roof and doors")
+	await key(KEY_F, true)
+	await key(KEY_F, false)
+	await tick(60)
+	check(vehicle.is_walking() and vehicle.atlas.door_amount == 0.0, "F closes doors before leaving")
+	vehicle.pilot.show_at(vehicle.parked.berth.exit + Vector3.UP * 0.02, 0.0)
+	await physics_frame
+	check(vehicle.prompt_text().contains("Speedster"), "boarding prompt names the nearer car")
+	await key(KEY_F, true)
+	await key(KEY_F, false)
+	check(not vehicle.driving_atlas and vehicle.state == Vehicle.State.Docked, "F boards the Speedster")
+	check(vehicle.global_position.is_equal_approx(other_pos) and vehicle.parked.global_position.is_equal_approx(atlas_pos)
+		and vehicle.parked.geometry == atlas_model, "switching leaves the Atlas in place")
+	check(vehicle.hull_shape.shape.radius < 1.4 and vehicle.parked.hull.shape.radius > 1.7, "hulls follow their bodies")
+	check(get_nodes_in_group("player").size() == 1 and vehicle.driver.visible and not vehicle.pilot.visible,
+		"only one detective controls both cars")
+	await hold_key(KEY_SPACE if vehicle.upright_flight() else KEY_E, 30)
+	check(vehicle.is_flying() and vehicle.global_position.y > other_pos.y + .1
+		and vehicle.parked.global_position.is_equal_approx(atlas_pos), "original can depart independently")
+	vehicle.reset_at_dock()
+	check(vehicle.is_walking() and vehicle.driving_atlas and vehicle._geometry == atlas_model
+		and vehicle.parked.global_position.is_equal_approx(other_pos), "reset restores the pair and Atlas boarding point")
+	vehicle.interact()
+	await key(KEY_T, true)
+	await key(KEY_T, false)
+	await tick(60)
+	await hold_key(KEY_W, 1)
+	check(vehicle.state == Vehicle.State.Docked and not vehicle.atlas.doors_open, "close the doors before starting")
+	await hold_key(KEY_W, 60)
+	check(vehicle.is_flying() and vehicle.atlas.door_amount == 0.0, "Atlas departs with doors shut")
+	vehicle.reset_at_dock()
+	vehicle.interact()
 
 
 func _check_berths() -> void:
@@ -205,6 +263,25 @@ func _check_native_controls() -> void:
 			and vehicle.velocity.length() < .01, OS.get_keycode_string(code) + " turns in place without climbing")
 
 	var start := Vector3(0, Plan.top_y() + 1000.0, 0)
+	for cockpit in [false, true]:
+		_place_flight(start, 0.0)
+		if cockpit:
+			await key(KEY_V, true)
+			await key(KEY_V, false)
+		await process_frame
+		check(main.rig.controller.is_cockpit_view() == cockpit, "V changes the Atlas flight camera")
+		for direction: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			_place_flight(start, 0.0)
+			var motion := InputEventMouseMotion.new()
+			motion.relative = direction * 180.0
+			Input.parse_input_event(motion)
+			await process_frame
+			await tick(10)
+			var nose: Vector3 = -vehicle._flight_frame.z
+			check(Vector2(nose.x, -nose.y).dot(direction) > 0.02,
+				"captured mouse steers %s in %s" % [direction, "cockpit" if cockpit else "chase"])
+	await key(KEY_V, true)
+	await key(KEY_V, false)
 	for code in [KEY_A, KEY_D]:
 		_place_flight(start, 0.0)
 		var direction := 1.0 if code == KEY_D else -1.0

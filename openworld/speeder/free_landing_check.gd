@@ -176,31 +176,31 @@ func _check_city_maneuvers() -> void:
 	var rig: Node = main.rig.controller
 	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
 	vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
-	var turned := 0.0
+	var climb := 0.0
 	var min_up := 1.0
 	var max_step := 0.0
-	for i in 600:
+	for i in 480:
 		var before := _combined()
-		vehicle.steer_mouse(Vector2(0, -32))
+		vehicle.steer_mouse(Vector2(0, -32 if i < 180 else 32))
 		await tick(1, Vector3(0, 0, 1))
 		var after := _combined()
 		var step := before.z.signed_angle_to(after.z, before.x)
-		turned += step
+		climb = maxf(climb, -after.z.y)
 		max_step = maxf(max_step, absf(step))
 		min_up = minf(min_up, after.y.dot(Vector3.UP))
-		if turned > PI + .2:
-			break
-	check(turned > PI + .2 and min_up < -.98,
-		"city mouse pitch continues through vertical and inverted flight")
-	check(max_step < deg_to_rad(3.0) and _combined().is_finite(),
-		"city pitch passes the vertical pole continuously")
+		if i == 179:
+			check(climb <= sin(deg_to_rad(30.05)) and -after.z.y > sin(deg_to_rad(29.5))
+				and vehicle.velocity.y > 0.0, "city climb settles at the 30-degree stop")
+	check((-_combined().z).distance_to(Vector3.DOWN) < .001 and vehicle.velocity.normalized().y < -.9999,
+		"city dive reaches vertical flight under thrust")
+	check(max_step < deg_to_rad(3.0) and min_up >= -.0001 and _combined().is_finite(),
+		"city pitch remains continuous without looping through the vertical")
 	await tick(480, Vector3(0, 0, 1))
 	rig._update_view(DT)
 	check(_combined().y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
 		"released city pitch maneuver restores upright body and camera under thrust")
 
-	# Fly powered U-turns both ways. Banking should level on release while the
-	# heading stays reversed and forward thrust follows the new course.
+	# Pass the reversed course and keep holding each key for a full circle.
 	for side: float in [-1.0, 1.0]:
 		var start := Vector3(0, Plan.top_y() + 1000.0, 0)
 		_place_flight(start, 0.0)
@@ -208,21 +208,25 @@ func _check_city_maneuvers() -> void:
 		await tick(3, Vector3(0, 0, 1))
 		var lowest_up := 1.0
 		var arc := 0.0
-		for i in 720:
+		var halfway := false
+		for i in 900:
 			var before: float = vehicle.heading
 			await tick(1, Vector3(0, 0, 1), false, 0.0, side)
 			arc -= side * wrapf(vehicle.heading - before, -PI, PI)
 			lowest_up = minf(lowest_up, _combined().y.y)
-			if arc >= PI - deg_to_rad(4.0):
+			if not halfway and arc >= PI:
+				halfway = true
+				check((vehicle.global_position.x - start.x) * side > 1.0 and (-_combined().z).dot(Vector3.BACK) > .99,
+					"city yaw passes the reversed course on the requested side")
+			if arc >= TAU:
 				break
-		check(arc > deg_to_rad(175.0) and lowest_up > 0.0 and lowest_up < .999,
-			"powered city yaw banks through a U-turn without inverting")
-		check((vehicle.global_position.x - start.x) * side > 1.0 and absf(vehicle.global_position.y - start.y) < .1,
-			"city yaw turns in the requested direction without changing height")
+		check(arc >= TAU and lowest_up > 0.0 and lowest_up < .999,
+			"powered city yaw banks through a full circle without inverting")
+		check(absf(vehicle.global_position.y - start.y) < .1, "city yaw holds altitude")
 		await tick(240, Vector3(0, 0, 1))
 		rig._update_view(DT)
-		check(vehicle.velocity.normalized().dot(Vector3.BACK) > .97 and (-_combined().z).dot(Vector3.BACK) > .97,
-			"yaw release retains reversed course under thrust")
+		check(vehicle.velocity.normalized().dot(Vector3.FORWARD) > .97 and (-_combined().z).dot(Vector3.FORWARD) > .97,
+			"yaw release after a full turn retains the original course under thrust")
 		check(_combined().y.y > .999 and rig.camera.global_basis.y.y > .999,
 			"city yaw release levels the body and chase camera")
 
@@ -367,23 +371,27 @@ func _check_hover_berth() -> void:
 
 
 func _check_vertical_collision() -> void:
-	# Maintain a deliberate 50-degree descent with small measured mouse corrections.
-	# Pitch is unrestricted; holding a large input would now complete a loop instead
-	# of remaining at the old downward stop.
+	# Compare a controlled descent with a held vertical dive into the same floor.
+	await _descent_to_floor(50.0)
+	await _descent_to_floor(90.0)
+	vehicle.speed_limit_index = 7
+
+
+func _descent_to_floor(degrees: float) -> void:
 	for kmh in [125.0, 350.0]:
 		_place_flight(Vector3(10000.0, Plan.ground_y() + 120.0, 0.0), 0.0)
 		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(int(kmh))
 		vehicle.velocity = Vector3(0, 0, -kmh / 3.6)
-		check(is_equal_approx(vehicle.minimum_height(), Plan.ground_y() + Vehicle.HOVER_HEIGHT),
-			"level city hull keeps its original ground hover height")
+		check(is_equal_approx(vehicle.minimum_height(), Plan.ground_y() + vehicle.landing.hover_height()),
+			"level city hull keeps the selected model's ground hover height")
 		var reached_floor := false
 		var max_down := 0.0
 		var min_clearance := INF
 		for i in 480:
 			var aim: Basis = vehicle.aim_basis()
 			var pitch := asin(clampf(-aim.z.y, -1.0, 1.0))
-			var error := -deg_to_rad(50.0) - pitch
-			var pixels := clampf(-error * 250.0, -40.0, 40.0)
+			var error := -deg_to_rad(degrees) - pitch
+			var pixels := 40.0 if degrees == 90.0 else clampf(-error * 250.0, -40.0, 40.0)
 			if absf(pixels) < .01:
 				pixels = .01 if i % 2 == 0 else -.01
 			vehicle.steer_mouse(Vector2(0, pixels))
@@ -395,20 +403,20 @@ func _check_vertical_collision() -> void:
 			var clearance := pose.origin.y - half_y - Plan.ground_y()
 			min_clearance = minf(min_clearance, clearance)
 			reached_floor = reached_floor or (clearance <= vehicle.safe_margin + .001 and vehicle.velocity.y >= -.0001)
-		check(max_down > sin(deg_to_rad(40)) and max_down < sin(deg_to_rad(55)),
-			"city sustains a deliberately controlled pitched descent at %.0f km/h" % kmh)
-		check(reached_floor, "pitched descent reaches floor clearance and stops sinking at %.0f km/h" % kmh)
+		var label := "%.0f-degree descent at %.0f km/h: " % [degrees, kmh]
+		check(absf(asin(clampf(max_down, 0.0, 1.0)) - deg_to_rad(degrees)) < deg_to_rad(1.0),
+			label + "reaches the requested pitch")
+		check(reached_floor, label + "reaches floor clearance and stops sinking")
 		check(min_clearance >= vehicle.safe_margin - .001,
-			"pitched hull stays above floor throughout descent at %.0f km/h" % kmh)
+			label + "pitched hull stays above floor throughout descent")
 		var query := PhysicsShapeQueryParameters3D.new()
 		query.shape = vehicle.hull_shape.shape
 		query.transform = vehicle.hull_shape.global_transform
 		query.collision_mask = 8
 		query.exclude = [vehicle.get_rid()]
 		check(root.world_3d.direct_space_state.intersect_shape(query, 1).is_empty(),
-			"pitched hull does not penetrate the world floor at %.0f km/h" % kmh)
-		print("DESCENT %.0f km/h minimum floor clearance %.5f m" % [kmh, min_clearance])
-	vehicle.speed_limit_index = 7
+			label + "pitched hull does not penetrate the world floor")
+		print(label, "minimum floor clearance %.5f m" % min_clearance)
 
 
 func _check_removed_berth(source: MeshInstance3D) -> void:

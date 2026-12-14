@@ -141,15 +141,20 @@ func prompt_text() -> String:
 	return super.prompt_text()
 
 
-## Fit a roll-safe cylinder to actual scaled vertices, keeping the proven pivot.
 func model_envelope() -> Vector2:
+	return measure_envelope(assembly)
+
+
+## Fit a roll-safe cylinder to actual scaled vertices, keeping the proven pivot.
+static func measure_envelope(root: Node3D) -> Vector2:
 	var half_length := 0.0
 	var radius := 0.0
-	for child in assembly.find_children("*", "MeshInstance3D", true, false):
+	var inverse := root.global_transform.affine_inverse()
+	for child in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := child as MeshInstance3D
 		if mesh_node.mesh == null:
 			continue
-		var relative := assembly.global_transform.affine_inverse() * mesh_node.global_transform
+		var relative := inverse * mesh_node.global_transform
 		for surface in mesh_node.mesh.get_surface_count():
 			var arrays := mesh_node.mesh.surface_get_arrays(surface)
 			for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:

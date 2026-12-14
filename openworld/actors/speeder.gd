@@ -1,5 +1,5 @@
 extends Node3D
-## Scene 7's playable vehicle. The design workshop remains independent on key 1.
+## City flight and walking share one detective and one vehicle controller.
 const Berths = preload("res://openworld/speeder/berths.gd")
 const Collisions = preload("res://openworld/speeder/collisions.gd")
 const Vehicle = preload("res://openworld/speeder/vehicle.gd")

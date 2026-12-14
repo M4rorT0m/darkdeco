@@ -33,6 +33,34 @@ var city: Node3D
 var _poll := 0.0
 var _fingerprint := ""
 var _home_id := HOME_ID
+var _atlas_height := 0.0
+var original_pad: Dictionary = {}
+
+
+func pair_at_meridian(atlas_height: float) -> void:
+	_atlas_height = atlas_height
+	_place_pair()
+
+
+func _place_pair() -> void:
+	original_pad.clear()
+	var pad := by_id(HOME_ID)
+	if _atlas_height <= 0.0 or pad.is_empty():
+		return
+	# Keep the original in its existing spot. The Atlas sits one bay over
+	# on the same plaza, slightly angled to clear the bench on departure.
+	original_pad = pad.duplicate()
+	original_pad["ground"] = true
+	var store := _building("store")
+	var local := store.to_local(pad.position)
+	local.x -= 6.7
+	local.z -= 1.25
+	pad.position = store.to_global(local)
+	pad.position.y = float(pad.deck_y) + _atlas_height
+	pad.heading = -0.36
+	# Leave room between the driver and the Atlas's wider rear fairing.
+	pad.exit_side = 3.16
+	pad.exit = exit_points(pad, pad.heading)[0]
 
 
 func setup(_world, _opts: Dictionary) -> void:
@@ -119,6 +147,7 @@ func rebuild() -> void:
 		var layer := int(dock["li"])
 		_add("district_%s_L%d" % [lot, layer + 1], "%s · Ladesteg L%d" % [lot, layer + 1],
 			point, heading, normal, world_rect, point.y - HOVER_HEIGHT, "openworld/gen/emit_decks.gd")
+	_place_pair()
 	_fingerprint = _building_fingerprint()
 	print("[speeder berths] %d existing platforms registered" % berths.size())
 	rebuilt.emit()
@@ -176,7 +205,7 @@ func exit_points(berth: Dictionary, heading: float) -> Array[Vector3]:
 	var basis := Basis(Vector3.UP, heading - PI / 2.0)
 	# Prefer the driver's side, then passenger side. Keep the candidate within the real deck.
 	for side in [1.0, -1.0]:
-		for distance in [EXIT_SIDE, 1.95]:
+		for distance in [float(berth.get("exit_side", EXIT_SIDE)), EXIT_SIDE if berth.has("exit_side") else 1.95]:
 			var p := origin + basis * Vector3(1.17, 0.0, side * distance)
 			p.y = float(berth["deck_y"])
 			if rect.has_point(Vector2(p.x, p.z)):

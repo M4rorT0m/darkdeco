@@ -27,6 +27,9 @@ var _floor_query := PhysicsRayQueryParameters3D.new()
 var _body_query := PhysicsShapeQueryParameters3D.new()
 var _standing_query := PhysicsShapeQueryParameters3D.new()
 var _space: PhysicsDirectSpaceState3D
+var _hull := CylinderShape3D.new()
+var _footprint := PackedVector2Array()
+var _exit_extra := 0.0
 
 
 func setup(p_vehicle: CharacterBody3D) -> void:
@@ -35,11 +38,10 @@ func setup(p_vehicle: CharacterBody3D) -> void:
 	_floor_query.collision_mask = FLOOR_MASK
 	_floor_query.hit_from_inside = false
 	_floor_query.hit_back_faces = true
-	var hull := CylinderShape3D.new()
-	hull.height = HULL_LENGTH
-	hull.radius = HULL_RADIUS
-	_body_query.shape = hull
-	_body_query.collision_mask = FLIGHT_MASK
+	set_envelope(Vector2(HULL_LENGTH, HULL_RADIUS))
+	_body_query.shape = _hull
+	# A parked speeder blocks the hull and the walker, but never provides a floor.
+	_body_query.collision_mask = FLIGHT_MASK | 4
 	_body_query.margin = 0.035
 	var standing := CapsuleShape3D.new()
 	standing.radius = 0.26
@@ -53,6 +55,30 @@ func setup(p_vehicle: CharacterBody3D) -> void:
 	_body_query.exclude = excludes
 	_standing_query.exclude = excludes
 	_floor_query.exclude = excludes
+
+
+func set_envelope(size: Vector2) -> void:
+	_hull.height = size.x
+	_hull.radius = size.y
+	_exit_extra = maxf(0.0, size.y - HULL_RADIUS)
+	# Preserve the roadster's clearance at each end, adding intermediate probes
+	# for a longer model so narrow holes are still detected.
+	var extension := (size.x - HULL_LENGTH) * 0.5
+	var front := -3.02 - extension
+	var rear := 3.71 + extension
+	_footprint = PackedVector2Array([
+		Vector2(front, -size.y), Vector2(rear, -size.y),
+		Vector2(rear, size.y), Vector2(front, size.y), Vector2.ZERO,
+	])
+	var side := size.y / HULL_RADIUS
+	for x in range(ceili(front + 0.1), floori(rear - 0.1) + 1):
+		for z: float in [-side, 0.0, side]:
+			_footprint.append(Vector2(x, z))
+
+
+func hover_height() -> float:
+	# Leave clearance for the hull query's 3.5 cm margin above a solid deck.
+	return maxf(HOVER_HEIGHT, _hull.radius - PIVOT.y + 0.05)
 
 
 func find(at: Vector3, heading: float) -> Dictionary:
@@ -69,7 +95,7 @@ func find(at: Vector3, heading: float) -> Dictionary:
 		for i in samples:
 			var angle := heading + TAU * float(i) / float(samples)
 			var sample := at + Vector3(sin(angle), 0.0, cos(angle)) * radius
-			var hit := _floor(sample, at.y + HEIGHT_RANGE, at.y - HEIGHT_RANGE - HOVER_HEIGHT)
+			var hit := _floor(sample, at.y + HEIGHT_RANGE, at.y - HEIGHT_RANGE - hover_height())
 			if hit.is_empty() or hit.normal.y < UP_NORMAL:
 				continue
 			var point: Vector3 = hit.position
@@ -132,14 +158,14 @@ func validate(candidate: Dictionary) -> bool:
 
 
 func _ground_candidate(floor_point: Vector3, heading: float, hit: Dictionary) -> Dictionary:
-	var at := floor_point + Vector3.UP * HOVER_HEIGHT
+	var at := floor_point + Vector3.UP * hover_height()
 	if not _footprint_supported(at, heading) or not _hull_clear(at, heading):
 		return {}
 	var basis := Basis(Vector3.UP, heading - PI / 2.0)
 	var points: Array[Vector3] = []
 	for side: float in [1.0, -1.0]:
 		for offset: float in [EXIT_DISTANCE, 1.95]:
-			var point := at + basis * Vector3(1.17, 0.0, side * offset)
+			var point := at + basis * Vector3(1.17, 0.0, side * (offset + _exit_extra))
 			point.y = floor_point.y
 			if _standing_clear(point):
 				points.append(point)
@@ -151,7 +177,7 @@ func _ground_candidate(floor_point: Vector3, heading: float, hit: Dictionary) ->
 
 func _edge_candidate(exit_point: Vector3, heading: float, side: float, hit: Dictionary) -> Dictionary:
 	var basis := Basis(Vector3.UP, heading - PI / 2.0)
-	var at := exit_point - basis * Vector3(1.17, 0.0, side * EDGE_EXIT_DISTANCE)
+	var at := exit_point - basis * Vector3(1.17, 0.0, side * (EDGE_EXIT_DISTANCE + _exit_extra))
 	at.y = exit_point.y + SIDE_HOVER_OFFSET
 	if not _hull_clear(at, heading):
 		return {}
@@ -177,17 +203,12 @@ func _candidate(at: Vector3, heading: float, floor_y: float, points: Array[Vecto
 
 func _footprint_supported(at: Vector3, heading: float) -> bool:
 	var basis := Basis(Vector3.UP, heading - PI / 2.0)
-	var y := at.y - HOVER_HEIGHT
+	var y := at.y - hover_height()
 	# Start with corners and centre, then test the intermediate footprint. This catches
 	# the city's open courtyards/bridge holes rather than treating an outer AABB as solid.
-	for local: Vector2 in [Vector2(-3.02, -1.31), Vector2(3.71, -1.31),
-		Vector2(3.71, 1.31), Vector2(-3.02, 1.31), Vector2.ZERO]:
+	for local: Vector2 in _footprint:
 		if not _supported(at + basis * Vector3(local.x, 0, local.y), y):
 			return false
-	for x: float in [-2.0, -1.0, 0.0, 1.0, 2.0, 3.0]:
-		for z: float in [-1.0, 0.0, 1.0]:
-			if not _supported(at + basis * Vector3(x, 0, z), y):
-				return false
 	return true
 
 

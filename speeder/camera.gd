@@ -129,6 +129,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_R:
 			_cancel_free_look()
 			vehicle.reset_at_dock()
+			orbit_yaw = vehicle.aim_yaw
+			orbit_pitch = 0.0
 			_update_view(0.0, true)
 			get_viewport().set_input_as_handled()
 
@@ -210,16 +212,16 @@ func _update_view(delta: float, snap := false) -> void:
 	camera.projection = Camera3D.PROJECTION_FRUSTUM
 	camera.near = _chase_near
 	camera.size = Builder.H * camera.near / Builder.F
-	_distance = lerpf(_distance, WALK_DISTANCE if walking else FLIGHT_DISTANCE, blend)
-	# During free pitch manoeuvres the aim can lead the nose by 51 degrees. A boom
-	# on that target crosses below the hull when pulling through a half-loop.
+	var walk_scale: float = vehicle.walk_camera_scale() if walking and vehicle.has_method("walk_camera_scale") else 1.0
+	_distance = lerpf(_distance, WALK_DISTANCE * walk_scale if walking else FLIGHT_DISTANCE, blend)
+	# During a dive the aim can lead the nose by 51 degrees.
 	# Follow the actual attitude while retaining the established bank-follow spring.
 	var chase_frame: Basis = vehicle._flight_frame if flying and vehicle.upright_flight() else vehicle.aim_basis()
 	var view_frame: Basis = Basis(Vector3.UP, orbit_yaw) if walking else chase_frame * Basis(Vector3.BACK, _chase_roll.angle) * look_frame
 	var desired: Vector3
 	if walking:
 		desired = _focus + view_frame.z * (_distance * cos(orbit_pitch))
-		desired.y += 1.75 - sin(orbit_pitch) * _distance
+		desired.y += (1.75 / WALK_DISTANCE - sin(orbit_pitch)) * _distance
 	else:
 		# The boom is constant in the complete aim frame: at +/-90 degrees it never
 		# collapses into the model, and continued mouse motion carries it over the pole.

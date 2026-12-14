@@ -146,6 +146,11 @@ boarding, assisted docking and safe exits. Run it on macOS with a native display
 A native display is needed for captured-input tests. Windows must use the existing
 hidden-desktop runner as required by `AGENTS.md`.
 
+`check.gd` approaches every registered platform from four headings and verifies
+keyboard controls, rolls, pilot placement and exits. The floor and clearance
+probes include both authored navigation and architectural collision, so the
+Mail Yard pad is covered too.
+
 The separate `free_landing_check.gd` exercises unregistered roofs, narrow hover
 berths, ground takeoff, supported walking, city rebuilds and pitched collisions.
 
@@ -156,8 +161,8 @@ berths, ground takeoff, supported walking, city rebuilds and pitched collisions.
 See the [shared flight checks](../../speeder/README.md#validation) for the
 practice jetty and the optional `--classic-flight` comparison suite.
 
-Physics setup copies 28 meshes (~683k triangles), taking about one second after
-city generation on the test Mac.
+The startup log reports how many architectural meshes and triangles the flight
+collision service uses for the current city layout.
 
 Entry and exit still switch between standing and seated poses; a climbing animation
 is not part of this test. The flight model uses fictional repulsor stabilisation.

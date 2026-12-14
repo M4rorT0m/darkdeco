@@ -1,8 +1,10 @@
 # Speeder flight prototype
 
-Open **M → MORE → Tests and dev → Speeder · Flugtest** or use `--scene=speeder`.
-The [body workshop](variants/README.md) and [open world](../openworld/speeder/README.md)
-share this flight controller. **1** opens the city beside the speeder at MERIDIAN.
+Open with **M → MORE → Tests and dev → Speeder · Flugtest** or `--scene=speeder`.
+Choose **Speeder · Karosserie-Werkstatt** in the same section or use `--scene=coachwork`
+to inspect and fly Atlas, Velour and the original in the [body workshop](variants/README.md).
+**1** opens the city beside the original speeder on the MERIDIAN forecourt.
+See [open-world controls](../openworld/speeder/README.md).
 
 The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
 untextured slate floor. There are no walls, ceiling or fog. Press **Space** to

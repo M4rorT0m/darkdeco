@@ -32,6 +32,7 @@ const Sim = preload("res://scripts/sim.gd")
 const Builder = preload("res://scripts/builder.gd")
 
 const SCENES := {
+	"vale": "res://vale/scene.gd",
 	"city": "res://scripts/scenes/city.gd",
 	"speeder": "res://speeder/scene.gd",
 	"coachwork": "res://speeder/variants/scene.gd",
@@ -40,6 +41,8 @@ const SCENES := {
 	"undercity": "res://undercity/scene.gd",
 	"interior": "res://interior/scene.gd",
 	"casino": "res://casino/scene.gd",
+	"casino_exterior": "res://casino_exterior/scene.gd",
+	"casino_study": "res://casino_study/scene.gd",
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
 	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
 	"openworld": "res://openworld/scene.gd",   ## the open city at true scale (key 1, the default)
@@ -55,8 +58,11 @@ const SCENES := {
 	"club": "res://club/scene.gd",   ## WIP: one building, a members' club (menu, no key)
 	"apartments": "res://apartments/scene.gd",   ## WIP: one building, an apartment house (menu, no key)
 	"footbench": "res://foot/bench/scene.gd",   ## the foot kit's bench: three plain hosts under the city fog (menu, no key)
-	"bank": "res://bank/scene.gd",   ## AUREL RESERVE: a stepped bank with a rooftop temple (key 4)
+	"bank": "res://bank/scene.gd",   ## AUREL RESERVE
+	"templebank": "res://templebank/scene.gd",
 	"valmont": "res://valmont/scene.gd",   ## WIP: one building, VALMONT, a billionaire's party tower, free fly (menu, no key)
+	"seraphine": "res://seraphine/scene.gd",
+	"lysandre": "res://lysandre/scene.gd",   ## private residences and sky salon
 	"plaza": "res://plaza/scene.gd",   ## WIP: THE PLAZA in lot E3 (a square at L2, a flight garage whose roof at L4 is the casino's and VALMONT's flight deck), free fly (menu, no key)
 	"backdrop": "res://backdrop/scene.gd",   ## the lineup of five plain background buildings, free fly (menu, no key)
 	"station": "res://station/scene.gd",   ## WIP: a broad department store (MERIDIAN) with a train station at its foot, free fly (menu, no key)
@@ -81,6 +87,8 @@ const SCENE_INFO := {
 	"openworld": ["world", "Start beside the speeder at MERIDIAN; fly, dock and explore on foot"],
 	"lineup": ["world", "Every building in one row; N and P step from one to the next"],
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
+	"casino_exterior": ["world", "Orbit the casino exterior and inspect both entrances"],
+	"casino_study": ["world", "Fly around the guest arch, service doors and sunburst crown"],
 	"police": ["world", "CENTRAL: the police headquarters, watch head to cell block"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],
@@ -92,7 +100,11 @@ const SCENE_INFO := {
 	"apartments": ["world", "The apartment house, free fly"],
 	"footbench": ["world", "The foot kit's bench: lower levels on three plain hosts"],
 	"bank": ["world", "AUREL RESERVE: rooftop temple, terraces and an air dock"],
+	"templebank": ["world", "AUREL BANK, shopping galleries and a garden temple"],
+	"vale": ["world", "A collector's skyscraper with a reception on the terraces"],
 	"valmont": ["world", "VALMONT, a billionaire's party tower, free fly"],
+	"seraphine": ["world", "Private residences with a sky salon and a suspended jewel"],
+	"lysandre": ["world", "LYSANDRE, private residences beneath a suspended sky salon"],
 	"plaza": ["world", "THE PLAZA: a square at station level and the shared flight deck above it, free fly"],
 	"backdrop": ["world", "Five plain background buildings in a row, free fly"],
 	"station": ["world", "MERIDIAN: a department store, a train station at its foot"],

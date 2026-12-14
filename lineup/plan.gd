@@ -47,6 +47,8 @@ const CAPTIONS := {
 	"auction": ["THE AUCTION HOUSE", "auction house and jeweller"],
 	"club": ["THE CLUB", "the members' club"],
 	"apartments": ["THE MONTFORT", "the apartment house"],
+	"seraphine": ["SERAPHINE", "private residences and sky salon"],
+	"lysandre": ["LYSANDRE", "private residences and sky salon"],
 	"bd_works": ["THE STEAM WORKS", "district heating, a background building"],
 	"bd_slab": ["THE CENTRAL EXCHANGE", "telephone and telegraph, a background building"],
 	"bd_octagon": ["THE BEACON TOWER", "air traffic and weather, a background building"],

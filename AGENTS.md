@@ -11,6 +11,9 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   | scene | folder / config | status |
   |---|---|---|
   | city | `regions/`, `scripts/scenes/city.gd` | done, the reference look |
+  | vale | `vale/` | Vale House and its rooftop reception (M → MORE) |
+  | casino_exterior | `casino_exterior/` | Casino exterior with an orbit camera (M → MORE) |
+  | casino_study | `casino_study/` | Casino building study with a free camera (M → MORE) |
   | rooftops | `rooftops/` | concept stage (`concepts/`) |
   | undercity | `undercity/` (notes: `undercity/DESIGN.md`) | playable WIP |
   | interior | `interior/` (notes: `interior/DESIGN.md`) | playable WIP, the murder room |
@@ -19,13 +22,16 @@ Read this file, then `docs/SCENES.md`, before changing anything.
 | police | `police/` (programme: `police/PROGRAM.html`) | WIP: the police headquarters CENTRAL, a watch tower with a depot flank on the lot either side, three lots wide (scene menu, M) |
 | press | `press/` | WIP: one building, the newspaper house (scene menu, M) |
 | blank | `blank/` | template: an empty building to copy for a new building (no key, `--scene=blank`; `docs/BUILDING_GUIDE.md`) |
-| bank | `bank/` | AUREL RESERVE: a broad rounded bank with a rooftop temple, terraces and an air dock (key 4; `bank/README.md`) |
+| bank | `bank/` | AUREL RESERVE with a rooftop temple, terraces and an air dock (M → MORE, `bank/README.md`) |
+| templebank | `templebank/` | AUREL BANK with shopping galleries and a garden temple (M → MORE, `templebank/README.md`) |
 | lineup | `lineup/` | THE BUILDINGS (key 2): every hand-built single building in one row, built from the open world's own files; N / P step between them |
 | backdrop | `backdrop/` | five plain background buildings in a lineup (scene menu, M) |
 | station | `station/` | WIP: one building, the department store MERIDIAN with STATION WEST at its foot; installed in open-world lot F4 (scene menu, M) |
 | station_hall | `station_hall/` (notes: `station_hall/DESIGN.md`) | WIP: inside STATION WEST, walkable, a rail camera (scene menu, M) |
 | powerplant | `powerplant/` | WIP: the power plant, a megastructure on the city's outskirts (scene menu, M) |
 | valmont | `valmont/` | WIP: one building, VALMONT, a billionaire's party tower; installed in open-world lot E2 (scene menu, M) |
+| seraphine | `seraphine/` | SERAPHINE private residences and sky salon in lot A3 (M → MORE, also in the lineup) |
+| lysandre | `lysandre/` | LYSANDRE, private residences with a sky salon and a walkable garden. Open-world lot A2 and scene menu under MORE |
 | plaza | `plaza/` | WIP: THE PLAZA in open-world lot E3: a public square at L2 and a flight garage whose roof at L4 is the flight deck shared by the casino and VALMONT (scene menu, M) |
 | mailyard | `mailyard/` (plan drawing: `mailyard/BLUEPRINT.html`) | WIP: the Mail Yard, the air-mail complex (depot hall, air yard, sheds, fortified HQ, tube exchange); installed off the grid 2.5 km west of the city (scene menu, M; open world `--yard-start`) |
 | getaway | `getaway/` (notes: `getaway/DESIGN.md`) | WIP: THE GETAWAY, a scripted set piece with one-line prompts: the casino's poker table, a prize car, through the front window in slow motion, down the tower and into free flight (scene menu, M) |

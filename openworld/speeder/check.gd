@@ -121,6 +121,19 @@ func run() -> void:
 	await finish()
 
 
+func _keel_height(model: Node3D) -> float:
+	var lowest := INF
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		if not part.is_visible_in_tree() or not part.mesh:
+			continue
+		var frame := part.global_transform
+		for i in part.mesh.get_surface_count():
+			for point: Vector3 in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				lowest = minf(lowest, (frame * point).y)
+	return lowest
+
+
 func _check_pair() -> void:
 	check(vehicle.driving_atlas and is_instance_valid(vehicle.parked), "Atlas and Speedster share the plaza")
 	if not vehicle.driving_atlas or not is_instance_valid(vehicle.parked):
@@ -128,6 +141,19 @@ func _check_pair() -> void:
 	var atlas_pos := vehicle.global_position
 	var other_pos: Vector3 = vehicle.parked.global_position
 	var atlas_model: Node3D = vehicle._geometry
+	var keel := _keel_height(atlas_model)
+	var clearance: float = keel - vehicle.berth.deck_y
+	check(absf(clearance - 0.10) < 0.005, "Atlas boarding gap is 10 cm above the physical deck")
+	var boarding_pose := atlas_model.global_transform
+	var step: float = atlas_model.to_global(Vector3(0.7, 0.405, 1.53)).y - vehicle.berth.deck_y
+	check(step > 0.42 and step < 0.62, "boarding step is reachable at detective scale")
+	check(vehicle._doors_clear(), "lowered doors still clear the plaza")
+	await key(KEY_L, true)
+	await key(KEY_L, false)
+	check(not vehicle.rear_lights.visible, "L extinguishes the Atlas lamps")
+	await key(KEY_L, true)
+	await key(KEY_L, false)
+	check(vehicle.rear_lights.visible, "L restores the Atlas lamps")
 	check(atlas_pos.distance_to(other_pos) > 5.0 and atlas_pos.distance_to(other_pos) < 9.0,
 		"two independent parking places on the same deck")
 	check(vehicle.test_move(vehicle.global_transform, other_pos - atlas_pos), "parked Speedster blocks the Atlas")
@@ -151,6 +177,7 @@ func _check_pair() -> void:
 	check(vehicle.global_position.is_equal_approx(other_pos) and vehicle.parked.global_position.is_equal_approx(atlas_pos)
 		and vehicle.parked.geometry == atlas_model, "switching leaves the Atlas in place")
 	check(vehicle.hull_shape.shape.radius < 1.4 and vehicle.parked.hull.shape.radius > 1.7, "hulls follow their bodies")
+	check(parked_pose_matches(atlas_model, boarding_pose), "switching cars keeps the Atlas at boarding height")
 	check(get_nodes_in_group("player").size() == 1 and vehicle.driver.visible and not vehicle.pilot.visible,
 		"only one detective controls both cars")
 	await hold_key(KEY_SPACE if vehicle.upright_flight() else KEY_E, 30)
@@ -159,6 +186,7 @@ func _check_pair() -> void:
 	vehicle.reset_at_dock()
 	check(vehicle.is_walking() and vehicle.driving_atlas and vehicle._geometry == atlas_model
 		and vehicle.parked.global_position.is_equal_approx(other_pos), "reset restores the pair and Atlas boarding point")
+	check(parked_pose_matches(atlas_model, boarding_pose), "reset preserves the boarding pose")
 	vehicle.interact()
 	await key(KEY_T, true)
 	await key(KEY_T, false)
@@ -167,8 +195,15 @@ func _check_pair() -> void:
 	check(vehicle.state == Vehicle.State.Docked and not vehicle.atlas.doors_open, "close the doors before starting")
 	await hold_key(KEY_W, 60)
 	check(vehicle.is_flying() and vehicle.atlas.door_amount == 0.0, "Atlas departs with doors shut")
+	check(vehicle.assembly.position.y < -.15, "the body rises smoothly once the doors have shut")
+	await hold_key(KEY_W, 24)
+	check(absf(vehicle.assembly.position.y) < .11, "Atlas returns to flight height under thrust")
 	vehicle.reset_at_dock()
 	vehicle.interact()
+
+
+func parked_pose_matches(model: Node3D, pose: Transform3D) -> bool:
+	return model.global_position.distance_to(pose.origin) < .002 and model.global_basis.is_equal_approx(pose.basis)
 
 
 func _check_berths() -> void:
@@ -250,19 +285,24 @@ func _check_ground_departure() -> void:
 
 
 func _check_native_controls() -> void:
+	var start := Vector3(0, Plan.top_y() + 1000.0, 0)
 	for code in [KEY_Q, KEY_E]:
 		vehicle.reset_at_dock()
 		await key(KEY_F, true)
 		await key(KEY_F, false)
-		var yaw: float = vehicle.heading
-		var direction := 1.0 if code == KEY_Q else -1.0
+		var label := OS.get_keycode_string(code)
+		var direction := -1.0 if code == KEY_Q else 1.0
 		await hold_key(code, 30)
-		check(vehicle.state == Vehicle.State.Flight and vehicle._route.is_empty(),
-			"yaw alone starts free flight from ground parking")
-		check(wrapf(vehicle.heading - yaw, -PI, PI) * direction > deg_to_rad(2.0)
-			and vehicle.velocity.length() < .01, OS.get_keycode_string(code) + " turns in place without climbing")
+		check(vehicle.state == Vehicle.State.Docked and vehicle._route.is_empty(),
+			label + " alone leaves the car parked")
+		_place_flight(start, 0.0)
+		await hold_key(code, 60)
+		var up: Vector3 = vehicle.cockpit_transform().basis.y
+		check(up.x * direction > .1 and up.y > .5 and absf(vehicle.heading) < .001
+			and vehicle.velocity.length() < .01, label + " banks in a hover without yaw or drift")
+		await tick(120)
+		check(vehicle.cockpit_transform().basis.y.y > .999, label + " release levels the hovering body")
 
-	var start := Vector3(0, Plan.top_y() + 1000.0, 0)
 	for cockpit in [false, true]:
 		_place_flight(start, 0.0)
 		if cockpit:
@@ -308,7 +348,9 @@ func _settle_route() -> void:
 
 
 func _check_full_roll() -> void:
-	_place_flight(Vector3(0, Plan.top_y() + 100.0, 0), 0.0)
+	# Four manoeuvres at maximum speed travel beyond the city grid. Leave
+	# clearance above the outlying towers as well as the playable layers.
+	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
 	await physics_frame
 	vehicle.adjust_speed_limit(100.0)
 	vehicle.velocity = Vector3(0, 0, -Vehicle.MAX_SPEED)
@@ -316,12 +358,12 @@ func _check_full_roll() -> void:
 	var seated_transform: Transform3D = vehicle.driver.transform
 	var start := vehicle.global_position
 	await key(KEY_W, true)
-	var roll_keys := [KEY_RIGHT, KEY_LEFT] if vehicle.upright_flight() else [KEY_D, KEY_A]
+	var roll_keys := [KEY_RIGHT, KEY_LEFT, KEY_Q, KEY_E] if vehicle.upright_flight() else [KEY_D, KEY_A]
 	for code in roll_keys:
 		if not vehicle.upright_flight():
 			vehicle.roll.reset()
 		var turned := 0.0
-		var direction := -1.0 if code in [KEY_D, KEY_RIGHT] else 1.0
+		var direction := -1.0 if code in [KEY_D, KEY_RIGHT, KEY_E] else 1.0
 		var min_up := 1.0
 		await key(code, true)
 		for i in 300:
@@ -331,7 +373,14 @@ func _check_full_roll() -> void:
 			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
 			min_up = minf(min_up, vehicle.cockpit_transform().basis.y.y)
 		await key(code, false)
-		if vehicle.upright_flight():
+		if code in [KEY_Q, KEY_E]:
+			check(vehicle.maneuver_speed() > Vehicle.MAX_SPEED - 0.5, "continuous roll preserves forward speed")
+			check(turned * direction > TAU * 2.0 and min_up < -.98 and absf(vehicle.heading) < .001,
+				OS.get_keycode_string(code) + " rolls continuously around the nose axis at speed")
+			await tick(150, Vector3.BACK)
+			check(vehicle.cockpit_transform().basis.y.y > .999 and absf(vehicle.roll.rate) < .01,
+				"releasing " + OS.get_keycode_string(code) + " restores upright flight")
+		elif vehicle.upright_flight():
 			check(absf(turned * direction - TAU) < .01 and min_up < -.98,
 				"one complete roll per held " + OS.get_keycode_string(code))
 			check(vehicle.cockpit_transform().basis.y.y > .999, "holding the roll key still finishes upright")

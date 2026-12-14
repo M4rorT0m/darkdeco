@@ -9,10 +9,13 @@ const Tourer = preload("res://speeder/variants/tourer.gd")
 const Cabriolet = preload("res://speeder/variants/cabriolet.gd")
 const Workshop = preload("res://speeder/variants/vehicle.gd")
 const CLEARANCE := 3.2
+const RISE_SECONDS := 0.48
 
 var parked: Parked
 var atlas: Cabriolet
 var _atlas_size := Vector2.ZERO
+var _atlas_drop := 0.0
+var _rise_left := 0.0
 var driving_atlas := false
 var _exit_pending := false
 var _depart_pending := false
@@ -76,8 +79,10 @@ func _build_model(world, geometry: Node3D) -> void:
 	atlas = Cabriolet.new()
 	atlas.setup(world, geometry)
 	driver = Driver.build(world, assembly, geometry, 1.0)
-	_atlas_size = Workshop.measure_envelope(assembly)
+	var dimensions := Workshop.measure_envelope(assembly)
+	_atlas_size = Vector2(dimensions.x, dimensions.y)
 	landing.set_envelope(_atlas_size)
+	_atlas_drop = maxf(0.0, landing.hover_height() + dimensions.z - Workshop.ATLAS_DECK_GAP)
 	registry.pair_at_meridian(landing.hover_height())
 
 func _exchange_vehicles() -> void:
@@ -85,10 +90,13 @@ func _exchange_vehicles() -> void:
 	driving_atlas = not driving_atlas
 	var hull := hull_shape.shape as CylinderShape3D
 	landing.set_envelope(Vector2(hull.height, hull.radius))
+	_rise_left = 0.0
+	_update_visual(0.0)
 
 func reset_at_dock() -> void:
 	_exit_pending = false
 	_depart_pending = false
+	_rise_left = 0.0
 	if parked:
 		if not driving_atlas:
 			_exchange_vehicles()
@@ -121,6 +129,7 @@ func reset_at_dock() -> void:
 		pilot.hide_pilot()
 		driver.visible = _show_driver
 		_exit_vehicle()
+	_update_visual(0.0)
 
 func walk_camera_scale() -> float:
 	# Frame both cars on the forecourt. Blend back to the usual walking
@@ -157,7 +166,7 @@ func _doors_clear() -> bool:
 	query.collision_mask = collision_mask
 	query.exclude = [get_rid()]
 	for side: float in [-1.0, 1.0]:
-		query.transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(0.87, 0.92, side * 1.77))
+		query.transform = assembly.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.87, 0.92, side * 1.77))
 		if not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 			return false
 	return true
@@ -168,7 +177,7 @@ func _closing_doors() -> bool:
 	atlas.doors_open = false
 	return atlas.door_amount > 0.0
 
-func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_input := 0.0) -> void:
+func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, bank_input := 0.0) -> void:
 	_notice_time = maxf(0.0, _notice_time - delta)
 	if atlas:
 		atlas.advance(delta)
@@ -181,15 +190,16 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw
 				begin_undock()
 	match state:
 		State.Flight:
-			_fly(delta, command, brake, roll_input, yaw_input)
+			_rise_left = maxf(0.0, _rise_left - delta)
+			_fly(delta, command, brake, roll_input, bank_input)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
-			var moving := command.length_squared() > 0.0 or not is_zero_approx(yaw_input)
+			var moving := command.length_squared() > 0.0
 			if state == State.Docked and is_ground_parked() and not brake and moving:
 				if _closing_doors():
 					return
 				_start_ground_flight()
-				_fly(delta, command, false, roll_input, yaw_input)
+				_fly(delta, command, false, roll_input, bank_input)
 				_update_visual(delta)
 				return
 			velocity = Vector3.ZERO
@@ -285,6 +295,7 @@ func is_ground_parked() -> bool:
 	return bool(berth.get("ground", false))
 
 func _start_ground_flight() -> void:
+	_rise_left = RISE_SECONDS if driving_atlas else 0.0
 	state = State.Flight
 	velocity = Vector3.ZERO
 	_route.clear()
@@ -508,8 +519,32 @@ func _note(message: String) -> void:
 	_notice = message
 	_notice_time = 3.0
 
+## The flight cylinder reserves room to roll. On a solid deck, settle the
+## coachwork, driver and eye point together inside that reserved space.
+## A side berth already places the sill beside the jetty.
+func _boarding_drop() -> float:
+	if not driving_atlas or not is_ground_parked():
+		return 0.0
+	match state:
+		State.Walking, State.Docked:
+			return _atlas_drop
+		State.Docking:
+			if _route_index == _route.size() - 1:
+				return _atlas_drop * (1.0 - smoothstep(0.0, 0.9, global_position.y - berth.position.y))
+		State.Flight:
+			if _rise_left > 0.0:
+				# Banking immediately after launch needs the clearance sooner.
+				var bank := absf(sin(roll.angle + _visual_bank))
+				var room := _atlas_drop - _atlas_size.y * bank - 0.5 * _atlas_size.x * absf(sin(_visual_pitch))
+				return clampf(room, 0.0, _atlas_drop * smoothstep(0.0, RISE_SECONDS, _rise_left))
+	return 0.0
+
+func focus_position() -> Vector3:
+	return super.focus_position() - Vector3.UP * (0.0 if is_walking() else _boarding_drop())
+
 func _update_visual(delta: float) -> void:
 	super._update_visual(delta)
+	assembly.position.y -= _boarding_drop()
 	if is_instance_valid(_shadow_node):
 		_shadow_node.visible = state in [State.Docked, State.Walking]
 		if not berth.is_empty():

@@ -50,6 +50,10 @@ func exchange(car) -> void:
 	previous_model.name = "Outgoing"
 	geometry.reparent(car.assembly, false)
 	previous_model.reparent(self, false)
+	# The active assembly carries its own suspension and seated pilot.
+	# Preserve the same deck clearance when leaving the empty car behind.
+	geometry.position.y = 0.0
+	previous_model.position.y = -car._boarding_drop()
 	car._geometry = geometry
 	geometry = previous_model
 	geometry.name = "Model"

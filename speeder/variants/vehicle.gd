@@ -2,6 +2,7 @@ extends "res://speeder/actors/roadster.gd"
 ## A different body around the exact same controller, controls, cockpit and detective.
 const Session = preload("res://speeder/variants/session.gd")
 const Cabriolet = preload("res://speeder/variants/cabriolet.gd")
+const ATLAS_DECK_GAP := 0.10
 var variant_index := 0
 var atlas: Cabriolet
 var _undock_pending := false
@@ -14,7 +15,9 @@ func setup(world, opts: Dictionary) -> void:
 	variant_index = Session.selected
 	super.setup(world, local_opts)
 	if is_instance_valid(assembly) and variant_index != 2:
-		var envelope := model_envelope()
+		var envelope := measure_envelope(assembly)
+		if atlas and inspection:
+			position.y = ATLAS_DECK_GAP - envelope.z
 		if is_instance_valid(hull_shape):
 			var cylinder := hull_shape.shape as CylinderShape3D
 			cylinder.height = envelope.x
@@ -142,13 +145,16 @@ func prompt_text() -> String:
 
 
 func model_envelope() -> Vector2:
-	return measure_envelope(assembly)
+	var measured := measure_envelope(assembly)
+	return Vector2(measured.x, measured.y)
 
 
-## Fit a roll-safe cylinder to actual scaled vertices, keeping the proven pivot.
-static func measure_envelope(root: Node3D) -> Vector2:
+## Length and radius about the flight pivot, plus the lowest vertex relative
+## to the model origin for boarding with the suspension lowered.
+static func measure_envelope(root: Node3D) -> Vector3:
 	var half_length := 0.0
 	var radius := 0.0
+	var keel := INF
 	var inverse := root.global_transform.affine_inverse()
 	for child in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := child as MeshInstance3D
@@ -161,4 +167,5 @@ static func measure_envelope(root: Node3D) -> Vector2:
 				var p := relative * vertex - BODY_PIVOT
 				half_length = maxf(half_length, absf(p.x))
 				radius = maxf(radius, Vector2(p.y, p.z).length())
-	return Vector2((half_length + 0.06) * 2.0, radius + 0.06)
+				keel = minf(keel, p.y + BODY_PIVOT.y)
+	return Vector3((half_length + 0.06) * 2.0, radius + 0.06, keel)

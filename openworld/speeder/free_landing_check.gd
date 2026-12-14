@@ -1,5 +1,5 @@
 extends SceneTree
-## Scene 7 regression check: real unregistered surfaces, safe exits and direct ground starts.
+## City regression check: real unregistered surfaces, safe exits and direct ground starts.
 ## macOS: GODOT --headless --path . --script res://openworld/speeder/free_landing_check.gd -- --scene=openworld --no-hud --buildings-watch=0 --dropin-actors=0
 ## Windows: use the hidden-desktop runner required by AGENTS.md.
 
@@ -29,10 +29,10 @@ func check(ok: bool, label: String) -> void:
 		print("PASS: ", label)
 
 
-func tick(frames: int, command := Vector3.ZERO, brake := false, roll_input := 0.0) -> void:
+func tick(frames: int, command := Vector3.ZERO, brake := false, roll_input := 0.0, yaw_input := 0.0) -> void:
 	for i in frames:
 		await physics_frame
-		vehicle.advance(DT, command, brake, roll_input)
+		vehicle.advance(DT, command, brake, roll_input, yaw_input)
 
 
 func run() -> void:
@@ -58,10 +58,12 @@ func run() -> void:
 	await physics_frame
 	check(vehicle.is_walking(), "spawn on foot beside MERIDIAN speeder")
 	check(vehicle.get_script().get_base_script() == Roadster and vehicle.upright_flight(),
-		"city inherits the exact scene-1 self-righting flight controller")
+		"city inherits the shared self-righting flight controller")
 	check(vehicle.pilot.walker.collision_mask == 5, "MERIDIAN retains its authored walking navigation")
-	await _check_direct_start(Vector3(0, 1, 0), "E climb")
+	await _check_direct_start(Vector3(0, 1, 0), "Up climb")
 	await _check_direct_start(Vector3(0, 0, 1), "W forward")
+	await _check_direct_start(Vector3.RIGHT, "D strafe")
+	await _check_strafe_recovery()
 	await _check_city_roll_recovery()
 	await _check_city_maneuvers()
 
@@ -111,30 +113,51 @@ func _check_direct_start(command: Vector3, label: String) -> void:
 	check(vehicle.state == Vehicle.State.Flight, label + ": one thrust frame starts direct flight")
 	check(vehicle._route.is_empty() and vehicle.global_position.distance_to(start) < 0.1, label + ": no automatic lift, glide or departure teleport")
 	check(vehicle.velocity.length() > 0.0, label + ": thrust produces immediate movement")
-	check(vehicle.roll.rate < 0.0, label + ": held A/D reaches the first direct-takeoff physics tick")
+	check(is_zero_approx(vehicle.roll.rate), label + ": no aerobatic roll from rest")
+
+
+func _check_strafe_recovery() -> void:
+	for side: float in [-1.0, 1.0]:
+		_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+		var lean := 0.0
+		var rebound := 0.0
+		for i in 45:
+			await tick(1, Vector3.RIGHT * side)
+			lean = maxf(lean, side * vehicle.cockpit_transform().basis.y.x)
+		check(lean > .01 and lean < .4 and vehicle.velocity.x * side > 1.0,
+			"city strafe leans gently into the movement")
+		for i in 180:
+			await tick(1)
+			rebound = minf(rebound, side * vehicle.cockpit_transform().basis.y.x)
+		check(rebound < -.001 and rebound > -lean, "strafe release rocks back with a smaller amplitude")
+		check(vehicle.velocity.length() < .01 and vehicle.cockpit_transform().basis.y.y > .999
+			and absf(vehicle.heading) < .001, "strafe release settles level without yaw or drift")
 
 
 func _check_city_roll_recovery() -> void:
 	# Use real city physics well above the architecture, so only the world's
-	# controller dispatch is under test; detailed tuning is covered in scene 1.
+	# controller dispatch is under test; detailed tuning is covered in the flight trial.
 	var rig: Node = main.rig.controller
-	for kmh in [125.0, 350.0]:
+	for kmh in [50.0, 125.0, 350.0]:
 		_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
 		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(int(kmh))
 		vehicle.velocity = Vector3(0, 0, -kmh / 3.6)
 		await tick(3, Vector3(0, 0, 1))
 		var turned := 0.0
 		var direction := 1.0 if kmh == 125.0 else -1.0
-		for i in 600:
+		var min_up := 1.0
+		for i in 180:
 			var before: float = vehicle.roll.angle
-			await tick(1, Vector3(0, 0, 1), false, direction)
+			# Release at the inverted point. The manoeuvre must still finish.
+			await tick(1, Vector3(0, 0, 1), false, direction if min_up > -.98 else 0.0)
 			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
-			if absf(turned) > TAU + PI / 2.0:
-				break
-		check(-turned * direction > TAU + PI / 2.0, "city permits a full roll and side-on release at %.0f km/h" % kmh)
-		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) < .2,
-			"release begins with a visibly tilted world vehicle")
-		await tick(360, Vector3(0, 0, 1))
+			min_up = minf(min_up, vehicle.cockpit_transform().basis.y.y)
+		if kmh < 60.0:
+			check(min_up > .95 and absf(turned) < .01, "no inverted roll below manoeuvre speed")
+		else:
+			check(min_up < -.98 and absf(turned * direction + TAU) < .01,
+				"city finishes one roll after inverted release at %.0f km/h" % kmh)
+		await tick(120, Vector3(0, 0, 1))
 		rig._update_view(DT)
 		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999,
 			"city restores upright attitude while W remains held at %.0f km/h" % kmh)
@@ -176,44 +199,32 @@ func _check_city_maneuvers() -> void:
 	check(_combined().y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
 		"released city pitch maneuver restores upright body and camera under thrust")
 
-	# Half-roll, then pull through the lower half-loop with actual controls. End
-	# already upright so recovery must not independently undo the two rotations.
-	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
-	vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
-	await tick(3, Vector3(0, 0, 1))
-	for i in 300:
-		await tick(1, Vector3(0, 0, 1), false, 1.0)
-		if absf(vehicle.roll.angle) >= PI - deg_to_rad(9.0):
-			break
-	check(_combined().y.dot(Vector3.UP) < -.95,
-		"city half-roll reaches inverted attitude before pull-up")
-	var max_down := 0.0
-	for i in 600:
-		var aim: Basis = vehicle.aim_basis() * Basis(Vector3.BACK, vehicle.roll.angle)
-		var error := (-aim.z).signed_angle_to(Vector3.BACK, aim.x)
-		var pixels := clampf(-error * 250.0, -32.0, 32.0)
-		if absf(pixels) < .01:
-			pixels = .01 if i % 2 == 0 else -.01
-		vehicle.steer_mouse(Vector2(0, pixels))
-		await tick(1, Vector3(0, 0, 1))
-		max_down = maxf(max_down, (-_combined().z).dot(Vector3.DOWN))
-		if i > 240 and (-_combined().z).dot(Vector3.BACK) > .995:
-			break
-	check(max_down > .95, "city inverted pull-up first carries the nose downward")
-	print("CITY SPLIT-S reverse=", (-_combined().z).dot(Vector3.BACK), " up=", _combined().y.dot(Vector3.UP), " bank=", vehicle.roll.angle)
-	# The real half-roll carries a little angular momentum into the pull-up, so
-	# accept a reversal within six degrees rather than requiring an injected axis.
-	check((-_combined().z).dot(Vector3.BACK) > cos(deg_to_rad(6.0)) and _combined().y.dot(Vector3.UP) > .97,
-		"city half-roll and pull-through reverse course and finish upright")
-	var lowest_up := 1.0
-	for i in 360:
-		await tick(1, Vector3(0, 0, 1))
-		lowest_up = minf(lowest_up, _combined().y.dot(Vector3.UP))
-	rig._update_view(DT)
-	check(lowest_up > .95 and _combined().y.dot(Vector3.UP) > .999,
-		"city recovery does not undo an already upright combined maneuver")
-	check((-_combined().z).dot(Vector3.BACK) > .99 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
-		"city recovery retains reversed course and upright chase view")
+	# Fly powered U-turns both ways. Banking should level on release while the
+	# heading stays reversed and forward thrust follows the new course.
+	for side: float in [-1.0, 1.0]:
+		var start := Vector3(0, Plan.top_y() + 1000.0, 0)
+		_place_flight(start, 0.0)
+		vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
+		await tick(3, Vector3(0, 0, 1))
+		var lowest_up := 1.0
+		var arc := 0.0
+		for i in 720:
+			var before: float = vehicle.heading
+			await tick(1, Vector3(0, 0, 1), false, 0.0, side)
+			arc -= side * wrapf(vehicle.heading - before, -PI, PI)
+			lowest_up = minf(lowest_up, _combined().y.y)
+			if arc >= PI - deg_to_rad(4.0):
+				break
+		check(arc > deg_to_rad(175.0) and lowest_up > 0.0 and lowest_up < .999,
+			"powered city yaw banks through a U-turn without inverting")
+		check((vehicle.global_position.x - start.x) * side > 1.0 and absf(vehicle.global_position.y - start.y) < .1,
+			"city yaw turns in the requested direction without changing height")
+		await tick(240, Vector3(0, 0, 1))
+		rig._update_view(DT)
+		check(vehicle.velocity.normalized().dot(Vector3.BACK) > .97 and (-_combined().z).dot(Vector3.BACK) > .97,
+			"yaw release retains reversed course under thrust")
+		check(_combined().y.y > .999 and rig.camera.global_basis.y.y > .999,
+			"city yaw release levels the body and chase camera")
 
 
 func _place_flight(at: Vector3, yaw: float) -> void:

@@ -211,13 +211,27 @@ func run() -> void:
 			await tap(KEY_F)
 			check(not ship().is_walking() and blocker and blocker.disabled,
 				"reboarding removes the parked-door blocker")
-		await tap(KEY_SPACE)
+		# Keep Space held from the berth through the first free flight frames.
+		await key(KEY_SPACE)
 		# Allow the doors to close first if needed, without delaying the other model.
 		for i in 180:
 			if ship().is_flying():
 				break
 			await physics_frame
 		check(ship().is_flying(), title + ": Space undocks with enlarged hull")
+		var release_height: float = ship().global_position.y
+		await frames(24)
+		check(ship().global_position.y > release_height + 0.6 and ship().velocity.y > 4.5,
+			title + ": held Space climbs straight after undocking")
+		await key(KEY_SPACE, false)
+		await key(KEY_SHIFT)
+		await frames(36)
+		check(ship().velocity.y < -4.5, title + ": Shift reverses the climb into a descent")
+		await key(KEY_SHIFT, false)
+		await key(KEY_CTRL)
+		await frames(12)
+		check(ship().velocity.length() < 0.01, title + ": Ctrl brakes into a hover")
+		await key(KEY_CTRL, false)
 		if index == 0:
 			check(is_zero_approx(ship().atlas.door_amount), "undocking shuts the doors")
 			await tap(KEY_T)

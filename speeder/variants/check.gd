@@ -113,12 +113,14 @@ func _flight_trace() -> Array:
 	vehicle.dock.set_berthed(false)
 	vehicle._update_visual(0.0)
 	var result: Array = []
-	for i in 90:
+	# Start the roll once forward speed clears 60 km/h, then release during
+	# the manoeuvre and turn under thrust after the wings have levelled.
+	for i in 180:
 		await physics_frame
 		if i in [0, 45]:
 			vehicle.steer_mouse(Vector2(32, -12))
 		var command := Vector3(0, 0, 1) if i < 60 else Vector3(0.25, 0.1, 1)
-		vehicle.advance(DT, command, false, 0.4 if i < 30 else 0.0)
+		vehicle.advance(DT, command, false, 1.0 if i == 50 else 0.0, -1.0 if i >= 150 else 0.0)
 		if i % 15 == 14:
 			result.append([vehicle.global_position, vehicle.velocity,
 				vehicle._flight_frame.get_rotation_quaternion(), vehicle.roll.angle,
@@ -202,7 +204,10 @@ func run() -> void:
 		check(vehicle.state == Vehicle.State.Docked and vehicle.driver.visible,
 			label + ": existing boarding transition returns to seat")
 		var trace: Array = await _flight_trace()
-		check(_same_trace(trace, original_trace), label + ": same thrust, mouse and roll inputs produce original flight trace")
+		check(_same_trace(trace, original_trace), label + ": identical thrust, mouse, roll and yaw inputs reproduce the original flight trace")
+		var needle := vehicle.assembly.get_node_or_null(^"Model/SpeedometerNeedle") as Node3D
+		check(needle != null and absf(needle.rotation.x - Vehicle.Cockpit.speedometer_angle(
+			vehicle.maneuver_speed() * 3.6)) < 0.001, label + ": cockpit needle tracks measured flight speed")
 	if summaries.size() == 3:
 		check(not _same_mesh(summaries[0], summaries[1]), "tourer and streamliner have distinct geometry")
 		check(not _same_mesh(summaries[0], original_mesh) and not _same_mesh(summaries[1], original_mesh),

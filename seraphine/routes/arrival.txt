@@ -1,0 +1,9 @@
+# Lot A3 • L4. West landing, along the rail past both lamps, in under the canopy,
+# back out to the east landing. World x and d (north), metres.
+-566 58
+-559 53
+-525 53
+-525 67
+-525 53
+-491 53
+-484 58

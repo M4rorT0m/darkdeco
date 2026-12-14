@@ -23,7 +23,7 @@ from PIL import Image
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIGS = {"city": "scripts/scenes/city.gd", "rooftops": "rooftops/scene.gd", "undercity": "undercity/scene.gd", "interior": "interior/scene.gd",
-           "casino": "casino/scene.gd"}
+           "casino": "casino/scene.gd", "seraphine": "seraphine/scene.gd"}
 
 
 def read_vec3(src: str, name: str):

@@ -3,7 +3,8 @@
 Open with **M → MORE → Tests and dev → Speeder · Flugtest** or `--scene=speeder`.
 Choose **Speeder · Karosserie-Werkstatt** in the same section or use `--scene=coachwork`
 to inspect and fly Atlas, Velour and the original in the [body workshop](variants/README.md).
-**1** opens the city beside the original speeder on the MERIDIAN forecourt.
+**1** starts you on foot beside Atlas and the original speeder on the MERIDIAN
+forecourt. Walk to the side of either car and press **F** to fly it.
 See [open-world controls](../openworld/speeder/README.md).
 
 The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
@@ -15,13 +16,13 @@ release the berth and keep holding it to climb once clear of the platform.
 
 | Input | Flying | On the jetty |
 |---|---|---|
-| Mouse | Steer and pitch, including loops in flight | Orbit the character |
+| Mouse | Left / right to steer, up / down to raise or lower the nose | Orbit the character |
 | Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward / brake then reverse at up to 18 km/h | Forward / back |
 | A / D | Strafe left / right | Left / right |
-| Q / E | Turn left / right | — |
+| Q / E | Hold to turn left / right through any number of full turns | — |
 | Space or ↑ | Climb. Press Space to leave the berth | — |
 | Shift or ↓ | Descend | Shift runs |
 | Ctrl | Brake to a hover, including on approach | — |
@@ -33,20 +34,26 @@ release the berth and keep holding it to climb once clear of the platform.
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
 **A/D** moves sideways without changing heading. The body leans into the
-acceleration, rocks back gently when you release the key and settles. **Q/E**
-turns the nose even in a hover. In flight, the bank increases with speed and
-turn rate. Horizontal mouse steering gets stiffer at high speed.
+acceleration, rocks back gently when you release the key and settles. Hold **Q**
+or **E** for a smooth 360° turn in a hover or at speed. Keep holding to continue
+past the starting heading. The body banks farther in faster, tighter turns.
+
+In both chase and cockpit views, move the mouse left or right to steer, up to
+climb and down to dive. Horizontal steering gets stiffer at speed. The nose
+eases to a stop at **30° up** or **90° down**. Steer down with **W** held for a
+vertical dive, then move the mouse up to pull out. If you stop steering, the
+speeder gradually returns to level flight. **Space** still lifts it straight
+up from a hover.
 
 For a full roll, reach **60 km/h forward** and tap **←** or **→** once. Holding
-the key does not repeat it. Mouse pitch still allows loops in motion. When a
-manoeuvre ends, the craft rights itself even under thrust. Recovery is stronger
-when inverted. The optional `--classic-flight` profile retains manual **A/D**
-roll, **←/→** strafe, **Q/E** descent / climb and **Space** braking.
+the key does not repeat it. The craft rights itself even under thrust.
+Loops are only available with `--classic-flight`, which also restores manual
+**A/D** roll, **←/→** strafe, **Q/E** descent / climb and **Space** braking.
 
 The exterior camera follows rolls once relative bank exceeds about **45°**,
-keeping the vehicle's upper side visible. During loops the boom follows the actual
-body attitude, so a leading mouse target cannot swing it below the hull. It settles upright with the body even
-at cruising speed. The cockpit follows the driver's real orientation.
+keeping the vehicle's upper side visible. During a dive the boom follows the
+actual body attitude and settles upright with the body even at cruising speed.
+The cockpit follows the driver's real orientation.
 
 The wheel sets the speed limit from **5 to 350 km/h**, starting at **125 km/h**, with
 finer steps at the low end. The HUD shows actual speed and the selected limit.
@@ -59,7 +66,7 @@ The chase view shares the current vehicle position, keeping the ship centred and
 a steady distance even at 350 km/h and through curves. A sphere sweep protects the
 camera's near plane around obstacles. **V** switches to the existing driver's eye
 point, using a 78-degree perspective lens and a 4 cm near plane. The cockpit follows
-pitch and full roll; mouse steering follows the craft’s local axes in both views. Head/hat are
+pitch and full roll. Only a deliberate roll rotates the steering axes. Head/hat are
 hidden only in this view, with hands and controls retained. HUD hints sit above the
 windshield. Exiting returns to the walking camera and re-entry restores the chosen
 flight view. Hold **right mouse** to look around without changing the ship’s mouse
@@ -200,6 +207,8 @@ whole-frame background differences are not a hole test for this scene.
 ## Validation
 
 Run the flight, recovery and camera checks on macOS with Godot 4.7.2.
+These include mouse steering in both views, the climb limit, vertical dives
+and repeated full turns in both directions at hover, 125 and 350 km/h.
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud

@@ -1,27 +1,38 @@
 # Speeder in the city
 
-Start with **1** or `--scene=openworld`. The detective stands beside the parked
-speeder on the MERIDIAN forecourt, just before the bridge with the large central
-opening toward THE COURIER. The city shares the [flight trial](../../speeder/README.md)
-controller and adds surface landing, parking and ground starts.
+Start with **1** or `--scene=openworld`. The detective stands beside **Atlas**
+on the MERIDIAN forecourt, just before the bridge with the large central opening
+toward THE COURIER. The **original speeder** is parked alongside. Walk to either
+car’s side and press **F** to board the nearer one. Both use the same
+[flight controls](../../speeder/README.md#playtest-controls). **R** returns
+both cars to their starting spots and puts you back on foot beside Atlas.
+The Mail Yard start (`--yard-start`) and the scripted Getaway scene keep
+a single original speeder.
 
-| Input | Flying | Walking |
+![Atlas and the original speeder at the MERIDIAN starting position](reference/meridian_pair.png)
+
+| Input | Seated | Walking |
 |---|---|---|
-| F | Land / dock / exit when parked | Enter near either side of the speeder |
+| F | Land / dock / exit when parked | Board the nearer car from either side |
+| C | Atlas only. Fold or deploy the roof, including in flight | — |
+| T | Atlas only. Open or close both front doors while parked | — |
 | Space or ↑ | Climb or take off directly from the ground. Press Space to leave an edge berth | — |
 | Shift or ↓ | Descend | Shift runs |
 | Ctrl | Brake to a hover, including on approach | — |
-| Mouse | Steer and pitch, including loops in flight | Orbit camera |
+| Mouse | Left / right to steer, up / down to raise or lower the nose | Orbit camera |
 | Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then reverse at up to 18 km/h | Walk |
 | A / D | Strafe left / right | Walk sideways |
-| Q / E | Turn left / right | — |
+| Q / E | Hold to turn left / right continuously | — |
 | Left / right arrows | One roll per press from 60 km/h forward speed | Walk sideways |
-| R | Return to MERIDIAN, standing beside the speeder | Same |
+| R | Reset both cars at MERIDIAN and return on foot beside Atlas | Same |
 | Tab | Release/capture mouse; brakes while released | Release/capture mouse |
 | F3 / M | Hints / scene menu | Same |
+
+Atlas needs room on both sides to open its front doors. They close
+automatically before departure or exit.
 
 The mouse wheel selects a **5–350 km/h** speed limit, starting at **125 km/h**.
 Wheel up raises the limit; wheel down lowers it, with finer steps near landing speed.
@@ -32,16 +43,22 @@ movement reach 5 m/s each. The selected limit caps combined movement too.
 The cockpit speedometer tracks actual travel speed in km/h.
 
 Use **A/D** to slide alongside a berth while keeping your heading. The hull leans
-into the movement and rocks back gently on release. **Q/E** turns in place or
-banks into a curve at speed. Faster, tighter turns lean farther. Horizontal mouse
-steering stiffens at speed. For a full roll, tap **←** or **→** at 60 km/h forward
-speed or more. Loops are possible in motion. The speeder rights itself after a
-manoeuvre, with stronger recovery when inverted.
+into the movement and rocks back gently on release. Hold **Q** or **E** to turn
+smoothly through 360° and keep turning, in place or at speed. Faster, tighter
+turns lean farther. For one full roll, tap **←** or **→** at 60 km/h forward
+speed or more. The speeder rights itself after the manoeuvre.
+
+In chase and cockpit views, move the mouse left or right to steer and up or
+down to pitch. Horizontal steering stiffens at speed. The nose eases to a stop
+at **30° up** or **90° down**. Hold **W** and steer down for a vertical dive.
+Move the mouse up to pull out or stop steering to let the speeder level itself.
+**Space** still lifts the speeder vertically from a hover.
 
 The chase camera follows large rolls above about 45° relative bank, then returns
 upright with the craft, including at cruising speed. The cockpit and seated
-detective follow the ship's actual orientation. The optional `--classic-flight`
-flag restores A/D roll, left/right arrow strafe, Q/E descent / climb and Space braking.
+detective follow the ship's actual orientation. Loops are only available with
+`--classic-flight`, which also restores A/D roll, left/right arrow strafe,
+Q/E descent / climb and Space braking.
 
 The third-person camera stays anchored to the current vehicle position, so it keeps
 a constant following distance at full speed and through tight turns. During pitch
@@ -54,7 +71,7 @@ seat fit remain intact. HUD hints move above the windshield to leave the gauges 
 Hold **right mouse** to orbit the ship or look around from the cockpit. Mouse motion
 then changes only the view; thrust, keyboard movement and flight continue. Releasing
 right mouse smoothly returns the view without changing the ship’s aim. Normal mouse
-steering follows the vehicle’s local axes. Tab releases the cursor. Menus, focus
+steering axes rotate only during a deliberate roll. Tab releases the cursor. Menus, focus
 loss, view changes and exits cancel free look safely. Exiting returns to the walking
 camera; re-entering restores the selected flight view.
 
@@ -72,13 +89,13 @@ Narrow ledges use an adjacent hover berth: **F** assists docking, another **F** 
 and a fresh **Space** press departs. Hold it to climb once clear. A blocked approach produces a hint. Existing
 railings remain solid. Parking direction is chosen from the available clearance.
 
-![Start beside the parked speeder at MERIDIAN](reference/meridian_start.png)
-
 ![Landed beside an unregistered narrow walkway](reference/free_landing.png)
 
 ![Ground parking, direct takeoff and selected speed limit](reference/direct_start.png)
 
-Earlier manoeuvre and camera reference captures follow.
+Earlier starting position, manoeuvres and camera reference captures follow.
+
+![Earlier single-speeder start at MERIDIAN](reference/meridian_start.png)
 
 ![Half-roll entry into inverted flight](reference/maneuver_inverted.png)
 
@@ -109,9 +126,11 @@ Earlier manoeuvre and camera reference captures follow.
 ## Implementation
 
 `actors/speeder.gd` creates the berth registry, collision service and vehicle, and
-disables the former Kreuzung player. There is one active walking detective. The
-vehicle/pilot reuse the existing rig and walker; the city's established 66-degree
-stair tolerance is retained. The walking fall guard tracks the last supported floor.
+disables the former Kreuzung player. At MERIDIAN, `parked.gd` keeps the unattended
+car solid and empty. Boarding the other car swaps the model, collision hull,
+berth and speed setting into the same controller. Both cars share one walking
+detective and camera. The walker retains the city's 66-degree stair tolerance.
+The walking fall guard tracks the last supported floor.
 
 `berths.gd` preserves the MERIDIAN start and named platform references. `landing.gd`
 discovers usable positions from nearby physics surfaces. Searches run at approach
@@ -128,8 +147,8 @@ rebuilds remove stale collision copies. The shared player's fall-reset height re
 
 `vehicle.gd` inherits `speeder/actors/roadster.gd` directly, adding surface landing
 and direct ground starts. There is no separate copy of the flight tuning. Its world-floor
-guard accounts for the pitched hull's lowest point, while preserving the original
-level hover height. `rig.gd` uses the shared speeder chase/walking camera. `--no-speeder`, `--pose`,
+guard accounts for the pitched hull's lowest point and each car's level hover
+height. `rig.gd` uses the shared speeder chase/walking camera. `--no-speeder`, `--pose`,
 `--free`, `--fly`, `--fly-selftest`, `--walk-at` and `--walk-selftest` preserve the legacy
 world camera and walking tools, including their original F toggle. `--start-docked`
 and `--start-flight` are capture helpers; a normal scene starts on foot.
@@ -146,13 +165,16 @@ boarding, assisted docking and safe exits. Run it on macOS with a native display
 A native display is needed for captured-input tests. Windows must use the existing
 hidden-desktop runner as required by `AGENTS.md`.
 
-`check.gd` approaches every registered platform from four headings and verifies
-keyboard controls, rolls, pilot placement and exits. The floor and clearance
+`check.gd` checks both vehicles in the opening view, moves the detective from
+one car to the other and tests mouse input in chase and cockpit views. It approaches
+every registered platform from four headings and verifies keyboard controls,
+rolls, pilot placement and exits. The floor and clearance
 probes include both authored navigation and architectural collision, so the
 Mail Yard pad is covered too.
 
 The separate `free_landing_check.gd` exercises unregistered roofs, narrow hover
-berths, ground takeoff, supported walking, city rebuilds and pitched collisions.
+berths, ground takeoff, supported walking, city rebuilds, full turns and floor
+collisions in 50° and vertical dives.
 
 ```sh
 "$GODOT" --headless --path . --script res://openworld/speeder/free_landing_check.gd -- --scene=openworld --no-hud --buildings-watch=0 --dropin-actors=0

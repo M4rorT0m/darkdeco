@@ -1,7 +1,10 @@
 # Speeder body workshop
 
 Open **M → MORE → Tests and dev → Speeder · Karosserie-Werkstatt** or run
-`--scene=coachwork`. The open world stays on key 1 and retains its existing speeder.
+`--scene=coachwork`. To try Atlas in the [city](../../openworld/speeder/README.md),
+press **1**. You start on foot beside Atlas and the original speeder at MERIDIAN.
+Walk to the side of either car and press **F** to board the nearer one.
+**R** resets both cars and returns you to Atlas on foot.
 
 | Model | Body |
 |---|---|
@@ -46,10 +49,15 @@ Undocking with open doors closes them before the berth gate rises. If a door
 is moving, F waits for the swing to finish before placing the walker on the deck.
 
 In flight the [shared speeder controls](../README.md#playtest-controls) take over.
-**W/S** flies forward / backward, **A/D** strafes and **Q/E** turns. Use **Space**
-or **↑** to climb and **Shift** or **↓** to descend. The mouse steers and pitches. Tap **←/→**
-at 60 km/h forward speed or more for one roll. The body rocks gently after a
-sideways move, banks into turns and levels itself after manoeuvres.
+**W/S** flies forward / backward and **A/D** strafes. Hold **Q** or **E** to turn
+smoothly through 360° and beyond, even in a hover. Use **Space** or **↑** to
+climb and **Shift** or **↓** to descend. Tap **←/→** at 60 km/h forward speed or
+more for one roll. The body rocks gently after a sideways move, banks into turns
+and levels itself after manoeuvres.
+
+In either camera view, move the mouse left or right to steer and up or down to
+pitch. The nose eases to a stop at **30° up** or **90° down**, allowing a vertical
+dive. Loops are available only with the earlier `--classic-flight` controls.
 
 Press **Space** to undock and hold it to climb once clear. **Ctrl** brakes to
 a hover, including on approach. **F** docks, enters or exits. **V** switches to

@@ -51,9 +51,13 @@ func _lid(s: Vector4, side: float, t: float) -> Vector3:
 	return _point(s, y, side * z)
 
 
-func _cheek(s: Vector4, side: float, y: float) -> Vector3:
+static func cheek_width(s: Vector4, y: float, tourer: bool) -> float:
 	var cut := (s.z - y) / (s.z - KEEL - 0.12)
-	return _point(s, y, side * s.w * (1.0 - (0.034 if upright else 0.085) * cut * cut))
+	return s.w * (1.0 - (0.034 if tourer else 0.085) * cut * cut)
+
+
+func _cheek(s: Vector4, side: float, y: float) -> Vector3:
+	return _point(s, y, side * cheek_width(s, y, upright))
 
 
 func _ring(s: Vector4) -> PackedVector3Array:
@@ -200,16 +204,15 @@ func _trim(b) -> void:
 
 
 func _louvres(b, side: float) -> void:
-	for bank in 2:
-		for i in 6:
-			var s := Profile.sample(stations, -2.88 + 0.818 * bank + 0.121 * i)
-			var upper := Profile.sample(stations, s.x + 0.088)
-			var a := _cheek(s, side, 0.96 + (0.085 if bank == 0 else 0.0))
-			var c := _cheek(upper, side, upper.z - 0.062)
-			# The dark slot and the bright leading edge share the same rake.
-			b.beam(a, c, 0.039, 0.066, DEEP)
-			var edge := Vector3(-0.028, 0.0, side * 0.022)
-			b.beam(a + edge, c + edge, 0.022, 0.017, SILVER)
+	# Keep one bank ahead of the three exhaust ports.
+	for i in 8:
+		var s := Profile.sample(stations, -3.075 + 0.121 * i)
+		var upper := Profile.sample(stations, s.x + 0.088)
+		var a := _cheek(s, side, 1.07 - 0.012 * i)
+		var c := _cheek(upper, side, upper.z - 0.062)
+		b.beam(a, c, 0.039, 0.066, DEEP)
+		var edge := Vector3(-0.028, 0.0, side * 0.022)
+		b.beam(a + edge, c + edge, 0.022, 0.017, SILVER)
 
 
 func _streaks(b, side: float) -> void:

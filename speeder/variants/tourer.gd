@@ -5,6 +5,7 @@ const Profile = preload("res://speeder/variants/profile.gd")
 const Cockpit = preload("res://speeder/cockpit.gd")
 const Model = preload("res://speeder/model.gd")
 const Turbines = preload("res://speeder/variants/turbines.gd")
+const Manifolds = preload("res://speeder/variants/manifolds.gd")
 const DEEP := Color("#10181d")
 const EDGE := Color("#a3bbbd")
 const SIDE := [Vector4(-0.18, 0.93, 0.55, 0.089), Vector4(0.35, 0.93, 0.55, 0.14),
@@ -56,6 +57,7 @@ static func build(world, geometry: Node3D) -> Node3D:
 	b.commit()
 	_windscreen(world, geometry)
 	Turbines.build(world, geometry, true)
+	Manifolds.build(world, geometry)
 	return _rear_lights(world, geometry)
 
 

@@ -5,7 +5,7 @@ Open **M → MORE → Tests and dev → Speeder · Karosserie-Werkstatt** or run
 
 | Model | Body |
 |---|---|
-| Atlas · Tourer | Tall split screen, second bench, folding fabric roof and two hinged front doors. A long, gently crowned bonnet rolls over into two banks of vertical louvres. Each uninterrupted rear quarter covers one long turbine. |
+| Atlas · Tourer | Tall split screen, second bench, folding fabric roof and two hinged front doors. The crowned bonnet has upright louvres and three exposed exhaust pipes on each side. Each uninterrupted rear quarter covers one long turbine. |
 | Velour · Roadster | Open two-seater with a swept screen, a lower domed bonnet, three tapered side vents, a scalloped door line and a narrow boat tail. |
 | Speedster · Original | The existing twin-turbine speeder, included for comparison. |
 
@@ -14,6 +14,10 @@ throat, swept fan blades and a central spinner. The engine shoulders follow
 the fender curves while the rounded lower casings project below and outboard.
 The inboard faces clear the footwells. The rear pods end in slim exhaust grilles.
 The upper faces of the rear fenders remain uninterrupted.
+
+On the Atlas, the three pipes curve into a single collector ahead of each
+front door. The shared pipe follows the outer edge of the running board
+below the door and feeds into the rear turbine housing.
 
 ## Compare and fly
 
@@ -32,7 +36,8 @@ The upper faces of the rear fenders remain uninterrupted.
 
 Press C or T again to reverse an animation in progress. The Atlas starts open.
 Four folding sections settle behind the bench, with the padded header on top.
-The rear window pivots with the last bow. The sides stay open with the roof up.
+The rear window pivots with the last bow. Bound canvas panels wrap forward
+beside the rear bench and slide back onto the deck as the roof folds.
 The selected roof position carries into the flight trial. Doors start shut there.
 Undocking with open doors closes them before the berth gate rises. If a door
 is moving, F waits for the swing to finish before placing the walker on the deck.
@@ -82,7 +87,7 @@ For stills with `--shot`, use `--atlas-roof=0.5` for a half-folded roof or
 
 ![Atlas open tourer with recessed intakes](reference/tourer.png)
 
-![Atlas side view with the roof deployed](reference/tourer_side.png)
+![Atlas side view with the roof deployed and the three pipes merging below the door](reference/tourer_side.png)
 
 ![Atlas rear window and open front doors](reference/tourer_doors.png)
 

@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## Scene-local flight / berth controller. Geometry and the established seated fit stay intact.
 const Sim = preload("res://scripts/sim.gd")
 const Model = preload("res://speeder/model.gd")
+const Cockpit = preload("res://speeder/cockpit.gd")
 const Driver = preload("res://speeder/driver.gd")
 const Pilot = preload("res://speeder/pilot.gd")
 const Dock = preload("res://speeder/actors/dock.gd")
@@ -20,6 +21,7 @@ const DOCK_SECONDS := 1.8
 const UNDOCK_SECONDS := 1.7
 
 var assembly: Node3D
+var _geometry: Node3D
 var driver: Node3D
 var pilot: Node3D
 var dock: Node3D
@@ -84,11 +86,11 @@ func setup(world, opts: Dictionary) -> void:
 	assembly = Node3D.new()
 	assembly.name = "Speeder"
 	add_child(assembly)
-	var geometry := Node3D.new()
-	geometry.name = "Model"
-	assembly.add_child(geometry)
-	geometry.scale = Vector3.ONE * Model.SCALE
-	_build_model(world, geometry)
+	_geometry = Node3D.new()
+	_geometry.name = "Model"
+	assembly.add_child(_geometry)
+	_geometry.scale = Vector3.ONE * Model.SCALE
+	_build_model(world, _geometry)
 	driver.visible = _show_driver
 	set_rear_light(not opts.has("no-rear-light"))
 	_shadow(world)
@@ -667,6 +669,7 @@ func _update_visual(_delta: float) -> void:
 		if is_instance_valid(hull_shape):
 			hull_shape.basis = Basis(Vector3.BACK, PI / 2.0 + _visual_pitch)
 	assembly.basis = attitude
+	Cockpit.set_speed_kmh(_geometry, _motion_speed * 3.6)
 	assembly.position = BODY_PIVOT - attitude * BODY_PIVOT
 	assembly.position.y += 0.032 * sin(Sim.t * 1.1) if inspection or state == State.Flight else 0.0
 	if is_instance_valid(_shadow_node):

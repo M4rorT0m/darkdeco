@@ -1,5 +1,6 @@
 extends RefCounted
 ## Human-scale two-seat cabin. Nose -X; controls face the occupants along +X.
+const Instruments = preload("res://speeder/instruments.gd")
 const Yoke = preload("res://speeder/yoke.gd")
 const FLOOR := 0.46
 const SEAT_SHIFT := Vector3(0.10, -0.04, 0.0)
@@ -24,6 +25,7 @@ static func build(b, world, vehicle: Node3D, door_builders: Dictionary = {}) -> 
 		_side_trim(door_builders.get(signf(z), b), signf(z))
 	seat_builder.commit()
 	_dashboard(b)
+	Instruments.build(b, world, vehicle)
 	_console(b)
 	_pedals(b)
 	Yoke.build(b)
@@ -106,12 +108,11 @@ static func _dashboard(b) -> void:
 	b.poly(rings[-1], "#293f48", Vector3.BACK)
 	for i in rings.size() - 1:
 		b.loft(rings[i], rings[i + 1], {"all": "#2c444e", "top": "#233740", "bottom": "#17262d"}, false)
-	# Three broad analog dials sit above the steering column, in one simple instrument pod.
-	_panel(b, 0.665, -0.27, 0.55, 1.30, 1.62, 0.36, 0.055, -0.10, "#233942")
-	_panel(b, 0.676, -0.018, 0.55, 1.33, 1.59, 0.335, 0.04, -0.10, DEEP)
-	_dial(b, 0.55, 1.47, 0.095, 0.68)
-	_dial(b, 0.30, 1.46, 0.063, -0.52)
-	_dial(b, 0.80, 1.46, 0.063, 1.28)
+	# Stepped binnacle with a thin bright reveal. The two sides of the yoke
+	# remain below the auxiliary instruments, clear of the main scale.
+	_panel(b, 0.652, -0.27, 0.55, 1.30, 1.667, 0.36, 0.065, 0.0, "#233942")
+	_panel(b, 0.659, -0.014, 0.55, 1.32, 1.653, 0.346, 0.055, 0.0, EDGE)
+	_panel(b, 0.665, -0.010, 0.55, 1.327, 1.646, 0.339, 0.051, 0.0, DEEP)
 	# Passenger glovebox and a solid grab handle, raised above the leg space.
 	for i in 16:
 		var z0 := lerpf(-0.84, -0.22, float(i) / 16.0)
@@ -122,6 +123,8 @@ static func _dashboard(b) -> void:
 		for p in face:
 			back.append(p - Vector3(0.018, 0, 0))
 		b.loft(face, back, "#192e37")
+		for height: float in [1.404, 1.424]:
+			b.beam(_dash_face(height, z0), _dash_face(height, z1), 0.008, 0.006, EDGE)
 	for z: float in [-0.76, -0.32]:
 		b.beam(_dash_face(1.31, z), Vector3(0.64, 1.31, z), 0.023, 0.023, EDGE)
 	b.beam(Vector3(0.64, 1.31, -0.76), Vector3(0.64, 1.31, -0.32), 0.030, 0.030, EDGE)
@@ -129,19 +132,6 @@ static func _dashboard(b) -> void:
 
 static func _dash_face(y: float, z: float) -> Vector3:
 	return Vector3(0.44 - (y - 1.24) * 0.04 / 0.21 + 0.20 * pow(z / 0.97, 2.0) + 0.004, y, z)
-
-
-static func _dial(b, z: float, y: float, radius: float, needle_angle: float) -> void:
-	_disk(b, Vector3(0.687, y, z), radius, 0.065, "#6b7778")
-	_disk(b, Vector3(0.692, y, z), radius * 0.86, 0.009, "#142832")
-	for i in 7:
-		var angle := lerpf(-2.2, 2.2, float(i) / 6.0)
-		var direction := Vector3(0, cos(angle), sin(angle))
-		b.beam(Vector3(0.695, y, z) + direction * radius * 0.63,
-			Vector3(0.695, y, z) + direction * radius * 0.77, 0.006, 0.006, "#9ba9a6")
-	var tip := Vector3(0.696, y + cos(needle_angle) * radius * 0.62, z + sin(needle_angle) * radius * 0.62)
-	b.beam(Vector3(0.696, y, z), tip, 0.008, 0.008, "#e6b778")
-	_disk(b, Vector3(0.700, y, z), radius * 0.13, 0.012, "#8a633e")
 
 
 static func _console(b) -> void:
@@ -186,12 +176,11 @@ static func _panel(b, x: float, depth: float, z: float, low: float, high: float,
 	b.loft(front, back, colour)
 
 
-static func _disk(b, centre: Vector3, radius: float, depth: float, colour) -> void:
-	var front := PackedVector3Array()
-	var back := PackedVector3Array()
-	for i in 32:
-		var angle := TAU * float(i) / 32.0
-		var p := centre + Vector3(0, sin(angle) * radius, cos(angle) * radius)
-		front.append(p)
-		back.append(p - Vector3(depth, 0, 0))
-	b.loft(front, back, colour)
+static func speedometer_angle(kmh: float) -> float:
+	return Instruments.speedometer_angle(kmh)
+
+
+static func set_speed_kmh(model: Node3D, kmh: float) -> void:
+	var needle := model.get_node_or_null(^"SpeedometerNeedle") as Node3D
+	if needle != null:
+		needle.rotation.x = speedometer_angle(kmh)

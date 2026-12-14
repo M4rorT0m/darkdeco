@@ -1,6 +1,9 @@
 extends "res://speeder/actors/vehicle.gd"
 ## Shared hover flight. Steering changes course, suspension only moves the body.
-const CURVE_BANK := 63.0 * PI / 180.0
+# A flat turn banks below the chase camera's roll-follow threshold.
+const CURVE_BANK := 35.0 * PI / 180.0
+const MAX_CLIMB := 30.0 * PI / 180.0
+const MAX_DIVE := -PI / 2.0
 const GRAVITY := 9.81
 const LATERAL_ACCEL := 40.0
 const THRUST_ACCEL := 32.0
@@ -8,8 +11,6 @@ const BRAKE_ACCEL := 50.0
 const VERTICAL_ACCEL := 20.0
 const PITCH_RATE := 85.0 * PI / 180.0
 const ROLL_SECONDS := 1.55
-const MAX_INVERTED_TIME := 2.8
-const UNLOADED_GRACE := 0.25
 const RIGHTING_RATE := 200.0 * PI / 180.0
 const INPUT_GRACE := 0.40
 const LEVEL_FADE := 0.35
@@ -26,10 +27,6 @@ var _sway_rate := Vector2.ZERO
 var _roll_held := false
 var _roll_direction := 0.0
 var _roll_time := 0.0
-var _pitch_rate := 0.0
-var _inverted_time := 0.0
-var _unloaded_time := 0.0
-var _righting := false
 
 
 func setup(world, opts: Dictionary) -> void:
@@ -49,63 +46,23 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 	if not upright_flight():
 		super.steer_mouse(relative, sensitivity, view_bank)
 		return
-	if _righting:
-		return
-	# Follow intentional rolls. The passive lean of a turn or a lateral
-	# thruster must never mix a horizontal mouse swipe into a climb.
-	var frame := aim_basis()
-	var bank := Basis(Vector3.BACK, roll.angle)
-	var craft := frame * bank
+	# Keep the horizontal and vertical mouse axes independent of the passive
+	# turn bank. Only a deliberate roll changes the pilot's steering axes.
 	var motion := Vector2(relative.x * Dynamics.yaw_gain(_motion_speed) * 1.25,
 		relative.y * lerpf(0.65, 1.0, maneuver_authority())) * sensitivity
-	# Bound one event before constructing an axis-angle, so huge mouse deltas
-	# cannot wrap around 360 degrees or leave seconds of commands queued.
-	motion.x = clampf(motion.x, -_yaw_rate_limit() * AIM_LEAD_SECONDS, _yaw_rate_limit() * AIM_LEAD_SECONDS)
-	motion.y = clampf(motion.y, -PITCH_RATE * AIM_LEAD_SECONDS, PITCH_RATE * AIM_LEAD_SECONDS)
-	var turn := craft.y * -motion.x + craft.x * -motion.y
-	if turn.length_squared() < 0.000000000001:
+	if motion.is_zero_approx():
 		return
-	_aim_frame = (Basis(turn.normalized(), turn.length()) * frame).orthonormalized()
+	motion = motion.rotated(-roll.angle)
+	# Limit the lead itself. Further swipes into a stop never queue commands
+	# that the pilot would have to unwind when steering the other way.
+	var yaw_lead := Dynamics.yaw_rate(_motion_speed) * AIM_LEAD_SECONDS
+	var pitch_lead := PITCH_RATE * AIM_LEAD_SECONDS
+	var yaw_error := wrapf(aim_yaw - heading, -PI, PI) - motion.x
+	aim_yaw = wrapf(heading + clampf(yaw_error, -yaw_lead, yaw_lead), -PI, PI)
+	var pitch := clampf(aim_pitch - motion.y, -_visual_pitch - pitch_lead, -_visual_pitch + pitch_lead)
+	aim_pitch = clampf(pitch, MAX_DIVE, MAX_CLIMB)
 	if is_flying():
 		_note_manual_steering()
-		_hover_active = false
-		if _flight_ready:
-			_aim_frame = _limited_maneuver_target(_aim_frame)
-	_store_aim_angles()
-
-
-func _yaw_rate_limit() -> float:
-	return Dynamics.yaw_rate(_motion_speed)
-
-
-func _local_turn(from: Basis, to: Basis) -> Vector3:
-	var difference := (from.get_rotation_quaternion().inverse() * to.get_rotation_quaternion()).normalized()
-	if difference.w < 0.0:
-		difference = -difference
-	# atan2 remains accurate for sub-degree physics steps. get_axis() falls back
-	# to an unnormalised vector near identity, which would erase gentle banking.
-	var vector := Vector3(difference.x, difference.y, difference.z)
-	var length := vector.length()
-	return vector * (2.0 * atan2(length, difference.w) / length) if length > 0.0000001 else Vector3.ZERO
-
-
-func _turn_fraction(turn: Vector3, seconds: float) -> float:
-	# Components are measured in the actual craft axes, not a projected world
-	# heading which flips by 180 degrees when the nose passes a vertical pole.
-	var fraction := 1.0
-	if absf(turn.x) > 0.00001:
-		fraction = minf(fraction, PITCH_RATE * seconds / absf(turn.x))
-	if absf(turn.y) > 0.00001:
-		fraction = minf(fraction, _yaw_rate_limit() * seconds / absf(turn.y))
-	if absf(turn.z) > 0.00001:
-		fraction = minf(fraction, PITCH_RATE * seconds / absf(turn.z))
-	return fraction
-
-
-func _limited_maneuver_target(target: Basis) -> Basis:
-	var bank := Basis(Vector3.BACK, roll.angle)
-	var turn := _local_turn(_flight_frame * bank, target * bank)
-	return _flight_frame.slerp(target, _turn_fraction(turn, AIM_LEAD_SECONDS)).orthonormalized()
 
 
 func reset_attitude() -> void:
@@ -121,10 +78,6 @@ func _reset_motion() -> void:
 	_roll_direction = 0.0
 	_roll_time = 0.0
 	_roll_held = false
-	_pitch_rate = 0.0
-	_inverted_time = 0.0
-	_unloaded_time = 0.0
-	_righting = false
 
 
 func _update_visual(delta: float) -> void:
@@ -144,39 +97,54 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 	if not _flight_ready:
 		_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 		_flight_ready = true
-	_step_roll(delta, roll_input, brake)
 	var previous := _flight_frame
-	var yaw := _key_yaw(delta, yaw_input)
-	var proposed := _steer(delta, yaw)
+	var pitch := atan2(-previous.z.y, Vector2(previous.z.x, previous.z.z).length())
+	# When importing a tilted pose, keep its combined attitude by transferring
+	# any residual axial rotation to the roll channel, then damp that channel.
+	if previous.y.y < -0.00001 or absf(previous.x.y) > 0.00001:
+		heading = Dynamics.horizontal_heading(previous, heading)
+		var target := aim_basis()
+		aim_yaw = Dynamics.horizontal_heading(target, heading)
+		aim_pitch = asin(clampf(-target.z.y, -1.0, 1.0))
+		var level := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, pitch)
+		roll.reset(roll.angle + atan2(previous.x.dot(level.y), previous.x.dot(level.x)))
+		previous = level
+	_step_roll(delta, roll_input, brake)
+	var next := _steer(delta, pitch, _key_yaw(delta, yaw_input))
+	var proposed := Basis(Vector3.UP, next.x) * Basis(Vector3.RIGHT, next.y)
 	var pivot_world := to_global(BODY_PIVOT)
 	if proposed.z.distance_squared_to(previous.z) < 0.000000000001 or _flight_pose_clear(proposed, pivot_world):
 		_flight_frame = proposed
+		heading = next.x
+		pitch = next.y
 	else:
 		# Discard blocked commands instead of springing back into an unreachable aim.
-		_aim_frame = _flight_frame
-		_hover_active = false
+		_flight_frame = previous
+		aim_yaw = heading
+		aim_pitch = pitch
 		_key_rate = 0.0
-		_store_aim_angles()
-	_level_heading = Dynamics.horizontal_heading(_flight_frame, _level_heading)
-	heading = _level_heading
+	_level_heading = heading
 	rotation = Vector3(0.0, heading - PI / 2.0, 0.0)
 	global_position = pivot_world - global_basis * BODY_PIVOT
-	var local_rate := _local_turn(previous, _flight_frame) / delta
-	_pitch_rate = local_rate.x
-	_visual_pitch = -asin(clampf(-_flight_frame.z.y, -1.0, 1.0))
+	_visual_pitch = -pitch
 	_update_visual(0.0)
 	var before := velocity
+	if command.z > 0.0 and not brake:
+		# Under power the thrust vector bends the existing trajectory with
+		# the nose. Keep some inertia and preserve speed through the turn.
+		var grip := 0.85 * smoothstep(0.0, 45.0, velocity.dot(-previous.z))
+		var arc := _flight_frame * previous.transposed()
+		velocity = Basis.IDENTITY.slerp(arc, grip) * velocity
 	_move_upright(delta, command, brake)
-	# Only a change in horizontal course loads the cornering thrusters.
-	# Projecting the cross product also fades the bank near vertical flight.
+	# Projecting the cross product fades the bank near vertical flight.
 	var corner_rate := previous.z.cross(_flight_frame.z).y / delta
 	_suspension(delta, 0.0 if brake else command.x, corner_rate, (velocity - before) / delta)
 
 
 func _key_yaw(delta: float, axis: float) -> float:
-	# Turn on the spot at low speed. At cruise the lateral thrusters have
-	# to bend the flight path as well, so limit the requested cornering load.
-	var rate := minf(deg_to_rad(85.0), LATERAL_ACCEL * 0.92 / maxf(1.0, _motion_speed))
+	# Taper the rate gently at cruise. Integrate the smoothed input exactly
+	# so a held turn passes each complete revolution without a seam.
+	var rate := lerpf(deg_to_rad(90.0), deg_to_rad(40.0), smoothstep(0.0, MAX_SPEED, _motion_speed))
 	var target := -clampf(axis, -1.0, 1.0) * rate
 	var response := 14.0 if is_zero_approx(axis) else 10.0
 	var decay := exp(-response * delta)
@@ -185,82 +153,39 @@ func _key_yaw(delta: float, axis: float) -> float:
 	return angle
 
 
-func _check_inversion(delta: float, up: float) -> void:
-	# A pulled loop generates inward acceleration (v * angular velocity).
-	# A straight inverted glide, negative-G push or mouse jitter does not.
-	if up < 0.0:
-		_inverted_time += delta
-		var loaded := _motion_speed * _pitch_rate > 0.8 * GRAVITY
-		_unloaded_time = 0.0 if loaded else _unloaded_time + delta
-		if _inverted_time >= MAX_INVERTED_TIME or _unloaded_time >= UNLOADED_GRACE:
-			_righting = true
-	else:
-		_inverted_time = 0.0
-		_unloaded_time = 0.0
-		if up > 0.985:
-			_righting = false
-
-
-func _steer(delta: float, yaw: float) -> Basis:
-	# An automatic roll always finishes on its own. Level the underlying course
-	# independently so that releasing the key halfway never strands the pilot.
-	var bank := Basis.IDENTITY if _roll_direction != 0.0 else Basis(Vector3.BACK, roll.angle)
-	var body := _flight_frame * bank
-	var was_righting := _righting
-	_check_inversion(delta, body.y.y)
+func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
+	# Heading is independent of the horizontal projection of the nose.
+	# Even when pointing straight down, Q/E steers the eventual pull-out.
+	var yaw_rate := Dynamics.yaw_rate(_motion_speed)
+	var lead := yaw_rate * AIM_LEAD_SECONDS
+	var yaw_error := clampf(wrapf(aim_yaw - heading, -PI, PI), -lead, lead)
+	aim_yaw = wrapf(heading + key_yaw + yaw_error, -PI, PI)
+	aim_pitch = clampf(aim_pitch, MAX_DIVE, MAX_CLIMB)
 	_steering_idle += delta
-	var target := aim_basis()
-	var catchup := _flight_frame.get_rotation_quaternion().angle_to(target.get_rotation_quaternion()) > deg_to_rad(3.0)
-	var strength := smoothstep(INPUT_GRACE, INPUT_GRACE + LEVEL_FADE, _steering_idle)
-	if catchup and _steering_idle < AIM_CATCHUP:
-		strength = 0.0
-	if _righting:
-		strength = 1.0
-	_hover_level_strength = strength
-	if strength > 0.0:
-		if not _hover_active or (_righting and not was_righting):
-			_hover_heading = Dynamics.horizontal_heading(_flight_frame, _level_heading)
-		var level := Basis(Vector3.UP, _hover_heading)
-		var correction := 1.0 if _righting else 1.0 - exp(-LEVEL_RESPONSE * strength * delta)
-		target = ((target * bank).slerp(level, correction) * bank.inverse()).orthonormalized()
-	else:
-		target = _limited_maneuver_target(target)
-	_hover_active = strength > 0.0
-	# Rotate both frames around world up, including the recovery heading.
-	# This preserves the new course even with no mouse movement.
-	var spin := Basis(Vector3.UP, yaw)
-	_hover_heading = wrapf(_hover_heading + yaw, -PI, PI)
-	_aim_frame = (spin * target).orthonormalized()
-	_store_aim_angles()
-	if _righting:
-		# A diagonal quaternion interpolation out of a pitched half-loop
-		# would swing the nose sideways and command a second bank. Unwind
-		# pitch and axial tilt on the recovered course at a bounded rate.
-		var level := Basis(Vector3.UP, _hover_heading)
-		var pitch := asin(clampf(-body.z.y, -1.0, 1.0))
-		var unbanked := level * Basis(Vector3.RIGHT, pitch)
-		var tilt := atan2(body.x.dot(unbanked.y), body.x.dot(unbanked.x))
-		var error := Vector2(pitch, tilt).length()
-		var remaining := maxf(exp(-8.0 * delta), 1.0 - RIGHTING_RATE * delta / maxf(error, 0.00001))
-		return (level * Basis(Vector3.RIGHT, pitch * remaining)
-			* Basis(Vector3.BACK, tilt * remaining) * bank.inverse()).orthonormalized()
-	var turn := _local_turn(_flight_frame * bank, target * bank)
-	var fraction := _turn_fraction(turn, delta)
-	if strength > 0.0 and turn.length() > 0.00001:
-		fraction = maxf(fraction, PITCH_RATE * strength * delta / turn.length())
-	var blend := minf(1.0 - exp(-STEERING_RESPONSE * delta), fraction)
-	return (spin * _flight_frame.slerp(target, blend)).orthonormalized()
+	_hover_level_strength = smoothstep(INPUT_GRACE, INPUT_GRACE + LEVEL_FADE, _steering_idle)
+	if absf(aim_pitch - pitch) > deg_to_rad(3.0) and _steering_idle < AIM_CATCHUP:
+		_hover_level_strength = 0.0
+	aim_pitch *= exp(-LEVEL_RESPONSE * _hover_level_strength * delta)
+	# The body eases into both pitch stops using the same response as a
+	# small mouse correction. Only the heading wraps.
+	var response := 1.0 - exp(-STEERING_RESPONSE * delta)
+	var mouse_yaw := clampf(yaw_error * response, -yaw_rate * delta, yaw_rate * delta)
+	var tilt := clampf((aim_pitch - pitch) * response, -PITCH_RATE * delta, PITCH_RATE * delta)
+	return Vector2(wrapf(heading + key_yaw + mouse_yaw, -PI, PI), pitch + tilt)
 
 
 func _step_roll(delta: float, axis: float, brake: bool) -> void:
 	var pressed := absf(axis) > 0.001
-	if pressed and not _roll_held and not brake and not _righting and _roll_direction == 0.0:
+	if pressed and not _roll_held and not brake and _roll_direction == 0.0:
 		var forward_speed := minf(_motion_speed, velocity.dot(-_flight_frame.z))
 		if forward_speed * 3.6 >= Dynamics.FREE_FLIGHT_KMH - 0.01 and _flight_frame.y.y > 0.0:
 			_roll_direction = -signf(axis)
 			_roll_time = 0.0
 	_roll_held = pressed
 	if _roll_direction == 0.0:
+		if roll.angle != 0.0:
+			var step := minf(RIGHTING_RATE * delta, absf(roll.angle) * (1.0 - exp(-8.0 * delta)))
+			roll.reset(move_toward(roll.angle, 0.0, step))
 		return
 	_roll_time += delta
 	var t := minf(1.0, _roll_time / ROLL_SECONDS)
@@ -273,7 +198,7 @@ func _step_roll(delta: float, axis: float, brake: bool) -> void:
 
 func _suspension(delta: float, strafe: float, yaw_rate: float, acceleration: Vector3) -> void:
 	var speed := maxf(0.0, velocity.dot(-_flight_frame.z))
-	var lean := clampf(atan2(yaw_rate * speed, GRAVITY), -CURVE_BANK, CURVE_BANK)
+	var lean := CURVE_BANK * tanh(yaw_rate * speed / (3.0 * GRAVITY))
 	lean *= smoothstep(0.0, 18.0, speed) * clampf(_flight_frame.y.y, 0.0, 1.0)
 	_turn_bank = lerpf(_turn_bank, lean, 1.0 - exp(-5.0 * delta))
 	# Exact underdamped spring. On release the body crosses neutral once
@@ -293,9 +218,14 @@ func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
 	var forward := -_flight_frame.z
 	var level := Basis(Vector3.UP, heading)
 	var limit := speed_limit()
-	var want := forward * command.z * (limit if command.z >= 0.0 else REVERSE_SPEED)
+	# Backing out is a horizontal parking manoeuvre, even during a dive.
+	var want := forward * command.z * limit if command.z >= 0.0 else -level.z * command.z * REVERSE_SPEED
 	# Lateral parking thrusters stay horizontal even while the body leans.
 	want += level.x * command.x * STRAFE_SPEED + Vector3.UP * command.y * CLIMB_SPEED
+	# Lift remains available from rest. It cannot turn a powered climb
+	# into a vertical launch by stacking Space with forward thrust.
+	var horizontal := Vector2(want.x, want.z).length()
+	want.y = minf(want.y, maxf(CLIMB_SPEED, horizontal * tan(MAX_CLIMB)))
 	want = want.limit_length(limit)
 	if brake:
 		velocity = velocity.move_toward(Vector3.ZERO, BRAKE_ACCEL * delta)
@@ -310,6 +240,9 @@ func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
 		local_velocity.y = move_toward(local_velocity.y, local_want.y, VERTICAL_ACCEL * delta)
 		local_velocity.z = move_toward(local_velocity.z, local_want.z, forward_accel * delta)
 		velocity = (level * local_velocity).limit_length(maxf(velocity.length(), limit))
+		# Also bound the actual path during acceleration and changes of course.
+		var travel := Vector2(velocity.x, velocity.z).length()
+		velocity.y = minf(velocity.y, maxf(CLIMB_SPEED, travel * tan(MAX_CLIMB)))
 	move_and_slide()
 	_motion_speed = minf(velocity.length(), get_real_velocity().length())
 	if global_position.y < minimum_height():

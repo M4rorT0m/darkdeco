@@ -33,7 +33,8 @@ const Builder = preload("res://scripts/builder.gd")
 
 const SCENES := {
 	"city": "res://scripts/scenes/city.gd",
-	"speeder": "res://speeder/scene.gd",   ## playable speeder prototype (key 1)
+	"speeder": "res://speeder/scene.gd",
+	"coachwork": "res://speeder/variants/scene.gd",
 	"cornertest_b": "res://cornertest_b/junction/scene.gd",
 	"rooftops": "res://rooftops/scene.gd",
 	"undercity": "res://undercity/scene.gd",
@@ -104,6 +105,7 @@ const SCENE_INFO := {
 	"cornertest_b": ["dev", "Spike: the junction as solids, a hand-over camera"],
 	"charsheet": ["dev", "The detective's character sheet"],
 	"speeder": ["dev", "Fly the speeder, dock at the test jetty and walk on the platform"],
+	"coachwork": ["dev", "Compare three speeders with J / K and fly them with Enter"],
 	"gardens_lab": ["dev", "Temporary: technique tests for THE GARDENS (plants, glass)"],
 	"getaway": ["game", "The prize car: out of the hall, through the window, down the tower"],
 }

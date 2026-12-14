@@ -10,6 +10,10 @@ const THRUST_ACCEL := 32.0
 const BRAKE_ACCEL := 50.0
 const VERTICAL_ACCEL := 20.0
 const PITCH_RATE := 85.0 * PI / 180.0
+const HOVER_BANK := 25.0 * PI / 180.0
+const APPROACH_BANK := 42.0 * PI / 180.0
+const ROLL_RATE := 150.0 * PI / 180.0
+const MAX_ROLL_RATE := 205.0 * PI / 180.0
 const ROLL_SECONDS := 1.55
 const RIGHTING_RATE := 200.0 * PI / 180.0
 const INPUT_GRACE := 0.40
@@ -20,12 +24,12 @@ const STEERING_RESPONSE := 5.0
 const AIM_LEAD_SECONDS := 0.6
 
 var _upright := true
-var _key_rate := 0.0
 var _turn_bank := 0.0
 var _sway := Vector2.ZERO # lateral bank (rad), vertical displacement (m)
 var _sway_rate := Vector2.ZERO
 var _roll_held := false
 var _roll_direction := 0.0
+var _roll_start := 0.0
 var _roll_time := 0.0
 
 
@@ -71,7 +75,6 @@ func reset_attitude() -> void:
 
 
 func _reset_motion() -> void:
-	_key_rate = 0.0
 	_turn_bank = 0.0
 	_sway = Vector2.ZERO
 	_sway_rate = Vector2.ZERO
@@ -88,9 +91,9 @@ func _update_visual(delta: float) -> void:
 		assembly.position.y += _sway.y
 
 
-func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_input := 0.0) -> void:
+func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, bank_input := 0.0) -> void:
 	if not upright_flight():
-		super._fly(delta, command, brake, roll_input, yaw_input)
+		super._fly(delta, command, brake, roll_input, bank_input)
 		return
 	if delta <= 0.0:
 		return
@@ -109,8 +112,8 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 		var level := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, pitch)
 		roll.reset(roll.angle + atan2(previous.x.dot(level.y), previous.x.dot(level.x)))
 		previous = level
-	_step_roll(delta, roll_input, brake)
-	var next := _steer(delta, pitch, _key_yaw(delta, yaw_input))
+	_step_roll(delta, roll_input, bank_input, brake)
+	var next := _steer(delta, pitch)
 	var proposed := Basis(Vector3.UP, next.x) * Basis(Vector3.RIGHT, next.y)
 	var pivot_world := to_global(BODY_PIVOT)
 	if proposed.z.distance_squared_to(previous.z) < 0.000000000001 or _flight_pose_clear(proposed, pivot_world):
@@ -122,7 +125,6 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 		_flight_frame = previous
 		aim_yaw = heading
 		aim_pitch = pitch
-		_key_rate = 0.0
 	_level_heading = heading
 	rotation = Vector3(0.0, heading - PI / 2.0, 0.0)
 	global_position = pivot_world - global_basis * BODY_PIVOT
@@ -141,25 +143,12 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 	_suspension(delta, 0.0 if brake else command.x, corner_rate, (velocity - before) / delta)
 
 
-func _key_yaw(delta: float, axis: float) -> float:
-	# Taper the rate gently at cruise. Integrate the smoothed input exactly
-	# so a held turn passes each complete revolution without a seam.
-	var rate := lerpf(deg_to_rad(90.0), deg_to_rad(40.0), smoothstep(0.0, MAX_SPEED, _motion_speed))
-	var target := -clampf(axis, -1.0, 1.0) * rate
-	var response := 14.0 if is_zero_approx(axis) else 10.0
-	var decay := exp(-response * delta)
-	var angle := target * delta + (_key_rate - target) * (1.0 - decay) / response
-	_key_rate = target + (_key_rate - target) * decay
-	return angle
-
-
-func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
-	# Heading is independent of the horizontal projection of the nose.
-	# Even when pointing straight down, Q/E steers the eventual pull-out.
+func _steer(delta: float, pitch: float) -> Vector2:
+	# Mouse steering sets course and pitch independently of the Q/E roll.
 	var yaw_rate := Dynamics.yaw_rate(_motion_speed)
 	var lead := yaw_rate * AIM_LEAD_SECONDS
 	var yaw_error := clampf(wrapf(aim_yaw - heading, -PI, PI), -lead, lead)
-	aim_yaw = wrapf(heading + key_yaw + yaw_error, -PI, PI)
+	aim_yaw = wrapf(heading + yaw_error, -PI, PI)
 	aim_pitch = clampf(aim_pitch, MAX_DIVE, MAX_CLIMB)
 	_steering_idle += delta
 	_hover_level_strength = smoothstep(INPUT_GRACE, INPUT_GRACE + LEVEL_FADE, _steering_idle)
@@ -171,29 +160,46 @@ func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
 	var response := 1.0 - exp(-STEERING_RESPONSE * delta)
 	var mouse_yaw := clampf(yaw_error * response, -yaw_rate * delta, yaw_rate * delta)
 	var tilt := clampf((aim_pitch - pitch) * response, -PITCH_RATE * delta, PITCH_RATE * delta)
-	return Vector2(wrapf(heading + key_yaw + mouse_yaw, -PI, PI), pitch + tilt)
+	return Vector2(wrapf(heading + mouse_yaw, -PI, PI), pitch + tilt)
 
 
-func _step_roll(delta: float, axis: float, brake: bool) -> void:
-	var pressed := absf(axis) > 0.001
-	if pressed and not _roll_held and not brake and _roll_direction == 0.0:
-		var forward_speed := minf(_motion_speed, velocity.dot(-_flight_frame.z))
-		if forward_speed * 3.6 >= Dynamics.FREE_FLIGHT_KMH - 0.01 and _flight_frame.y.y > 0.0:
-			_roll_direction = -signf(axis)
-			_roll_time = 0.0
-	_roll_held = pressed
-	if _roll_direction == 0.0:
-		if roll.angle != 0.0:
-			var step := minf(RIGHTING_RATE * delta, absf(roll.angle) * (1.0 - exp(-8.0 * delta)))
-			roll.reset(move_toward(roll.angle, 0.0, step))
-		return
-	_roll_time += delta
-	var t := minf(1.0, _roll_time / ROLL_SECONDS)
-	roll.angle = wrapf(_roll_direction * TAU * smoothstep(0.0, 1.0, t), -PI, PI)
-	roll.rate = _roll_direction * TAU * 6.0 * t * (1.0 - t) / ROLL_SECONDS
-	if t >= 1.0:
-		roll.reset()
+func _step_roll(delta: float, arrow: float, bank_input: float, brake: bool) -> void:
+	var forward_speed := minf(_motion_speed, velocity.dot(-_flight_frame.z))
+	var can_roll := forward_speed * 3.6 >= Dynamics.FREE_FLIGHT_KMH - 0.01
+	var manual := absf(bank_input) > 0.001 and not brake
+	var pressed := absf(arrow) > 0.001
+	# Q/E can take over mid-manoeuvre. The arrows still request a single roll.
+	if manual:
 		_roll_direction = 0.0
+	elif pressed and not _roll_held and not brake and can_roll and _roll_direction == 0.0:
+		_roll_direction = -signf(arrow)
+		_roll_start = roll.angle
+		_roll_time = 0.0
+	_roll_held = pressed
+	if _roll_direction != 0.0:
+		_roll_time += delta
+		var span := _roll_direction * TAU - _roll_start
+		var duration := ROLL_SECONDS * absf(span) / TAU
+		var t := minf(1.0, _roll_time / duration)
+		roll.angle = wrapf(_roll_start + span * smoothstep(0.0, 1.0, t), -PI, PI)
+		roll.rate = span * 6.0 * t * (1.0 - t) / duration
+		if t >= 1.0:
+			roll.reset()
+			_roll_direction = 0.0
+		return
+	var axis := -clampf(bank_input, -1.0, 1.0) if manual else 0.0
+	if manual and can_roll:
+		# Integrate angular velocity across +/- PI without pausing each lap.
+		var rate := lerpf(ROLL_RATE, MAX_ROLL_RATE, Dynamics.high_speed_fraction(forward_speed))
+		roll.track_rate(delta, axis * rate, 10.0)
+		return
+	# At approach speed, hold a bounded bank. Release and braking both
+	# choose the shortest arc back to level, even from exact inversion.
+	var bank := lerpf(HOVER_BANK, APPROACH_BANK, Dynamics.manoeuvres(forward_speed))
+	var error := wrapf(axis * bank - roll.angle, -PI, PI)
+	roll.track_rate(delta, clampf(error * 8.0, -RIGHTING_RATE, RIGHTING_RATE), 32.0)
+	if absf(error) < 0.0001 and absf(roll.rate) < 0.001:
+		roll.reset(axis * bank)
 
 
 func _suspension(delta: float, strafe: float, yaw_rate: float, acceleration: Vector3) -> void:

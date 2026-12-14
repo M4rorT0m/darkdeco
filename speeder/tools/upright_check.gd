@@ -67,10 +67,10 @@ func place() -> void:
 	rig._update_view(0.0, true)
 
 
-func tick(frames: int, command := Vector3.ZERO, brake := false, roll_axis := 0.0, yaw_axis := 0.0, dt := DT) -> void:
+func tick(frames: int, command := Vector3.ZERO, brake := false, roll_axis := 0.0, bank_axis := 0.0, dt := DT) -> void:
 	for i in frames:
 		await physics_frame
-		vehicle.advance(dt, command, brake, roll_axis, yaw_axis)
+		vehicle.advance(dt, command, brake, roll_axis, bank_axis)
 		rig._update_view(dt)
 
 
@@ -139,8 +139,8 @@ func run() -> void:
 	await _check_mouse_directions()
 	print("CHECK STAGE pitch stops")
 	await _check_pitch_stops()
-	print("CHECK STAGE heading turns")
-	await _check_heading_turns()
+	print("CHECK STAGE held rolls")
+	await _check_held_rolls()
 	print("CHECK STAGE camera")
 	await _check_camera()
 	if not camera_only:
@@ -246,7 +246,7 @@ func _check_rolls() -> void:
 				minimum_up = minf(minimum_up, vehicle.cockpit_transform().basis.y.y)
 				max_camera_error = maxf(max_camera_error, absf(wrapf(vehicle.roll.angle + vehicle._visual_bank - rig._chase_roll.angle, -PI, PI)))
 				max_speed = maxf(max_speed, vehicle.velocity.length() * 3.6)
-			var label := "%s roll %.0f km/h, direction %.0f: " % ["tap" if tap else "held", kmh, direction]
+			var label := "%s arrow roll %.0f km/h, direction %.0f: " % ["tap" if tap else "held", kmh, direction]
 			if kmh < 60.0:
 				check(minimum_up > .95 and absf(accumulated) < .01, label + "no roll at parking speed")
 			else:
@@ -370,8 +370,8 @@ func _check_pitch_stops() -> void:
 				label + "release levels the ship and camera on the original course")
 
 
-func _check_heading_turns() -> void:
-	for kmh: float in [0.0, 125.0, 350.0]:
+func _check_held_rolls() -> void:
+	for kmh: float in [0.0, 50.0, 125.0, 350.0]:
 		for side: float in [-1.0, 1.0]:
 			if kmh == 0.0:
 				place()
@@ -383,34 +383,40 @@ func _check_heading_turns() -> void:
 			var arc := 0.0
 			var min_step := INF
 			var max_step := 0.0
-			var max_camera_step := 0.0
+			var max_course_error := 0.0
+			var min_camera_up := 1.0
 			var min_up := 1.0
-			# Sum the signed motion of the actual nose across the ±PI seam.
-			# The second lap catches hidden stops at the original heading.
-			for i in 1800:
+			# Measure the visible body's rotation about its own longitudinal
+			# axis, including across angle wrap and into the next revolution.
+			for i in 360:
 				var before := body_frame()
-				var camera_before: Basis = rig.camera.global_basis
 				await tick(1, command, false, 0.0, side)
 				var after := body_frame()
-				var step := -side * before.z.signed_angle_to(after.z, Vector3.UP)
+				var step := -side * before.y.signed_angle_to(after.y, before.z)
 				arc += step
 				if i >= 45:
 					min_step = minf(min_step, step)
 					max_step = maxf(max_step, step)
-				max_camera_step = maxf(max_camera_step, angle(camera_before, rig.camera.global_basis))
+				max_course_error = maxf(max_course_error, after.z.distance_to(Vector3.BACK))
+				min_camera_up = minf(min_camera_up, after.y.dot(rig.camera.global_basis.y))
 				min_up = minf(min_up, after.y.y)
-				if arc >= TAU * 2.0:
+				if arc >= TAU * 1.5:  # Release while inverted.
 					break
-			check(arc >= TAU * 2.0 and min_step > 0.0, label + "two uninterrupted heading turns in the requested direction")
-			check(max_step < deg_to_rad(3.0) and max_step < min_step * 1.25, label + "steady yaw through heading wrap")
-			check(min_up > 0.0 and max_camera_step < deg_to_rad(7.0), label + "turn and camera bank remain continuous")
-			if kmh == 0.0:
-				check(vehicle.focus_position().distance_to(start) < .02, label + "turning in place preserves the pivot")
+			if kmh < 60.0:
+				check(min_up > 0.5 and arc > deg_to_rad(10.0) and arc < deg_to_rad(50.0),
+					label + "low-speed input holds a bounded bank on the requested side")
 			else:
-				check(min_up < .99 and absf(vehicle.focus_position().y - start.y) < .02, label + "powered turns bank without altitude drift")
+				check(arc >= TAU * 1.5 and min_step > 0.0 and body_frame().y.y < -.98,
+					label + "held roll passes through upright and into a second inversion")
+				check(max_step < deg_to_rad(6.0) and max_step < min_step * 1.25,
+					label + "roll rate is smooth through angle wrap")
+			var travel: Vector3 = vehicle.focus_position() - start
+			check(max_course_error < .001 and Vector2(travel.x, travel.y).length() < .02,
+				label + "no yaw, pitch or lateral drift from roll input")
+			check(min_camera_up > 0.49, label + "chase view stays on the upper side of the hull")
 			await tick(180, command)
 			check(body_frame().y.y > .999 and rig.camera.global_basis.y.y > .999
-				and body_frame().z.dot(Vector3.BACK) > .97, label + "release settles upright on the completed course")
+				and body_frame().z.dot(Vector3.BACK) > .999, label + "release restores level flight on the original course")
 
 
 func _check_recovery() -> void:
@@ -496,9 +502,10 @@ func _check_movement() -> void:
 	for side: float in [-1.0, 1.0]:
 		place()
 		var pivot: Vector3 = vehicle.focus_position()
-		await tick(60, Vector3.ZERO, false, 0.0, side)
+		mouse(Vector2(350 * side, 0))
+		await tick(60)
 		check(-vehicle.heading * side > deg_to_rad(10.0) and vehicle.focus_position().distance_to(pivot) < .02,
-			"Q/E turn the hovering speeder in place without moving its pivot")
+			"mouse turns the hovering speeder in place without moving its pivot")
 		await tick(120)
 		var right := Basis(Vector3.UP, vehicle.heading).x
 		await tick(45, Vector3.RIGHT * side)

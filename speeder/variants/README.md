@@ -22,9 +22,12 @@ lamps together. Their dark lenses and metal bezels remain visible when off.
 The Atlas bonnet rises gently into a higher windscreen base. Its bright
 shoulder trim continues along the tops of the doors. The front roof bow
 meets the raised frame while the seats, eye point and controls stay in place.
-Three short pipes curve into each front fender. The collector runs beneath
-the running board and enters the rear turbine housing. In the workshop
-and on city decks the lowest turbine floats 10 cm above the ground.
+On each side, three pipes converge above the front fender. A single downpipe
+passes through the cover and curves beneath the running board to the rear
+turbine. In the workshop and on city decks the lowest turbine floats 10 cm
+above the ground.
+
+![Three Atlas pipes merging above the front fender](reference/atlas_collector.png)
 
 ## Compare and fly
 

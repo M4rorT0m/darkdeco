@@ -1,13 +1,35 @@
 # Speeder flight prototype
 
-Open with **M → MORE → Tests and dev → Speeder · Flugtest** or `--scene=speeder`.
+## Three-car test pier
+
+Press **1** or run `--scene=pier`. The detective starts in front of Atlas.
+From left to right the bays hold **Velour**, **Atlas** and **Speedster**.
+Press **F** at the nose of a marked bay or beside a door. The other cars
+stay where you parked them. **W** launches straight ahead as the rail lowers.
+**Space** climbs, **Ctrl** brakes and **F** lands or exits. **R** restores all
+three cars and returns you to the front aisle. **C** and **T** operate the
+Atlas roof and parked doors.
+
+![Velour, Atlas and Speedster at Teststeg 01](pier/reference/teststeg.png)
+
+Hold **B** on the pier or in flight to face the intakes. Release to return to
+the selected camera. All three models use the same paired rotor animation
+across scenes. Each pair starts at boarding, turns in opposite directions and
+coasts to a stop on exit. Measured speed drives the blades from 7.2 rpm at
+idle to 56.4 rpm at 350 km/h. Changing the speed limit alone leaves idle
+unchanged. Run `--script res://speeder/pier/check.gd -- --scene=pier --no-hud`
+to check vehicle exchange, takeoff, rotor response, parking and reset.
+
+## Other trials
+
+Open the single-car trial with **M → MORE → Tests and dev → Speeder · Flugtest** or `--scene=speeder`.
 Choose **Speeder · Karosserie-Werkstatt** in the same section or use `--scene=coachwork`
 to inspect and fly Atlas, Velour and the original in the [body workshop](variants/README.md).
-**1** starts you on foot beside Atlas and the original speeder on the MERIDIAN
+**7** starts you on foot beside Atlas and the original speeder on the MERIDIAN
 forecourt. Walk to the side of either car and press **F** to fly it.
 See [open-world controls](../openworld/speeder/README.md).
 
-The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
+The single-car trial starts seated at **Teststeg 01**, one floating practice jetty above an
 untextured slate floor. There are no walls, ceiling or fog. Press **Space** to
 release the berth and keep holding it to climb once clear of the platform.
 **F** exits onto the jetty.
@@ -86,7 +108,7 @@ The waypoint keeps the test jetty findable after flying away; **R** restarts the
 
 Entry/exit currently switches between the seated pose and the same detective's
 normal walking rig with a camera transition. A climbing-in animation, damage,
-and city traffic are outside this playtest. Key **1** opens the city test.
+and city traffic are outside this playtest. Key **7** opens the city test.
 
 Earlier reference captures of the vehicle and camera layout:
 

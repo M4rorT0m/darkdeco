@@ -1,6 +1,6 @@
 # Speeder in the city
 
-Start with **1** or `--scene=openworld`. The detective stands beside **Atlas**
+Start with **7** or `--scene=openworld`. The detective stands beside **Atlas**
 on the MERIDIAN forecourt, just before the bridge with the large central opening
 toward THE COURIER. The **original speeder** is parked alongside. Walk to either
 car’s side and press **F** to board the nearer one. Both use the same

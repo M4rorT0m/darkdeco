@@ -1,7 +1,7 @@
 extends Node3D
 ## Entry point. Loads the active scene's config, then builds its look, static world and actors.
 ## Scenes (SCENES below; config format: docs/SCENES.md) switch with the scene menu (M, every
-## scene: scripts/scene_menu.gd), the digit keys 1-3 (SCENE_KEYS) or through portals (walk into a
+## scene: scripts/scene_menu.gd), the digit keys 1-3 and 7 (SCENE_KEYS) or through portals (walk into a
 ## doorway); a switch reloads this node with Sim.scene changed.
 ##
 ## Command line (after `--`):
@@ -23,7 +23,7 @@ extends Node3D
 ##
 ## Keys in game: WASD / arrows move the walker, Shift runs, the mouse position leans the camera
 ## (parallax), mouse wheel (or +/-) zooms in on the walker, middle mouse resets the zoom,
-## M scene menu (every scene; Esc closes it), 1-3 switch scene (SCENE_KEYS), F1 split-screen compare with the concept art (move the mouse), F2
+## M scene menu (every scene; Esc closes it), 1-3 and 7 switch scene (SCENE_KEYS), F1 split-screen compare with the concept art (move the mouse), F2
 ## crossfade compare, F12 screenshot, Esc quit. The camera trails the walker (camera_rig.gd).
 
 const Look = preload("res://scripts/look.gd")
@@ -35,6 +35,7 @@ const SCENES := {
 	"vale": "res://vale/scene.gd",
 	"city": "res://scripts/scenes/city.gd",
 	"speeder": "res://speeder/scene.gd",
+	"pier": "res://speeder/pier/scene.gd",
 	"coachwork": "res://speeder/variants/scene.gd",
 	"cornertest_b": "res://cornertest_b/junction/scene.gd",
 	"rooftops": "res://rooftops/scene.gd",
@@ -45,7 +46,7 @@ const SCENES := {
 	"casino_study": "res://casino_study/scene.gd",
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
 	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
-	"openworld": "res://openworld/scene.gd",   ## the open city at true scale (key 1, the default)
+	"openworld": "res://openworld/scene.gd",   ## the open city at true scale (key 7, the default)
 	"lineup": "res://lineup/scene.gd",   ## every hand-built single building in one row, free fly (key 2)
 	"tower": "res://tower/scene.gd",   ## WIP: one building, the casino tower, free fly (menu, no key)
 	"police": "res://police/scene.gd",   ## WIP: one building, the police headquarters CENTRAL (menu, no key)
@@ -73,7 +74,7 @@ const SCENES := {
 	"gardens_lab": "res://gardens/lab/scene.gd",   ## dev, temporary: technique tests for THE GARDENS (menu, no key)
 	"getaway": "res://getaway/scene.gd",
 }
-const SCENE_KEYS := ["openworld", "lineup", "getaway"]   ## keys 1-3 and the menu's top rows (an unregistered one is left out); every other scene is under MORE (M)
+const SCENE_KEYS := ["pier", "lineup", "getaway", "", "", "", "openworld"]   ## keys 1-3 and 7. Empty slots stay unbound.
 ## The scene menu (scripts/scene_menu.gd): its headings, and per scene [group, one-line description].
 ## A scene of SCENES missing here still appears, under "Other", with its config TITLE only.
 const SCENE_GROUPS := [["game", "The game"], ["world", "The open world and its buildings"], ["dev", "Tests and dev"]]
@@ -115,6 +116,7 @@ const SCENE_INFO := {
 	"cornertest_b": ["dev", "Spike: the junction as solids, a hand-over camera"],
 	"charsheet": ["dev", "The detective's character sheet"],
 	"speeder": ["dev", "Fly the speeder, dock at the test jetty and walk on the platform"],
+	"pier": ["dev", "Walk between Velour, Atlas and Speedster and fly any of the three"],
 	"coachwork": ["dev", "Compare three speeders with J / K and fly them with Enter"],
 	"gardens_lab": ["dev", "Temporary: technique tests for THE GARDENS (plants, glass)"],
 	"getaway": ["game", "The prize car: out of the hall, through the window, down the tower"],

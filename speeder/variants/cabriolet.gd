@@ -88,7 +88,7 @@ func _pose_roof() -> void:
 	var lift := smoothstep(0.40, 0.97, t)
 	var arm := lerpf(0.094, 1.962, lift)
 	var heel := Vector3(lerpf(4.24, 4.525, lift), 1.505, 0.0)
-	var base := Vector3(lerpf(4.11, 3.54, lift), heel.y, 0.0)
+	var base := Vector3(lerpf(4.11, 2.69, lift), heel.y, 0.0)
 	var rear := ROOT + 0.90 * _direction(arm)
 	var angles := [
 		PI - 0.08,
@@ -122,8 +122,9 @@ func _pose_roof() -> void:
 	_screen.transform = Transform3D(back_frame, rear)
 	_apron.transform = Transform3D(back_frame, rear + down * 0.62)
 	_apron.scale.x = rear.distance_to(heel) - 0.62
-	# Two triangular cuts of canvas on either side fold along a common seam.
-	var corner := rear + 0.55 * _direction(angles[0])
+	# The side curtain reaches the next bow. Its front hem slides back
+	# behind the bench as the two cuts fold along their shared diagonal.
+	var corner := _bows[1].position
 	_rear_sail.transform = Transform3D(Basis(base - rear, heel - rear, Vector3.BACK), rear)
 	_side_sail.transform = Transform3D(Basis(corner - rear, base - rear, Vector3.BACK), rear)
 
@@ -296,18 +297,36 @@ func _make_back(world) -> void:
 	b.box(Vector3(0.87, 0.015, -HALF), Vector3(0.91, 0.032, HALF), PIPING)
 	b.commit()
 	_rear_sail = _sail(world, "RearQuarter")
-	_side_sail = _sail(world, "SideQuarter")
+	_side_sail = _sail(world, "SideQuarter", true)
 
 
-func _sail(world, label: String) -> Node3D:
+static func _sail_paint(p: Vector3, n: Vector3, side: bool) -> Color:
+	if p.z * n.z <= 0.0:
+		return INK
+	# Match the falloff at the shared diagonal, from the bow to the belt.
+	var drop := p.y if side else p.x + p.y
+	return CLOTH.lerp(INK, 0.42 * drop)
+
+
+func _sail(world, label: String, side := false) -> Node3D:
 	var part := _part(label)
 	var b = _builder(world, part)
+	# Unit coordinates follow the two moving edges of each panel. Cut
+	# the opening and its narrow binding together so they fold as one.
+	var cut := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN])
+	var binding := PackedVector2Array()
+	if side:
+		cut.resize(1)
+		for i in 17:
+			var p := Vector2.RIGHT.bezier_interpolate(Vector2(0.635, 0.018),
+				Vector2(0.475, 0.465), Vector2.DOWN, float(i) / 16.0)
+			cut.append(p)
+			binding.append(p * 0.992)
+		for i in range(cut.size() - 1, 0, -1):
+			binding.append(cut[i] * 0.972)
 	for s: float in [-1.0, 1.0]:
-		var inner := PackedVector3Array()
-		var outer := PackedVector3Array()
-		for p: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.UP]:
-			inner.append(p + Vector3.BACK * (s * 1.081))
-			outer.append(p + Vector3.BACK * (s * 1.113))
-		b.loft(inner, outer, CLOTH)
+		b.prism_z(cut, -s * 1.081, -s * 1.113, _sail_paint.bind(side))
+		if side:
+			b.prism_z(binding, -s * 1.109, -s * 1.12, PIPING)
 	b.commit()
 	return part

@@ -16,14 +16,15 @@ The front intakes sit ahead of the fenders. Each has a rolled rim, a recessed
 throat, swept fan blades and a central spinner. The engine shoulders follow
 the fender curves while the rounded lower casings project below and outboard.
 The inboard faces clear the footwells. The rear pods end in slim exhaust grilles.
-The upper faces of the rear fenders remain uninterrupted.
+On Atlas, one round amber lamp sits above each outlet. **L** switches both
+lamps together. Their dark lenses and metal bezels remain visible when off.
 
 The Atlas bonnet rises gently into a higher windscreen base. Its bright
 shoulder trim continues along the tops of the doors. The front roof bow
 meets the raised frame while the seats, eye point and controls stay in place.
-The three pipes curve into a single collector ahead of each
-front door. The shared pipe follows the outer edge of the running board
-below the door and feeds into the rear turbine housing.
+Three short pipes curve into each front fender. The collector runs beneath
+the running board and enters the rear turbine housing. In the workshop
+and on city decks the lowest turbine floats 10 cm above the ground.
 
 ## Compare and fly
 
@@ -49,8 +50,9 @@ Undocking with open doors closes them before the berth gate rises. If a door
 is moving, F waits for the swing to finish before placing the walker on the deck.
 
 In flight the [shared speeder controls](../README.md#playtest-controls) take over.
-**W/S** flies forward / backward and **A/D** strafes. Hold **Q** or **E** to turn
-smoothly through 360° and beyond, even in a hover. Use **Space** or **↑** to
+**W/S** flies forward / backward and **A/D** strafes. Hold **Q** or **E** to
+bank left or right. From 60 km/h forward, hold for continuous rolls. Release
+to level out. Use **Space** or **↑** to
 climb and **Shift** or **↓** to descend. Tap **←/→** at 60 km/h forward speed or
 more for one roll. The body rocks gently after a sideways move, banks into turns
 and levels itself after manoeuvres.
@@ -109,9 +111,9 @@ For stills with `--shot`, use `--atlas-roof=0.5` for a half-folded roof or
 
 ![Atlas open tourer with recessed intakes](reference/tourer.png)
 
-![Atlas side view with the roof deployed and the three pipes merging below the door](reference/tourer_side.png)
+![Atlas rear lamps and recessed exhausts](reference/atlas_lamps.png)
 
-![Atlas rear window and open front doors](reference/tourer_doors.png)
+![Earlier Atlas rear window and open front doors](reference/tourer_doors.png)
 
 ![Velour roadster with a low bonnet and swept screen](reference/streamliner.png)
 

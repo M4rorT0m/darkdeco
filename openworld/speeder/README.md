@@ -25,14 +25,16 @@ a single original speeder.
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then reverse at up to 18 km/h | Walk |
 | A / D | Strafe left / right | Walk sideways |
-| Q / E | Hold to turn left / right continuously | — |
+| Q / E | Bank left / right, continuous rolls from 60 km/h forward | — |
 | Left / right arrows | One roll per press from 60 km/h forward speed | Walk sideways |
 | R | Reset both cars at MERIDIAN and return on foot beside Atlas | Same |
 | Tab | Release/capture mouse; brakes while released | Release/capture mouse |
 | F3 / M | Hints / scene menu | Same |
 
-Atlas needs room on both sides to open its front doors. They close
-automatically before departure or exit.
+On solid decks, the Atlas settles to a 10 cm gap below the turbines.
+The cabin and seated driver rise together at takeoff. Side berths retain
+their own sill height. Atlas needs room on both sides to open its front
+doors. They close automatically before departure or exit.
 
 The mouse wheel selects a **5–350 km/h** speed limit, starting at **125 km/h**.
 Wheel up raises the limit; wheel down lowers it, with finer steps near landing speed.
@@ -43,10 +45,11 @@ movement reach 5 m/s each. The selected limit caps combined movement too.
 The cockpit speedometer tracks actual travel speed in km/h.
 
 Use **A/D** to slide alongside a berth while keeping your heading. The hull leans
-into the movement and rocks back gently on release. Hold **Q** or **E** to turn
-smoothly through 360° and keep turning, in place or at speed. Faster, tighter
-turns lean farther. For one full roll, tap **←** or **→** at 60 km/h forward
-speed or more. The speeder rights itself after the manoeuvre.
+into the movement and rocks back gently on release. Hold **Q** or **E** to
+roll left or right around the longitudinal axis. The speeder banks up to 25°
+in a hover. From 60 km/h forward it can keep rolling until you release the key.
+For one automatic roll at that speed, tap **←** or **→**. The speeder rights
+itself after the manoeuvre. Q/E alone leave a parked car at rest.
 
 In chase and cockpit views, move the mouse left or right to steer and up or
 down to pitch. Horizontal steering stiffens at speed. The nose eases to a stop

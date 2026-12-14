@@ -1,5 +1,5 @@
 extends SceneTree
-## Native input smoke: selector reloads, boarding, undocking and both camera modes.
+## Native input smoke: selector reloads, convertible controls, boarding and flight.
 ## Godot --path . --position -2500,-2500 --script res://speeder/variants/interaction_check.gd -- --hud
 const Sim = preload("res://scripts/sim.gd")
 const Session = preload("res://speeder/variants/session.gd")
@@ -27,11 +27,12 @@ func ship():
 	return get_first_node_in_group("speeder_vehicle")
 
 
-func key(code: Key, pressed := true) -> void:
+func key(code: Key, pressed := true, echo := false) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.keycode = code
 	event.pressed = pressed
+	event.echo = echo
 	Input.parse_input_event(event)
 	await process_frame
 
@@ -71,6 +72,57 @@ func _move_view() -> void:
 	rig.look_vertical(-42.0)
 
 
+func _check_convertible() -> void:
+	var atlas = ship().atlas
+	var left := ship().assembly.get_node_or_null("Model/DriverDoor") as Node3D
+	var right := ship().assembly.get_node_or_null("Model/PassengerDoor") as Node3D
+	if not atlas or not left or not right:
+		check(false, "Atlas needs its roof controller and both front door hinges")
+		quit(1)
+		return
+	var view := _view()
+	check(is_zero_approx(atlas.roof_amount) and is_zero_approx(atlas.door_amount),
+		"Atlas starts with stowed roof and shut doors")
+	await key(KEY_C)
+	await key(KEY_C, true, true)
+	await key(KEY_C, false)
+	await frames()
+	await tap(KEY_M)
+	var partial: float = atlas.roof_amount
+	await frames()
+	check(paused and partial > 0.0 and partial < 1.0 and is_equal_approx(partial, atlas.roof_amount),
+		"C ignores key repeat and the scene menu pauses roof motion")
+	await tap(KEY_M)
+	partial = atlas.roof_amount
+	await tap(KEY_C)
+	check(atlas.roof_amount > 0.0 and atlas.roof_amount < partial, "C reverses the moving roof in place")
+	# Finish the same animation without waiting several seconds for each endpoint.
+	atlas.advance(5.0)
+	check(is_zero_approx(atlas.roof_amount), "roof folds back completely")
+	await tap(KEY_T)
+	check(atlas.door_amount > 0.0 and atlas.door_amount < 1.0 and left.rotation.y < 0 and right.rotation.y > 0,
+		"T swings both doors outward over time")
+	await tap(KEY_T)
+	atlas.advance(5.0)
+	check(is_zero_approx(left.rotation.y) and is_zero_approx(right.rotation.y), "T reverses both doors to shut")
+	await tap(KEY_C)
+	await tap(KEY_T)
+	atlas.advance(5.0)
+	check(is_equal_approx(atlas.roof_amount, 1.0) and is_equal_approx(atlas.door_amount, 1.0)
+		and left.rotation.y < -deg_to_rad(50.0) and is_equal_approx(left.rotation.y, -right.rotation.y),
+		"roof closes fully and both hinges reach matching open angles")
+	check(_same_view(view), "roof and door controls preserve the workshop camera")
+
+
+func _check_fixed_body() -> void:
+	var view := _view()
+	var index: int = ship().variant_index
+	await tap(KEY_C)
+	await tap(KEY_T)
+	check(ship().atlas == null and ship().variant_index == index and ship().inspection and _same_view(view),
+		Session.IDS[index] + ": C and T leave the model and camera alone")
+
+
 func run() -> void:
 	var folder := ProjectSettings.globalize_path("res://screenshots/coachwork")
 	if DirAccess.make_dir_recursive_absolute(folder) != OK:
@@ -103,6 +155,7 @@ func run() -> void:
 	check(_same_view(comparison), "J preserves the freely pitched perspective and speed")
 	await tap(KEY_J)
 	check(ship().variant_index == 2, "selection wraps to original")
+	await _check_fixed_body()
 	await tap(KEY_K)
 	check(ship().variant_index == 0, "selection wraps back to tourer")
 	await tap(KEY_V)
@@ -116,12 +169,18 @@ func run() -> void:
 			await tap(KEY_H)
 		await capture(title + "_workshop")
 		if index == 1:
+			await _check_fixed_body()
 			await tap(KEY_V)
+		else:
+			await _check_convertible()
 		_move_view()
 		comparison = _view()
 		await tap(KEY_ENTER)
 		check(Session.flight and not ship().inspection and ship().variant_index == index,
 			title + ": Enter starts selected flight trial")
+		if index == 0:
+			check(is_equal_approx(ship().atlas.roof_amount, 1.0) and is_zero_approx(ship().atlas.door_amount),
+				"Enter keeps the closed roof and shuts the doors")
 		# Off-screen native runs may lose OS capture while the window changes scenes.
 		# Restore it through the same documented Tab action as a player after focus loss.
 		await create_timer(0.5).timeout
@@ -138,9 +197,34 @@ func run() -> void:
 		check(ship().is_walking(), title + ": F exits onto jetty")
 		await tap(KEY_F)
 		check(not ship().is_walking(), title + ": F boards again")
+		if index == 0:
+			await tap(KEY_T)
+			await tap(KEY_F)
+			ship().atlas.advance(5.0)
+			await frames()
+			check(is_equal_approx(ship().atlas.door_amount, 1.0), "doors open at the jetty")
+			var blocker := ship().get_node_or_null("ParkedDoor") as CollisionShape3D
+			check(ship().is_walking() and blocker and not blocker.disabled,
+				"F finishes the swing before placing the walker beside the open door")
+			await tap(KEY_T)
+			check(ship().atlas.doors_open, "door does not swing through the waiting walker")
+			await tap(KEY_F)
+			check(not ship().is_walking() and blocker and blocker.disabled,
+				"reboarding removes the parked-door blocker")
 		await tap(KEY_SPACE)
-		await frames(115)
+		# Allow the doors to close first if needed, without delaying the other model.
+		for i in 180:
+			if ship().is_flying():
+				break
+			await physics_frame
 		check(ship().is_flying(), title + ": Space undocks with enlarged hull")
+		if index == 0:
+			check(is_zero_approx(ship().atlas.door_amount), "undocking shuts the doors")
+			await tap(KEY_T)
+			await tap(KEY_C)
+			ship().atlas.advance(5.0)
+			check(is_zero_approx(ship().atlas.door_amount) and is_zero_approx(ship().atlas.roof_amount),
+				"only the roof can open in flight")
 		await key(KEY_W)
 		await frames(40)
 		await key(KEY_W, false)

@@ -5,7 +5,7 @@ Open **M → MORE → Tests and dev → Speeder · Karosserie-Werkstatt** or run
 
 | Model | Body |
 |---|---|
-| Atlas · Tourer | Tall split screen, second bench and folded roof. A long, gently crowned bonnet rolls over into two banks of vertical louvres. Each rear fender covers one long turbine. |
+| Atlas · Tourer | Tall split screen, second bench, folding fabric roof and two hinged front doors. A long, gently crowned bonnet rolls over into two banks of vertical louvres. Each uninterrupted rear quarter covers one long turbine. |
 | Velour · Roadster | Open two-seater with a swept screen, a lower domed bonnet, three tapered side vents, a scalloped door line and a narrow boat tail. |
 | Speedster · Original | The existing twin-turbine speeder, included for comparison. |
 
@@ -20,6 +20,8 @@ The upper faces of the rear fenders remain uninterrupted.
 | Key | Workshop |
 |---|---|
 | J / K | Previous / next body at the current camera position |
+| C | Atlas only. Fold or deploy the roof, including in flight |
+| T | Atlas only. Open or close both front doors in the workshop or while seated at the berth |
 | WASD, Q / E, mouse | Move around the vehicle, descend / ascend, look around |
 | Shift, wheel | Move faster / change camera speed |
 | H | Return to the front three-quarter view |
@@ -27,6 +29,13 @@ The upper faces of the rear fenders remain uninterrupted.
 | Enter | Fly the selected body at the practice jetty |
 | Backspace | Return to the same body and inspection view |
 | Tab, F3, M | Release cursor, toggle hints, open the scene menu |
+
+Press C or T again to reverse an animation in progress. The Atlas starts open.
+Four folding sections settle behind the bench, with the padded header on top.
+The rear window pivots with the last bow. The sides stay open with the roof up.
+The selected roof position carries into the flight trial. Doors start shut there.
+Undocking with open doors closes them before the berth gate rises. If a door
+is moving, F waits for the swing to finish before placing the walker on the deck.
 
 Flight uses the existing `speeder/actors/roadster.gd` and `speeder/camera.gd`.
 Use W/S for thrust, the wheel for the 5–350 km/h limit, A/D for roll, the mouse
@@ -68,10 +77,14 @@ boarding, undocking and flight controls. It writes captures to the ignored
 For visual review use `--inside-check` from the front, front quarter, sides,
 rear, above and below. Add `--hide=floor` for the underside. With `--gap-color`
 the empty background and clear glass should show the test colour.
+For stills with `--shot`, use `--atlas-roof=0.5` for a half-folded roof or
+`--atlas-roof=1 --atlas-doors=1` for the closed roof and open front doors.
 
 ![Atlas open tourer with recessed intakes](reference/tourer.png)
 
-![Atlas side view showing the longer rear turbine](reference/tourer_side.png)
+![Atlas side view with the roof deployed](reference/tourer_side.png)
+
+![Atlas rear window and open front doors](reference/tourer_doors.png)
 
 ![Velour roadster with a low bonnet and swept screen](reference/streamliner.png)
 

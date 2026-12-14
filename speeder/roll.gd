@@ -1,7 +1,6 @@
 extends RefCounted
-## Unlimited rotation about the speeder's longitudinal (+X) axis. D rolls right
-## (negative X angle because the nose faces -X); releasing a key stops angular
-## motion at flight speed. Hover levelling acts on the combined attitude in vehicle.gd.
+## Shared axial angle and rate. Only --classic-flight uses step() for continuous
+## A/D rotation. The standard controller in roadster.gd drives one roll per press.
 
 const MAX_RATE := 95.0 * PI / 180.0
 const RESPONSE := 5.0

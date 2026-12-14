@@ -34,7 +34,7 @@ static func high_speed_fraction(speed: float) -> float:
 
 static func yaw_gain(speed: float) -> float:
 	# More mouse travel is needed as actual flight speed rises. Parking yaw stays
-	# gentle; pitch and A/D retain their separate, established authority curve.
+	# gentle. Pitch and the classic profile's manual roll have separate gains.
 	var hover_gain := lerpf(0.35, 0.65, smoothstep(0.0, FREE_FLIGHT_KMH, speed * 3.6))
 	return hover_gain * exp(-YAW_RESISTANCE * high_speed_fraction(speed))
 

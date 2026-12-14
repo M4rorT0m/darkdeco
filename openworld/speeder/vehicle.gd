@@ -72,16 +72,17 @@ func reset_at_dock() -> void:
 		driver.visible = _show_driver
 		_exit_vehicle()
 
-func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> void:
+func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_input := 0.0) -> void:
 	_notice_time = maxf(0.0, _notice_time - delta)
 	match state:
 		State.Flight:
-			_fly(delta, command, brake, roll_input)
+			_fly(delta, command, brake, roll_input, yaw_input)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
-			if state == State.Docked and is_ground_parked() and not brake and command.length_squared() > 0.0:
+			var moving := command.length_squared() > 0.0 or not is_zero_approx(yaw_input)
+			if state == State.Docked and is_ground_parked() and not brake and moving:
 				_start_ground_flight()
-				_fly(delta, command, false, roll_input)
+				_fly(delta, command, false, roll_input, yaw_input)
 				_update_visual(delta)
 				return
 			velocity = Vector3.ZERO
@@ -159,7 +160,7 @@ func interact() -> void:
 
 func docking_obstacle() -> String:
 	if velocity.length() > DOCK_SPEED:
-		return "Zum Landen abbremsen · Leertaste"
+		return "Zum Landen abbremsen · " + ("Ctrl" if upright_flight() else "Leertaste")
 	_refresh_candidate()
 	if _candidate.is_empty():
 		return "Langsam über oder neben eine Terrasse fliegen"
@@ -353,7 +354,9 @@ func prompt_text() -> String:
 	match state:
 		State.Walking: return "F · Einsteigen" if _near_entry() else "Zum Speeder gehen, um einzusteigen"
 		State.Docked:
-			return "W / E · Direkt losfliegen     F · Aussteigen" if is_ground_parked() else "Leertaste · Ablegen     F · Aussteigen"
+			if is_ground_parked():
+				return "W / %s · Direkt losfliegen     F · Aussteigen" % ("Leertaste" if upright_flight() else "E")
+			return "Leertaste · Ablegen     F · Aussteigen"
 		State.Flight:
 			var reason := docking_obstacle()
 			if not reason.is_empty():

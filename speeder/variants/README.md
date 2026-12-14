@@ -45,11 +45,22 @@ The selected roof position carries into the flight trial. Doors start shut there
 Undocking with open doors closes them before the berth gate rises. If a door
 is moving, F waits for the swing to finish before placing the walker on the deck.
 
-Flight uses the existing `speeder/actors/roadster.gd` and `speeder/camera.gd`.
-Use W/S for thrust, the wheel for the 5–350 km/h limit, A/D for roll, the mouse
-for yaw and pitch, Q/E for height and the arrow keys to strafe. Space brakes
-or undocks. F docks, enters or exits. V switches to the cockpit, held RMB
-enables free look and R resets the trial.
+In flight the [shared speeder controls](../README.md#playtest-controls) take over.
+**W/S** flies forward / backward, **A/D** strafes and **Q/E** turns. Use **Space**
+or **↑** to climb and **Shift** or **↓** to descend. The mouse steers and pitches. Tap **←/→**
+at 60 km/h forward speed or more for one roll. The body rocks gently after a
+sideways move, banks into turns and levels itself after manoeuvres.
+
+Press **Space** to undock and hold it to climb once clear. **Ctrl** brakes to
+a hover, including on approach. **F** docks, enters or exits. **V** switches to
+the cockpit, where the central needle shows measured km/h. The wheel adjusts
+the 5–350 km/h limit. Hold the right mouse button to look around. **R** resets
+the trial.
+
+The centre dial follows the measured speed, including braking and reverse.
+The fuel and temperature gauges, indicator lamps and winged clock are decorative.
+
+![Atlas cockpit at 125 km/h](reference/atlas_cockpit.png)
 
 ```sh
 "$GODOT" --path . -- --scene=coachwork

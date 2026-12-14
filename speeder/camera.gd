@@ -1,6 +1,6 @@
 extends Node
 ## The chase camera stays attached to the current ship position at every speed.
-## The chase view follows large A/D rolls, keeping the vehicle's upper side visible.
+## The chase view follows large rolls, keeping the vehicle's upper side visible.
 ## V switches to the existing driver's eye point, including the ship's full bank.
 ## Walking retains the painted level shift lens.
 ## The old workshop camera is still available with --inspect / --pose / --free.
@@ -192,9 +192,9 @@ func _update_view(delta: float, snap := false) -> void:
 	if snap or walking or cockpit or flight_changed:
 		_chase_roll.reset(bank)
 	else:
-		# Self-righting also removes sub-threshold camera bank. The scene-1 spring
-		# reports this at cruise speed; the classic profile only during idle hover.
-		if vehicle.hover_leveling() > 0.001:
+		# Leave the horizon steady for small lateral impulses. Once a large bank
+		# has triggered follow, the camera spring carries it back to level.
+		if vehicle.hover_leveling() > 0.001 and (not vehicle.upright_flight() or absf(bank) < 0.001):
 			_chase_roll.following = true
 		_chase_roll.step(delta, bank)
 	var look_frame := Basis(Vector3.UP, _look_yaw) * Basis(Vector3.RIGHT, _look_pitch)
@@ -311,7 +311,7 @@ func _update_hud() -> void:
 	var berth_position: Vector3 = berth["position"]
 	var distance: float = vehicle.global_position.distance_to(berth_position)
 	# Floating-body thrust can remain nonzero against a wall; show measured travel speed.
-	var actual_speed: float = vehicle.get_real_velocity().length() if vehicle.is_flying() else 0.0
+	var actual_speed: float = vehicle.maneuver_speed() if vehicle.is_flying() else 0.0
 	var prompt: String = String(vehicle.get_meta("lift_prompt", "")) if walking else ""
 	hud.refresh(vehicle.status_text(), prompt if prompt != "" else vehicle.prompt_text(), actual_speed,
 		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, vehicle.speed_limit_kmh(), is_cockpit_view(), free_look, vehicle.upright_flight())

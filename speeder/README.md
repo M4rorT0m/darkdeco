@@ -1,73 +1,45 @@
 # Speeder flight prototype
 
-Open with **1**, **M → Speeder · Flugtest**, or `--scene=speeder`.
-The original city remains available through **M → City** and `--scene=city`.
-**Scene 7** now starts beside this speeder on the MERIDIAN forecourt, with the city’s
-terraces, roofs and loading platforms available; see `openworld/speeder/README.md`.
+Open **M → MORE → Tests and dev → Speeder · Flugtest** or use `--scene=speeder`.
+The [body workshop](variants/README.md) and [open world](../openworld/speeder/README.md)
+share this flight controller. **1** opens the city beside the speeder at MERIDIAN.
 
 The scene now starts seated at **Teststeg 01**, one floating practice jetty above an
-untextured slate floor. There are no walls, ceiling or fog. **Space** releases the berth
-and moves the speeder clear of the platform; **F** exits onto the jetty instead.
-
-## Self-righting flight trial (scene 1)
-
-Scenes 1 and 7 use the same agile flight controller with full axial rolls and a
-idle attitude assistance. Full loops, inverted flight and connected roll/pitch
-manoeuvres remain controllable. The city subclass adds landing and ground starts;
-all flight tuning is inherited unchanged. `--classic-flight` selects the earlier
-controller in either scene for comparison and regression checks.
+untextured slate floor. There are no walls, ceiling or fog. Press **Space** to
+release the berth and keep holding it to climb once clear of the platform.
+**F** exits onto the jetty.
 
 ## Playtest controls
 
 | Input | Flying | On the jetty |
 |---|---|---|
-| Mouse | Local yaw / pitch, including through full loops; up pulls toward the craft’s roof | Orbit the character |
+| Mouse | Steer and pitch, including loops in flight | Orbit the character |
 | Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
-| W / S | Forward thrust / brake, then slow reverse | Forward / back |
-| A / D | Roll left / right; quiet attitude input eventually recovers upright | Left / right |
-| Left / right arrows | Strafe left / right | Left / right |
-| Q / E | Descend / climb | — |
-| Space | Strong brake to hover; a fresh press while docked undocks | — |
+| W / S | Forward / brake then reverse at up to 18 km/h | Forward / back |
+| A / D | Strafe left / right | Left / right |
+| Q / E | Turn left / right | — |
+| Space or ↑ | Climb. Press Space to leave the berth | — |
+| Shift or ↓ | Descend | Shift runs |
+| Ctrl | Brake to a hover, including on approach | — |
+| Left / right arrows | One roll per press from 60 km/h forward speed | Left / right |
 | F | Dock when the prompt appears; exit when parked | Enter near the boarding opening |
-| Shift | — | Run |
 | R | Reset to the berth, seated | Reset to the berth, seated |
 | L | Toggle rear light | Toggle rear light |
 | Tab | Release or capture cursor; flight brakes while released | Release or capture cursor |
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
-A/D controls roll speed, allowing complete rolls in either direction at rest
-and while flying. Mouse pitch has no angular stop: loops, vertical flight and
-inverted flight remain possible. Both views use the craft's local axes, so pulling
-up when inverted first points the nose downward. A half roll followed by pulling
-through a descending half-loop can reverse course. The chase camera's delayed
-bank follow does not rotate these control axes.
+**A/D** moves sideways without changing heading. The body leans into the
+acceleration, rocks back gently when you release the key and settles. **Q/E**
+turns the nose even in a hover. In flight, the bank increases with speed and
+turn rate. Horizontal mouse steering gets stiffer at high speed.
 
-Deliberate mouse or A/D input takes priority over attitude assistance. On release,
-angular roll momentum damps quickly, leaving a short handoff window for the next
-part of a manoeuvre. After **0.65 seconds** without attitude input, assistance fades
-in over **0.45 seconds**, allowing the body to catch its aim first (up to 1.2 seconds).
-It then returns the **combined** orientation to level at every speed, including
-with W held and from exactly inverted or vertical poses. Already-upright poses
-after a half-loop plus half-roll are not tipped again by independent springs.
-
-Q/E changes height with world-vertical thrusters. Space brakes translation while
-pitch and rolls remain available. Thrust and right-mouse free look do not postpone
-recovery. Mouse-led turns add a small bank of up to **18°**; A/D rolls do not force yaw.
-
-The flight response is agile: forward acceleration is **32 m/s²**, lateral
-correction **40 m/s²**, vertical acceleration **20 m/s²**, and Space braking
-**50 m/s²**. The high-speed mouse resistance remains, with a yaw-rate cap that
-falls from **35°/s** to about **17.4°/s** at 350 km/h. Mouse target lead stays
-within 0.6 seconds of attainable rotation, preventing long queued turns.
-Speed-limit reductions remain smooth, and mixed-axis input cannot create
-new overspeed. These are playtest handling values for a fictional repulsor craft.
-
-Manual roll speed ranges from **90°/s** in hover to **130°/s** at full authority;
-pitch rate is capped at **85°/s**. These are angular-rate limits, not limits on the
-angles a manoeuvre may reach. Complete orientations are retained as rotation bases,
-so passing vertical does not flip the controls or lose an inverted attitude.
+For a full roll, reach **60 km/h forward** and tap **←** or **→** once. Holding
+the key does not repeat it. Mouse pitch still allows loops in motion. When a
+manoeuvre ends, the craft rights itself even under thrust. Recovery is stronger
+when inverted. The optional `--classic-flight` profile retains manual **A/D**
+roll, **←/→** strafe, **Q/E** descent / climb and **Space** braking.
 
 The exterior camera follows rolls once relative bank exceeds about **45°**,
 keeping the vehicle's upper side visible. During loops the boom follows the actual
@@ -75,10 +47,11 @@ body attitude, so a leading mouse target cannot swing it below the hull. It sett
 at cruising speed. The cockpit follows the driver's real orientation.
 
 The wheel sets the speed limit from **5 to 350 km/h**, starting at **125 km/h**, with
-finer steps at the low end. The HUD shows actual speed and the selected limit. W
-still gives thrust; lowering the limit decelerates smoothly. Parking, re-entry and R
-keep the selected limit. Reverse remains 3.2 m/s, lateral/vertical 5 m/s; the selected
-limit also caps combined movement at low settings for precise manoeuvring.
+finer steps at the low end. The HUD shows actual speed and the selected limit.
+The cockpit speedometer tracks measured travel in km/h, including reverse.
+Lowering the limit slows the vehicle smoothly. Parking, re-entry and R keep
+the selected limit. Reverse, strafe and vertical thrust each reach 5 m/s.
+The limit also caps combined movement at low settings for precise manoeuvring.
 
 The chase view shares the current vehicle position, keeping the ship centred and at
 a steady distance even at 350 km/h and through curves. A sphere sweep protects the
@@ -98,18 +71,18 @@ alongside the platform. Slow below 2.5 m/s, match its height within 0.7 m and it
 heading within 25 degrees, and move close to the berth centreline. The context hint
 explains which adjustment remains. **F** accepts a clear approach within 8 m;
 the speeder aligns and glides into place over 1.8 seconds. The gate opens only after
-arrival. A held brake cannot trigger undocking: release Space and press it again.
+arrival. To leave again, release **Space** and press it afresh.
 The waypoint keeps the test jetty findable after flying away; **R** restarts the trial.
 
 Entry/exit currently switches between the seated pose and the same detective's
 normal walking rig with a camera transition. A climbing-in animation, damage,
-and city traffic are outside this playtest. Scene 7 provides the open-world test.
+and city traffic are outside this playtest. Key **1** opens the city test.
 
 Earlier reference captures of the vehicle and camera layout:
 
 ![Full roll with the chase camera following the bank](reference/spring_roll.png)
 
-![Self-righting recovery after releasing A/D](reference/spring_recovered.png)
+![Self-righting recovery after a roll](reference/spring_recovered.png)
 
 ![Parked beside the practice jetty](reference/flight_docked.png)
 
@@ -157,7 +130,7 @@ Short seat cushions leave deep separate footwells in front of both seats, with c
 space under the suspended dash.
 Contoured backrests, head pads, seat rails, buckles and side armrests define the seats.
 An aircraft-style two-horn yoke has curved grips, thumb controls and a stepped column.
-Three analog instruments, two pedals, a central throttle and a passenger grab handle
+Analog instruments, two pedals, a central throttle and a passenger grab handle
 complete the cabin. The actual scene was checked for an unscaled NPC, reachable
 grips, supported soles and knee clearance after resizing.
 
@@ -224,30 +197,14 @@ whole-frame background differences are not a hole test for this scene.
 
 ## Validation
 
-The free-manoeuvre controller passed **281 native assertions**. After the chase-boom
-correction, the targeted camera/manoeuvre subset passed **113 assertions**, including
-new checks that the boom stays above the hull through loops, reversals and recovery.
-
-`tools/upright_check.gd` checks the default controller: both-direction full loops
-and rolls at 0/125/350 km/h, real half-roll/pull-through reversals in chase and cockpit,
-local control axes despite chase-camera lag, pole continuity, combined-pose recovery,
-speed/acceleration, collisions, docking/reset, free look and 30/60/144 Hz. Run on macOS:
+Run the flight, recovery and camera checks on macOS with Godot 4.7.2.
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud
 ```
 
-Append `--camera-maneuvers-only` for the targeted loop, reversal and camera subset.
-Both native runs have no errors or warnings.
-
-The older spring-roll reference captures above document the vehicle/camera layout.
-Current manoeuvre captures and city integration validation are in
-`openworld/speeder/README.md`.
-
-The earlier full-orientation suites below require `--classic-flight` when using
-scene 1. The bank/free-look suite was rerun in that comparison mode: 83 checks
-passed with the new profile selection and shared camera/HUD interface. They describe the optional comparison profile, not the current default flight model.
-
+For city integration tests, see the [city flight guide](../openworld/speeder/README.md).
+The earlier full-orientation suites below require `--classic-flight`.
 
 `speeder/tools/flight_check.gd` instantiates the real scene and runs 59 checks:
 entry/exit and input guards, all movement axes, coasting/braking, docking eligibility

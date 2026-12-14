@@ -6,6 +6,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | name | config | what |
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
+| `casino_exterior` | `casino_exterior/scene.gd` | Standalone casino exterior with an orbit camera under M → MORE. R frames the tower, H and J frame the entrances, C the crown and B the foundation. |
 | `speeder` | `speeder/scene.gd` | self-righting flight trial (M → MORE): agile movement, full A/D rolls and unrestricted local mouse pitch through loops and inverted flight; combined attitude recovers upright after quiet input at every speed. W/S thrust, wheel 5–350 km/h, Q/E height, arrows strafe, Space brake/undock, F dock/exit/enter at one test jetty, R reset. Chase camera follows large rolls and settles upright; V cockpit, held-right-mouse free look. The open world shares this flight controller. `--classic-flight` selects the previous model for comparison. `--inspect` (or `--pose` / `--free`) preserves the empty workshop. Controls and scope: `speeder/README.md`. |
 | `coachwork` | `speeder/variants/scene.gd` | M → MORE → Tests and dev → Speeder · Karosserie-Werkstatt. Compare Atlas, Velour and the original in an empty workshop with J / K. Enter starts the same flight trial with the selected model. Backspace restores the inspection camera. See [workshop controls](../speeder/variants/README.md). |
 | `rooftops` | `rooftops/scene.gd` | the snowy high levels: rooftops, a skywalk, a super-red sky |

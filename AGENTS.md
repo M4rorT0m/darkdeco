@@ -11,6 +11,7 @@ Read this file, then `docs/SCENES.md`, before changing anything.
   | scene | folder / config | status |
   |---|---|---|
   | city | `regions/`, `scripts/scenes/city.gd` | done, the reference look |
+  | casino_exterior | `casino_exterior/` | Casino exterior with an orbit camera (M → MORE) |
   | rooftops | `rooftops/` | concept stage (`concepts/`) |
   | undercity | `undercity/` (notes: `undercity/DESIGN.md`) | playable WIP |
   | interior | `interior/` (notes: `interior/DESIGN.md`) | playable WIP, the murder room |

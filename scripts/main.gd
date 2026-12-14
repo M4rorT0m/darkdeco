@@ -40,6 +40,7 @@ const SCENES := {
 	"undercity": "res://undercity/scene.gd",
 	"interior": "res://interior/scene.gd",
 	"casino": "res://casino/scene.gd",
+	"casino_exterior": "res://casino_exterior/scene.gd",
 	"charsheet": "res://charsheet/scene.gd",   ## dev: the figure's character sheet (no key)
 	"cornertest": "res://cornertest/scene.gd",   ## throwaway test: scene 1 with a travelling camera (key 6)
 	"openworld": "res://openworld/scene.gd",   ## the open city at true scale (key 1, the default)
@@ -84,6 +85,7 @@ const SCENE_INFO := {
 	"openworld": ["world", "Start beside the speeder at MERIDIAN; fly, dock and explore on foot"],
 	"lineup": ["world", "Every building in one row; N and P step from one to the next"],
 	"tower": ["world", "The casino tower alone, crown to ground, free fly"],
+	"casino_exterior": ["world", "Orbit the casino exterior and inspect both entrances"],
 	"police": ["world", "CENTRAL: the police headquarters, watch head to cell block"],
 	"press": ["world", "THE COURIER, the newspaper house, free fly"],
 	"blank": ["world", "An empty building: the template to copy"],

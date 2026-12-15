@@ -275,12 +275,22 @@ func _surroundings(b) -> void:
 		var ctx := {"decor": sky}
 		DK.begin()
 		Paint.begin()
+		city.scale = Vector3(0.46, 0.16, 0.46) if distant else Vector3(0.39, 0.29, 0.39)
 		if distant:
 			Far.emit(ctx)
 		else:
+			# Retain the generated tower outlines for the plan, in X/Z metres.
+			var logging: bool = DK.log_on
+			DK.log_on = true
 			Outer.emit(ctx)
+			DK.log_on = logging
+			var outlines: Array[Rect2] = []
+			for tower in DK.tower_log:
+				var f: Array = tower[0]
+				outlines.append(Rect2(f[0] * city.scale.x, -f[3] * city.scale.z,
+					(f[1] - f[0]) * city.scale.x, (f[3] - f[2]) * city.scale.z))
+			b.registry["lantern_outer"] = outlines
 		DK.flush(sky)
-		city.scale = Vector3(0.46, 0.16, 0.46) if distant else Vector3(0.39, 0.29, 0.39)
 		city.position.y = D.FLOOR - Plan.ground_y() * city.scale.y
 		sky.commit()
 		solid(city, WALK | FLIGHT)

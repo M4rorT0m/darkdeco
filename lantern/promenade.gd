@@ -29,9 +29,13 @@ const ARCADE_BACK := D.STORE + (Store.ARCH_FRONT + 0.1 - Store.INNER_BACK) * D.S
 var b: Builder
 var street := Street.new()
 var posts := {}
+var decks: Array[AABB] = []
+var stair_runs: Array[Rect2] = []
 
 
 func build(parent) -> void:
+	parent.registry["lantern_decks"] = decks
+	parent.registry["lantern_stairs"] = stair_runs
 	var node := Shim.new()
 	node.name = "Walk"
 	node.mats = parent.mats
@@ -98,6 +102,7 @@ func build(parent) -> void:
 func _deck(r: Rect2, y: float, thickness: float) -> void:
 	var a := Vector3(r.position.x, y - thickness, r.position.y)
 	var c := Vector3(r.end.x, y, r.end.y)
+	decks.append(AABB(a, c - a))
 	b.box(a, c, STONE)
 	b.solid_between(a, c)
 	b.box(a - Vector3(0.035, -thickness + 0.18, 0.035), c + Vector3(0.035, -0.12, 0.035), RIM)
@@ -141,6 +146,7 @@ func _stair(z0: float, z1: float) -> void:
 	var a := Vector3((STAIRS.x + STAIRS.y) / 2, 0, z0)
 	var c := Vector3(a.x, HEIGHT, z1)
 	var half := (STAIRS.y - STAIRS.x) * 0.5
+	stair_runs.append(Rect2(STAIRS.x, minf(z0, z1), half * 2, absf(z1 - z0)))
 	b.solid_ramp(a, c, half * 2, 0.6)
 	b.beam(a - Vector3.UP * 0.34, c - Vector3.UP * 0.34, half * 2, 0.57, STONE)
 	for i in 20:

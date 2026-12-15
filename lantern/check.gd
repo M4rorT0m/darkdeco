@@ -1,12 +1,13 @@
 extends SceneTree
 ## Exercise the installed quarter with the actual pilot capsule and flight controller.
 ## macOS: GODOT --path . --position -2500,-2500 --script res://lantern/check.gd -- --no-hud
-## Windows: run via the hidden desktop. No keyboard events or mouse capture required.
+## Windows: run via the hidden desktop. Synthetic events only, no mouse capture.
 
 const Sim = preload("res://scripts/sim.gd")
 const Vehicle = preload("res://speeder/actors/vehicle.gd")
 const Skyline = preload("res://lantern/skyline.gd")
 const Promenade = preload("res://lantern/promenade.gd")
+const Grid = preload("res://lantern/grid.gd")
 const DT := 1.0 / 60.0
 const HOME := Vector3(-3.16, 0, 10.6)
 const BRIDGE := Vector3(-6.5, 0, -9.5)
@@ -56,6 +57,7 @@ func run() -> void:
 		walker.set_physics_process(false)
 		check(walker.global_position.distance_to(HOME) < 0.1, "boarding point at home")
 		check(walker.rig.global_basis.get_scale().is_equal_approx(Vector3.ONE), "full-size detective")
+		check_grid(main)
 		check_views()
 		check_arcade()
 		var complete := true
@@ -76,6 +78,45 @@ func run() -> void:
 	main.queue_free()
 	await process_frame
 	quit(0 if failures == 0 else 1)
+
+
+func check_grid(main: Node) -> void:
+	var nav = main.rig.navigation
+	var grid := get_first_node_in_group("lantern_grid") as Node3D
+	if not check(nav != null and grid != null, "navigation and ground markings installed"):
+		return
+	var visible: bool = main.rig.hud.visible
+	main.rig.hud.visible = true
+	main.rig._update_hud()
+	check(grid.visible and Grid.code(Grid.cell(nav.at)) == "M13", "spawn cell")
+	check(Grid.code(Grid.cell(Vector2(-12.51, 0))) == "L13", "west boundary")
+	check(Grid.code(Grid.cell(Vector2(0, -12.51))) == "M12", "north boundary")
+	check(Grid.code(Grid.cell(Vector2(Grid.EDGE, 0))) == "–", "no false edge address")
+	for x in Grid.COUNT:
+		for z in Grid.COUNT:
+			var c := Vector2i(x, z)
+			check(Grid.cell(Grid.centre(c)) == c, "cell round trip " + Grid.code(c))
+	var g := InputEventKey.new()
+	g.physical_keycode = KEY_G
+	g.pressed = true
+	root.push_input(g, true)
+	check(nav.opened and paused, "pause on plan")
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	var target := Vector2i(16, 15)
+	click.position = nav.size * 0.5 + (nav._box(target).get_center() - nav.PAGE * 0.5) * nav._scale_factor()
+	root.push_input(click, true)
+	check(nav.pin == target and Grid.code(nav.pin) == "Q16", "pick map cell")
+	click.button_index = MOUSE_BUTTON_RIGHT
+	root.push_input(click, true)
+	check(nav.pin == nav.NONE, "clear map pin")
+	main.menu.open()
+	check(not nav.opened and not paused, "release the map pause to the shot-mode menu")
+	main.menu.close()
+	nav.close_plan()
+	main.rig.hud.visible = visible
+	check(grid.visible == visible, "ground markings follow HUD")
 
 
 func check_views() -> void:

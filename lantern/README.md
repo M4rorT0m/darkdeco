@@ -1,8 +1,18 @@
 # Lantern Quarter
 
-Press **8**, pick **Lantern Quarter** in the M menu, or pass `-- --scene=lantern` to Godot 4.7.2. **7** returns to the full city, which remains the default.
+Press **1**, pick **Lantern Quarter** in the M menu, or pass `-- --scene=lantern` to Godot 4.7.2. This is the working scene for the compact city experiments. **7** opens the full city and **8** opens the three-car test pier.
 
 ![The detective beside Atlas at Café Lune](reference/cafe.png)
+
+## Choose a building site
+
+The compass at the foot of the bridge points north toward THE COURIER. The lower-right display shows the current cell and the camera's compass direction on foot and in flight. **F3** hides or restores both the grid and the instruments.
+
+Press **G** with the instruments visible to pause and open the north-up plan. Hover for a cell code. Click a square to mark its centre or right-click to clear the mark. **G** or **Esc** returns to play. The gold dot on the compass points to the marked cell and the distance is horizontal. The mark lasts until cleared or the scene is reloaded.
+
+![The district plan with Q16 marked southeast of Café Lune](reference/plan.png)
+
+Each cell is 25 × 25 m. Columns A–Y run west to east and rows 1–25 run north to south. The centre of M13 is the world origin. Q16 is 100 m east and 75 m south. For a new building, give the centre cell and the direction its entrance should face. The rectangles show approximate building envelopes. The index lists the cell containing the centre of each envelope. Outside this 625 × 625 m plan, flight continues freely and the display reads “Außerhalb”.
 
 ## Walk the circuit
 

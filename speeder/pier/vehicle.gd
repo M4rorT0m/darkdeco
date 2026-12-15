@@ -140,5 +140,5 @@ func prompt_text() -> String:
 		var features := "    C · Verdeck    T · Türen" if driving_atlas else ""
 		return "W · Start    F · Aussteigen" + features + "    B halten · Front"
 	if is_flying() and velocity.length() > DOCK_SPEED:
-		return "B halten · Rotoransicht     Ctrl · Bremsen     R · Teststeg"
+		return "B halten · Rotoransicht     %s · Bremsen     R · Teststeg" % ("Ctrl" if upright_flight() else "Leertaste")
 	return super.prompt_text()

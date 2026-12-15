@@ -57,15 +57,19 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(vehicle.is_walking(), "spawn on foot beside MERIDIAN speeder")
-	check(vehicle.get_script().get_base_script() == Roadster and vehicle.upright_flight(),
-		"city inherits the shared self-righting flight controller")
+	var upright := OS.get_cmdline_user_args().has("--upright-flight")
+	check(vehicle.get_script().get_base_script() == Roadster and vehicle.upright_flight() == upright,
+		"city defaults to the original Speedster handling")
 	check(vehicle.pilot.walker.collision_mask == 5, "MERIDIAN retains its authored walking navigation")
-	await _check_direct_start(Vector3(0, 1, 0), "Up climb")
+	await _check_direct_start(Vector3(0, 1, 0), "Up climb" if upright else "E climb")
 	await _check_direct_start(Vector3(0, 0, 1), "W forward")
-	await _check_direct_start(Vector3.RIGHT, "D strafe")
-	await _check_strafe_recovery()
-	await _check_city_roll_recovery()
-	await _check_city_maneuvers()
+	await _check_direct_start(Vector3.RIGHT, "D strafe" if upright else "Right arrow strafe")
+	if upright:
+		await _check_strafe_recovery()
+		await _check_city_roll_recovery()
+		await _check_city_maneuvers()
+	else:
+		await _check_free_flight()
 
 	var generated: MeshInstance3D = city._build.get_node("surfaces")
 	var decor: MeshInstance3D = city._build.get_node("decor/surfaces")
@@ -109,11 +113,30 @@ func _check_direct_start(command: Vector3, label: String) -> void:
 	check(vehicle.state == Vehicle.State.Docked and vehicle.global_position.is_equal_approx(start), label + ": neutral controls keep parking position")
 	vehicle.begin_undock()
 	check(vehicle.state == Vehicle.State.Docked and vehicle._route.is_empty(), label + ": ground parking does not start an undock route")
-	await tick(1, command, false, 1.0)
+	await tick(1, command, false, 1.0 if vehicle.upright_flight() else 0.0)
 	check(vehicle.state == Vehicle.State.Flight, label + ": one thrust frame starts direct flight")
 	check(vehicle._route.is_empty() and vehicle.global_position.distance_to(start) < 0.1, label + ": no automatic lift, glide or departure teleport")
 	check(vehicle.velocity.length() > 0.0, label + ": thrust produces immediate movement")
 	check(is_zero_approx(vehicle.roll.rate), label + ": no aerobatic roll from rest")
+
+
+func _check_free_flight() -> void:
+	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+	vehicle.adjust_speed_limit(20.0)
+	vehicle.velocity = Vector3.FORWARD * vehicle.speed_limit()
+	await tick(3, Vector3.BACK)
+	for i in 120:
+		vehicle.steer_mouse(Vector2(0, -12))
+		await tick(1, Vector3.BACK)
+	check(_combined().y.y < -.9 and _combined().z.z < -.9,
+		"free flight pitches through vertical to an inverted course")
+	await tick(360, Vector3.ZERO, true)
+	var stopped := vehicle.global_position
+	await tick(60)
+	check(vehicle.velocity.is_zero_approx() and vehicle.global_position.distance_to(stopped) < .01,
+		"braking holds a stationary hover without thrust")
+	check(_combined().y.y > .999, "idle hover recovers upright after inversion")
+	vehicle.speed_limit_index = 7
 
 
 func _check_strafe_recovery() -> void:

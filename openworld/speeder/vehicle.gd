@@ -49,6 +49,10 @@ func setup(world, opts: Dictionary) -> void:
 	var base_opts := opts.duplicate()
 	base_opts.erase("start-flight")
 	base_opts.erase("start-walking")
+	# Both playable fleets use the original Speedster flight model. Keep the
+	# scripted getaway and the standalone handling trials on their own settings.
+	if Sim.scene in ["openworld", "pier"] and not opts.has("upright-flight"):
+		base_opts["classic-flight"] = true
 	super.setup(world, base_opts)
 	collision_mask = Collisions.FLIGHT_LAYER
 	if driving_atlas:
@@ -532,11 +536,10 @@ func prompt_text() -> String:
 		State.Docked:
 			if _exit_pending or _depart_pending or (driving_atlas and not atlas.doors_open and atlas.door_moving()):
 				return "Türen schließen"
-			if driving_atlas:
-				return "Leertaste · Start     F · Aussteigen     C · Verdeck     T · Türen"
+			var features := "     C · Verdeck     T · Türen" if driving_atlas else ""
 			if is_ground_parked():
-				return "W / %s · Direkt losfliegen     F · Aussteigen" % ("Leertaste" if upright_flight() else "E")
-			return "Leertaste · Ablegen     F · Aussteigen"
+				return "W / %s · Start     F · Aussteigen" % ("Leertaste" if upright_flight() else "E") + features
+			return "Leertaste · Ablegen     F · Aussteigen" + features
 		State.Flight:
 			var reason := docking_obstacle()
 			if not reason.is_empty():

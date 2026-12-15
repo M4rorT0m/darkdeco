@@ -4,7 +4,7 @@ Start with **7** or `--scene=openworld`. The detective stands beside **Atlas**
 on the MERIDIAN forecourt, just before the bridge with the large central opening
 toward THE COURIER. The **original speeder** is parked alongside. Walk to either
 car’s side and press **F** to board the nearer one. Both use the same
-[flight controls](../../speeder/README.md#playtest-controls). **R** returns
+[flight controls](../../speeder/README.md#three-car-test-pier). **R** returns
 both cars to their starting spots and puts you back on foot beside Atlas.
 The Mail Yard start (`--yard-start`) and the scripted Getaway scene keep
 a single original speeder.
@@ -16,17 +16,15 @@ a single original speeder.
 | F | Land / dock / exit when parked | Board the nearer car from either side |
 | C | Atlas only. Fold or deploy the roof, including in flight | — |
 | T | Atlas only. Open or close both front doors while parked | — |
-| Space or ↑ | Climb or take off directly from the ground. Press Space to leave an edge berth | — |
-| Shift or ↓ | Descend | Shift runs |
-| Ctrl | Brake to a hover, including on approach | — |
+| E / Q | Rise / descend | Shift runs |
+| Space | Brake to a hover in flight, depart from an edge berth when docked | — |
 | Mouse | Left / right to steer, up / down to raise or lower the nose | Orbit camera |
 | Wheel up / down | Raise / lower the speed limit (5–350 km/h) | — |
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
-| W / S | Forward / brake then reverse at up to 18 km/h | Walk |
-| A / D | Strafe below 60 km/h, hold to roll at 60 km/h or faster | Walk sideways |
-| Q / E | Hold to turn left / right continuously | — |
-| Left / right arrows | One roll per press from 60 km/h forward speed | Walk sideways |
+| W / S | Forward / reverse (up to 3.2 m/s in reverse) | Walk |
+| A / D | Roll left / right at any speed | Walk sideways |
+| Left / right arrows | Move sideways | Walk sideways |
 | R | Reset both cars at MERIDIAN and return on foot beside Atlas | Same |
 | Tab | Release/capture mouse; brakes while released | Release/capture mouse |
 | F3 / M | Hints / scene menu | Same |
@@ -37,46 +35,22 @@ their own sill height. Atlas needs room on both sides to open its front
 doors. They close automatically before departure or exit.
 
 The mouse wheel selects a **5–350 km/h** speed limit, starting at **125 km/h**.
-Wheel up raises the limit; wheel down lowers it, with finer steps near landing speed.
-The HUD shows current speed and the chosen limit separately. W still provides thrust;
-scrolling alone does not accelerate. Lowering the limit slows the ship smoothly, and
-the setting survives landing, re-entry and R reset. Reverse, strafe and vertical
-movement reach 5 m/s each. The selected limit caps combined parking movements.
-In a powered dive the craft can gain up to 20% above cruise, at most **30 km/h**.
-The cockpit needle follows the extra speed to **380 km/h**. Level out to return
-to the wheel setting or climb to shed the extra speed faster.
+Wheel up raises the limit and wheel down lowers it, with finer steps near landing
+speed. The HUD shows current speed and the chosen limit separately. Hold **W** for
+thrust. The setting survives landing, re-entry and R reset.
 
-![Atlas diving past VALMONT at 380 km/h with cruise set to 350 km/h](reference/dive_380.png)
+Both cars use the original Speedster flight model. Pitch through vertical in either
+direction with the mouse. Hold **A/D** for a roll or use **←/→** to line up with a
+landing spot. Brake with **Space** and release the controls to hover. The craft and
+camera level out when stationary.
 
-Below **60 km/h**, use **A/D** to slide alongside a berth while keeping your
-heading. At **60 km/h** and above, hold **A/D** to roll left or right. Release
-to stop spinning. Slowing below the threshold switches a held key back to sideways
-thrust. The HUD follows the measured speed. Hold **Q** or **E** to turn
-smoothly through 360° and keep turning, in place or at speed. Faster, tighter
-turns lean farther. For one full roll, tap **←** or **→** at 60 km/h forward
-speed or more. Each press completes one roll.
+For the [alternative playtest controls](../../speeder/README.md#playtest-controls)
+with speed-dependent rolls and extra dive speed, launch with `--upright-flight`.
 
-In chase and cockpit views, move the mouse left or right to steer and up or
-down to pitch. The climb limit starts at **42°**. For a loop from level flight,
-reach **250 km/h**, hold **W** and keep steering up through vertical. At the
-default **125 km/h**, enter a steep dive first and pull up once your descent
-rate passes **100 km/h**. At **60 km/h** or faster you can push through
-straight down or pull through it after a half roll to reverse course.
-On a steady heading the craft eases out of a bank, including during shallow
-climbs and descents. Turns, loops and steep dives preserve your bank.
-Brake to a level hover with **Ctrl**.
-**Space** still lifts the speeder vertically from a hover.
-
-The chase camera follows large rolls above about 45° relative bank, then returns
-upright with the craft, including at cruising speed. The cockpit and seated
-detective follow the ship's actual orientation.
-`--classic-flight` restores A/D roll, left/right arrow strafe,
-Q/E descent / climb and Space braking.
+![Alternative flight model with Atlas diving past VALMONT at 380 km/h](reference/dive_380.png)
 
 The third-person camera stays anchored to the current vehicle position, so it keeps
-a constant following distance at full speed and through tight turns. During pitch
-manoeuvres the boom follows the actual body attitude, keeping the view above the hull
-instead of swinging ahead to the steering target. Camera collision
+a constant following distance at full speed and through tight turns. Camera collision
 uses a 0.30 m swept sphere to protect the lens from wall and railing edges. **V**
 switches to a 78-degree perspective view from the existing seated detective's eyes.
 The cockpit camera follows the actual vehicle pitch and roll. Only the driver's head/hat are hidden; the body, hands, controls and approved
@@ -96,10 +70,10 @@ checks real floor support, the vehicle footprint, obstacles and a safe standing 
 it does not treat bridge holes, railing tops or empty bounding boxes as floors.
 
 On broad surfaces **F** lands the ship; when already hovering low and still over the
-floor, **F** exits directly. Enter with **F**, then use **Space** or **↑** to rise or **W** to fly
+floor, **F** exits directly. Enter with **F**, then use **E** to rise or **W** to fly
 forward immediately. There is no automatic undocking sequence on supported ground.
 Narrow ledges use an adjacent hover berth: **F** assists docking, another **F** exits,
-and a fresh **Space** press departs. Hold it to climb once clear. A blocked approach produces a hint. Existing
+and a fresh **Space** press departs. Use **E** to climb once clear. A blocked approach produces a hint. Existing
 railings remain solid. Parking direction is chosen from the available clearance.
 
 ![Landed beside an unregistered narrow walkway](reference/free_landing.png)
@@ -186,8 +160,9 @@ probes include both authored navigation and architectural collision, so the
 Mail Yard pad is covered too.
 
 The separate `free_landing_check.gd` exercises unregistered roofs, narrow hover
-berths, ground takeoff, supported walking, city rebuilds, full turns, a powered
-loop after a dive and floor collisions in 50° and vertical dives.
+berths, ground takeoff, supported walking, city rebuilds, inverted flight, hover
+recovery and floor collisions in 50° and vertical dives. Run it again with
+`--upright-flight` to test the alternative turns, rolls and powered dive loops.
 
 ```sh
 "$GODOT" --headless --path . --script res://openworld/speeder/free_landing_check.gd -- --scene=openworld --no-hud --buildings-watch=0 --dropin-actors=0

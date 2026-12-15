@@ -46,6 +46,8 @@ func run() -> void:
 		quit(1)
 		return
 	vehicle.set_physics_process(false)
+	var use_upright := OS.get_cmdline_user_args().has("--upright-flight")
+	check(vehicle.upright_flight() == use_upright, "pier defaults to the original Speedster handling")
 	var spawn: Vector3 = vehicle.pilot.walker.global_position
 	check(vehicle.is_walking() and get_nodes_in_group("player").size() == 1, "one detective on foot")
 	check(vehicle.prompt_text().contains("Atlas"), "F can board Atlas at spawn")
@@ -117,7 +119,8 @@ func exercise(model_name: String, x: float) -> void:
 		check(vehicle.global_position.z < -8.0 and motor.angular_speed > moving,
 			"forward departure clears the pier and spins faster than a slow climb")
 		var cruise: float = motor.angular_speed
-		await tick(160, Vector3(0, 0, 1))
+		# The original engine approaches cruise exponentially.
+		await tick(160 if vehicle.upright_flight() else 240, Vector3(0, 0, 1))
 		check(vehicle.maneuver_speed() * 3.6 > 349.0 and motor.angular_speed > cruise,
 			"both the craft and rotors accelerate up to 350 km/h")
 		check_parked(motor)

@@ -6,9 +6,15 @@ Press **1** or run `--scene=pier`. The detective starts in front of Atlas.
 From left to right the bays hold **Velour**, **Atlas** and **Speedster**.
 Press **F** at the nose of a marked bay or beside a door. The other cars
 stay where you parked them. **W** launches straight ahead as the rail lowers.
-**Space** climbs, **Ctrl** brakes and **F** lands or exits. **R** restores all
+**E** climbs, **Q** descends, **Space** brakes and **F** lands or exits. **R** restores all
 three cars and returns you to the front aisle. **C** and **T** operate the
 Atlas roof and parked doors.
+
+Both the pier (**1**) and the city (**7**) use the original Speedster controls.
+Steer freely with the mouse, including through vertical dives and loops. **W/S**
+give forward and reverse thrust. Hold **A/D** to roll at any speed and **←/→**
+to move sideways. Hold **Space** to brake, then release the controls to hover level.
+Use the wheel to set the speed limit and **V** to switch views.
 
 ![Velour, Atlas and Speedster at Teststeg 01](pier/reference/teststeg.png)
 
@@ -19,6 +25,8 @@ coasts to a stop on exit. Measured speed drives the blades from 7.2 rpm at
 idle to 56.4 rpm at 350 km/h. Changing the speed limit alone leaves idle
 unchanged. Run `--script res://speeder/pier/check.gd -- --scene=pier --no-hud`
 to check vehicle exchange, takeoff, rotor response, parking and reset.
+
+![Original Speedster controls during takeoff](pier/reference/classic_controls.png)
 
 ## Other trials
 
@@ -35,6 +43,9 @@ release the berth and keep holding it to climb once clear of the platform.
 **F** exits onto the jetty.
 
 ## Playtest controls
+
+These controls apply to the standalone trial and workshop. To try them on
+the pier or in the city, add `--upright-flight` after the game argument separator.
 
 | Input | Flying | On the jetty |
 |---|---|---|

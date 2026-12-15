@@ -49,7 +49,10 @@ func setup(p_look, p_cfg, p_opts: Dictionary) -> void:
 func _refresh_hud() -> void:
 	if hud == null or not hud.visible:
 		return
-	hud.show_hint("N / P   Weiter / Zurück     B   Vier Entwürfe     H   Gesamtreihe\nWASD   Flug     E / Q   Höhe     Mausrad   Tempo     F3   Anzeigen")
+	var views := "B   Vier Entwürfe     H   Gesamtreihe"
+	if opts.has("desktop"):
+		views = "B   Übersicht     Z / X   Eingang / Dach"
+	hud.show_hint("N / P   Weiter / Zurück     " + views + "\nWASD   Flug     E / Q   Höhe     Mausrad   Tempo     F3   Anzeigen")
 
 
 func _index_of(n: String) -> int:
@@ -109,6 +112,9 @@ func _has_set() -> bool:
 
 func home() -> void:
 	if _loading or _row == null:
+		return
+	if opts.has("desktop"):
+		_show_collection(true)
 		return
 	if _row.get_meta("studies_only", false):
 		_loading = true

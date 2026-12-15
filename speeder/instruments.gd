@@ -1,7 +1,7 @@
 extends RefCounted
 ## Analogue flight instruments. All markings and trim share the cockpit mesh.
 ## Only the balanced hand turns, on its own spindle in model space.
-const MAX_SPEED_KMH := preload("res://speeder/flight_dynamics.gd").MAX_SPEED_KMH
+const Dynamics = preload("res://speeder/flight_dynamics.gd")
 const CENTRE := Vector3(0.688, 1.538, 0.55)
 const IVORY := Color("#dce4d9")
 const NICKEL := Color("#86a4a8")
@@ -23,13 +23,15 @@ const LETTERS := {
 
 
 static func speedometer_angle(kmh: float) -> float:
-	# Facing the nose (-X), positive Z is to the driver's left.
-	return deg_to_rad(lerpf(128.0, -128.0, clampf(absf(kmh) / MAX_SPEED_KMH, 0.0, 1.0)))
+	# Keep the cruise graduations fixed and continue the same scale into
+	# the three amber dive marks beyond the last numbered graduation.
+	var fraction := minf(absf(kmh), Dynamics.DIVE_SPEED_KMH) / Dynamics.MAX_SPEED_KMH
+	return deg_to_rad(lerpf(128.0, -128.0, fraction))
 
 
 static func build(b, world, model: Node3D) -> void:
 	_face(b, CENTRE, 0.134)
-	for speed in range(0, int(MAX_SPEED_KMH) + 1, 10):
+	for speed in range(0, int(Dynamics.DIVE_SPEED_KMH) + 1, 10):
 		var direction := _radial(speedometer_angle(speed))
 		var major := speed % 50 == 0
 		var shade := AMBER if speed > 300 else (IVORY if major else NICKEL)

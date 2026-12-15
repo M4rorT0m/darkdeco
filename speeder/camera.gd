@@ -72,8 +72,8 @@ func setup(look, cfg, opts: Dictionary) -> void:
 
 
 func _reverse_dive_frame() -> void:
-	# The reference frame rotates 180° under the craft at the bottom of an
-	# inverted dive. Shift the spring's origin without changing camera motion.
+	# The horizon frame turns 180° at either vertical during a loop.
+	# Shift the spring's origin without changing camera motion.
 	_chase_roll.angle = wrapf(_chase_roll.angle + PI, -PI, PI)
 
 

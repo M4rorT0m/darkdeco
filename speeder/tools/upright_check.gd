@@ -144,7 +144,8 @@ func run() -> void:
 	await _check_pitch_stops()
 	print("CHECK STAGE roll into dive")
 	await _check_roll_into_dive()
-	await _check_pull_out()
+	await _check_loops()
+	await _check_bank_assist()
 	print("CHECK STAGE heading turns")
 	await _check_heading_turns()
 	print("CHECK STAGE camera")
@@ -349,8 +350,8 @@ func _check_mouse_directions() -> void:
 
 
 func _check_pitch_stops() -> void:
-	for kmh: float in [0.0, 125.0, 350.0]:
-		var limit := deg_to_rad(42.0 if kmh == 0.0 else (63.7 if kmh == 125.0 else 90.0))
+	for kmh: float in [0.0, 125.0]:
+		var limit := deg_to_rad(42.0 if kmh == 0.0 else 63.7)
 		for cockpit: bool in [false, true]:
 			if kmh == 0.0:
 				place()
@@ -401,7 +402,10 @@ func _check_pitch_stops() -> void:
 				var before := body_frame()
 				var camera_before: Basis = rig.camera.global_basis
 				if i < 480:
-					mouse(Vector2(0, 40))
+					# Stop moving the mouse at vertical. Continued input
+					# would intentionally push through into an outside loop.
+					var down := clampf((vehicle.aim_pitch + PI / 2.0) * 300.0, 0.0, 40.0)
+					mouse(Vector2(0, down if kmh > 0 else 40.0))
 				elif i >= 600 and kmh > 0.0 and vehicle.aim_pitch < deg_to_rad(-3.0):
 					mouse(Vector2(0, -18))
 				await tick(1, command, kmh == 0.0)
@@ -415,15 +419,15 @@ func _check_pitch_stops() -> void:
 					check((-after.z).distance_to(Vector3.DOWN) < .001 and (-rig.camera.global_basis.z).distance_to(Vector3.DOWN) < .001,
 						label + "dive points straight down in both hull and camera")
 					if kmh > 0.0:
-						check(vehicle.velocity.normalized().dot(Vector3.DOWN) > .9999 and vehicle.maneuver_speed() * 3.6 > kmh - 1.0,
-							label + "forward thrust sustains a full-speed vertical descent")
+						check(vehicle.velocity.normalized().dot(Vector3.DOWN) > .9999 and absf(vehicle.maneuver_speed() * 3.6 - 150.0) < .2,
+							label + "vertical descent earns a bounded speed gain")
 					else:
 						check(origin.distance_to(vehicle.focus_position()) < .02, label + "Ctrl holds the pivot throughout pitch input")
 				if i == 599 and kmh > 0.0:
 					check((-after.z).dot(Vector3.DOWN) > .999 and (-rig.camera.global_basis.z).dot(Vector3.DOWN) > .999,
 						label + "pausing the mouse leaves the dive vertical")
 			check(min_up >= -.0001 and max_step < deg_to_rad(4.0) and max_camera_step < deg_to_rad(6.0),
-				label + "dive and recovery never flip through the vertical")
+				label + "stopping the mouse at vertical holds the dive without flipping")
 			if not cockpit:
 				check(minimum_boom_height > .5, label + "chase boom stays above the hull through descent and recovery")
 			check(body_frame().y.y > .999 and rig.camera.global_basis.y.y > .999 and body_frame().z.dot(Vector3.BACK) > .999,
@@ -471,37 +475,84 @@ func _check_roll_into_dive() -> void:
 	check(body_frame().y.y > .999, "steady flight after the turn restores the upright body")
 
 
-func _check_pull_out() -> void:
-	for inverted in [false, true]:
-		for cockpit in [false, true]:
-			await cruise(125.0)
+func _check_loops() -> void:
+	for cockpit in [false, true]:
+		for kmh: float in [125.0, 250.0, 350.0]:
+			await cruise(kmh)
 			rig.first_person = cockpit
-			if inverted:
-				vehicle.roll.reset(PI)
-				vehicle._update_visual(0.0)
 			rig._update_view(0.0, true)
+			var label := "%.0f km/h / %s: " % [kmh, "cockpit" if cockpit else "chase"]
+			if kmh == 125.0:
+				# At the default cruise setting only a real dive opens the loop.
+				for i in 150:
+					mouse(Vector2(0, clampf((vehicle.aim_pitch + deg_to_rad(75.0)) * 300.0, 0.0, 35.0)))
+					await tick(1, Vector3.BACK)
+				check(vehicle.maneuver_speed() * 3.6 > 140.0, label + "dive accelerates before pulling up")
+			var direction := -1.0 if kmh == 350.0 and not cockpit else 1.0
+			var sweep := 0.0
+			var path := 0.0
 			var largest_step := 0.0
 			var camera_step := 0.0
 			var min_speed := INF
-			var reversed := false
+			var max_speed := 0.0
 			for i in 300:
 				var before := body_frame()
 				var view: Basis = rig.camera.global_basis
-				# Pull continuously from inverted flight. From upright flight,
-				# push into a vertical dive first, then pull all the way up.
-				mouse(Vector2(0, 32 if not inverted and i < 100 else -32))
+				var motion: Vector3 = vehicle.get_real_velocity()
+				mouse(Vector2(0, -32 * direction))
 				await tick(1, Vector3.BACK)
+				sweep += direction * before.z.signed_angle_to(body_frame().z, Vector3.RIGHT)
+				path += direction * motion.signed_angle_to(vehicle.get_real_velocity(), Vector3.RIGHT)
 				largest_step = maxf(largest_step, angle(before, body_frame()))
 				camera_step = maxf(camera_step, angle(view, rig.camera.global_basis))
-				min_speed = minf(min_speed, vehicle.maneuver_speed())
-				reversed = reversed or (-body_frame().z).dot(Vector3.BACK) > .99
-			check(reversed == inverted, "only an inverted pull reverses course through the bottom of the dive")
+				min_speed = minf(min_speed, vehicle.maneuver_speed() * 3.6)
+				max_speed = maxf(max_speed, vehicle.maneuver_speed() * 3.6)
+				if sweep >= TAU:
+					break
+			check(sweep >= TAU and absf(path - TAU) < deg_to_rad(3.0),
+				label + "both nose and actual trajectory pass both poles and complete a loop")
 			check(largest_step < deg_to_rad(3) and camera_step < deg_to_rad(5),
-				"pull-out keeps the cockpit and chase camera continuous")
-			check(-body_frame().z.y > .999 and vehicle.velocity.normalized().y > .999
-				and min_speed > 32.0, "a 125 km/h dive permits a vertical climb without losing momentum")
+				label + "loop keeps the hull and view continuous")
+			check(min_speed > kmh - 3.0 and max_speed > kmh + 8.0 and max_speed <= kmh + 30.1,
+				label + "momentum carries through the pull and builds on the way down")
 			await tick(240, Vector3.ZERO, true)
-			check(body_frame().y.y > .999 and vehicle.velocity.is_zero_approx(), "braking out of a pull-up restores a level hover")
+			check(body_frame().y.y > .999 and vehicle.velocity.is_zero_approx(), label + "braking restores a level hover")
+
+	await cruise(350.0)
+	for i in 270:
+		mouse(Vector2(0, clampf((vehicle.aim_pitch + PI / 2.0) * 300.0, 0.0, 40.0)))
+		await tick(1, Vector3.BACK)
+	check(absf(vehicle.maneuver_speed() * 3.6 - 380.0) < .2 and vehicle.speed_limit_kmh() == 350.0,
+		"a long dive reaches 380 km/h without changing the cruise setting")
+	var needle := vehicle.assembly.get_node(^"Model/SpeedometerNeedle") as Node3D
+	check(absf(needle.rotation.x - Cockpit.speedometer_angle(380.0)) < .005
+		and needle.rotation.x < Cockpit.speedometer_angle(350.0) - .3, "the needle tracks speed above cruise")
+	for i in 420:
+		mouse(Vector2(0, clampf(vehicle.aim_pitch * 300.0, -40.0, 0.0)))
+		await tick(1, Vector3.BACK)
+	check(absf(vehicle.maneuver_speed() * 3.6 - 350.0) < .2, "excess speed bleeds off in level flight")
+
+
+func _check_bank_assist() -> void:
+	for degrees: float in [-20.0, 0.0, 15.0, 40.0]:
+		await cruise(125.0)
+		vehicle.aim_pitch = deg_to_rad(degrees)
+		await tick(90, Vector3.BACK)
+		await tick(28, Vector3(1, 0, 1))
+		await tick(12, Vector3.BACK)
+		check(absf(vehicle.roll.angle) > 0.9, "bank waits for the pilot to start a manoeuvre")
+		for i in 240:
+			mouse(Vector2(0.5 if i % 2 else -0.5, 0))
+			await tick(1, Vector3.BACK)
+		check(absf(vehicle.roll.angle) < .01 and absf(pitch(body_frame()) - deg_to_rad(degrees)) < .01,
+			"straight flight recentres bank despite mouse jitter while keeping %.0f° pitch" % degrees)
+	await cruise(75.0)
+	for i in 420:
+		mouse(Vector2(0, 35))
+		await tick(1, Vector3.BACK)
+	check(body_frame().y.y < -0.5, "a slow outside loop reaches its inverted climb limit")
+	await tick(300, Vector3.BACK)
+	check(body_frame().y.y > 0.5, "release after a slow outside loop cannot leave the pilot inverted")
 
 
 func _check_heading_turns() -> void:
@@ -700,7 +751,7 @@ func _check_speedometer() -> void:
 		and absf(needle.rotation.x - lerpf(zero, full, 125.0 / 350.0)) < .005, "125 km/h gives proportional needle deflection")
 	vehicle.adjust_speed_limit(100.0)
 	await tick(180, Vector3(0, 0, 1))
-	check(absf(needle.rotation.x - full) < .005 and absf(full - zero) > PI, "350 km/h reaches the far end of the dial")
+	check(absf(needle.rotation.x - full) < .005 and absf(full - zero) > PI, "350 km/h reaches the last numbered mark")
 	await tick(30, Vector3.ZERO, true)
 	var braking_kmh: float = vehicle.maneuver_speed() * 3.6
 	check(braking_kmh > 0.0 and braking_kmh < 350.0

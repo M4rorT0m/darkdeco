@@ -181,7 +181,8 @@ func _check_city_maneuvers() -> void:
 	var max_step := 0.0
 	for i in 480:
 		var before := _combined()
-		vehicle.steer_mouse(Vector2(0, -32 if i < 180 else 32))
+		var down := clampf((vehicle.aim_pitch + PI / 2.0) * 300.0, 0.0, 32.0)
+		vehicle.steer_mouse(Vector2(0, -32.0 if i < 180 else down))
 		await tick(1, Vector3(0, 0, 1))
 		var after := _combined()
 		var step := before.z.signed_angle_to(after.z, before.x)
@@ -194,19 +195,28 @@ func _check_city_maneuvers() -> void:
 	check((-_combined().z).distance_to(Vector3.DOWN) < .001 and vehicle.velocity.normalized().y < -.9999,
 		"city dive reaches vertical flight under thrust")
 	check(max_step < deg_to_rad(3.0) and min_up >= -.0001 and _combined().is_finite(),
-		"city pitch remains continuous without looping through the vertical")
+		"city descent stops smoothly at the commanded vertical attitude")
 	await tick(480, Vector3(0, 0, 1))
 	rig._update_view(DT)
 	check((-_combined().z).dot(Vector3.DOWN) > .999 and (-rig.camera.global_basis.z).dot(Vector3.DOWN) > .999,
 		"city dive stays vertical with a quiet mouse under thrust")
-	for i in 190:
+	check(absf(vehicle.maneuver_speed() * 3.6 - 150.0) < .2, "city dive gains speed above 125 km/h")
+	var loop := 0.0
+	var path := 0.0
+	for i in 300:
+		var before := _combined()
+		var motion: Vector3 = vehicle.get_real_velocity()
 		vehicle.steer_mouse(Vector2(0, -30))
 		await tick(1, Vector3.BACK)
-	check(-_combined().z.y > .999 and vehicle.velocity.normalized().y > .999,
-		"a full pull after a city dive carries both nose and path vertically upward")
+		loop += before.z.signed_angle_to(_combined().z, Vector3.RIGHT)
+		path += motion.signed_angle_to(vehicle.get_real_velocity(), Vector3.RIGHT)
+		if loop >= TAU:
+			break
+	check(loop >= TAU and absf(path - TAU) < deg_to_rad(3.0),
+		"pulling out of a city dive completes a full loop in both attitude and path")
 	for i in 120:
-		if vehicle.aim_pitch > deg_to_rad(3.0):
-			vehicle.steer_mouse(Vector2(0, 18))
+		if vehicle.aim_pitch < deg_to_rad(-3.0):
+			vehicle.steer_mouse(Vector2(0, -18))
 		await tick(1, Vector3.BACK)
 	await tick(180, Vector3.BACK)
 	rig._update_view(DT)
@@ -401,10 +411,8 @@ func _descent_to_floor(degrees: float) -> void:
 		var max_down := 0.0
 		var min_clearance := INF
 		for i in 480:
-			var aim: Basis = vehicle.aim_basis()
-			var pitch := asin(clampf(-aim.z.y, -1.0, 1.0))
-			var error := -deg_to_rad(degrees) - pitch
-			var pixels := 40.0 if degrees == 90.0 else clampf(-error * 250.0, -40.0, 40.0)
+			var error: float = -deg_to_rad(degrees) - vehicle.aim_pitch
+			var pixels := clampf(-error * 250.0, -40.0, 40.0)
 			if absf(pixels) < .01:
 				pixels = .01 if i % 2 == 0 else -.01
 			vehicle.steer_mouse(Vector2(0, pixels))

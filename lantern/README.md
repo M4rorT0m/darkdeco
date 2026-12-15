@@ -2,6 +2,8 @@
 
 Press **1**, pick **Lantern Quarter** in the M menu, or pass `-- --scene=lantern` to Godot 4.7.2. This is the working scene for the compact city experiments. **7** opens the full city and **8** opens the three-car test pier.
 
+The [macOS desktop starter](../cornertest_b/launch.applescript) opens this quarter directly. To rebuild it from the project root, run `osacompile -o "Art Deco Game.app" cornertest_b/launch.applescript` and move the resulting app to the Desktop. The script expects this checkout at `~/Documents/ChatGPT/art deco game` and Python at `/opt/homebrew/bin/python3`. Adjust those paths in the source before compiling if needed.
+
 ![The detective beside Atlas at Café Lune](reference/cafe.png)
 
 ## Choose a building site

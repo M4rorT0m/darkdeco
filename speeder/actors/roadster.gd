@@ -14,8 +14,10 @@ const ROLL_RATE := 150.0 * PI / 180.0
 const MAX_ROLL_RATE := 205.0 * PI / 180.0
 const ROLL_SECONDS := 1.55
 const RIGHTING_RATE := 200.0 * PI / 180.0
+const LEVEL_WINDOW := 5.0 * PI / 180.0
+const HOVER_SPEED := 0.3
 const INPUT_GRACE := 0.40
-const LEVEL_FADE := 0.35
+const LEVEL_FADE := 0.25
 const AIM_CATCHUP := 1.2
 const LEVEL_RESPONSE := 2.8
 const STEERING_RESPONSE := 5.0
@@ -103,8 +105,7 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 		_flight_ready = true
 	var previous := _flight_frame
 	var pitch := atan2(-previous.z.y, Vector2(previous.z.x, previous.z.z).length())
-	# When importing a tilted pose, keep its combined attitude by transferring
-	# any residual axial rotation to the roll channel, then damp that channel.
+	# Preserve the combined attitude when importing a tilted pose.
 	if previous.y.y < -0.00001 or absf(previous.x.y) > 0.00001:
 		heading = Dynamics.horizontal_heading(previous, heading)
 		var target := aim_basis()
@@ -119,6 +120,9 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 	if Dynamics.roll_speed_reached(_motion_speed):
 		manual_roll = command.x
 		command.x = 0.0
+	var turning := not is_zero_approx(yaw_input) or absf(_key_rate) > deg_to_rad(3.0)
+	var manual := not brake and (not is_zero_approx(manual_roll) or not is_zero_approx(command.y))
+	_update_level_assist(delta, pitch, turning or manual or _roll_direction != 0.0)
 	_step_roll(delta, roll_input, manual_roll, brake)
 	var next := _steer(delta, pitch, _key_yaw(delta, yaw_input))
 	var proposed := Basis(Vector3.UP, next.x) * Basis(Vector3.RIGHT, next.y)
@@ -163,6 +167,24 @@ func _key_yaw(delta: float, axis: float) -> float:
 	return angle
 
 
+func _update_level_assist(delta: float, pitch: float, manoeuvring: bool) -> void:
+	# A quiet mouse can mean a steady dive. Wait for the nose, aim and actual
+	# path to return near the horizon, or for the craft to stop and hover.
+	_steering_idle += delta
+	var inclined := maxf(absf(pitch), absf(aim_pitch)) > LEVEL_WINDOW
+	var vertical_path := absf(velocity.y) > velocity.length() * sin(LEVEL_WINDOW)
+	var off_level := _motion_speed > HOVER_SPEED and (inclined or vertical_path)
+	var aim_error := maxf(absf(aim_pitch - pitch), absf(angle_difference(heading, aim_yaw)))
+	var catching_aim := _steering_idle < AIM_CATCHUP and aim_error > deg_to_rad(3.0)
+	if manoeuvring or off_level or catching_aim:
+		_level_idle = 0.0
+	else:
+		_level_idle += delta
+	# One grace period for both axes lets a pilot release A/D before pulling
+	# into a dive without rotating the local mouse axes in between.
+	_hover_level_strength = smoothstep(INPUT_GRACE, INPUT_GRACE + LEVEL_FADE, _level_idle)
+
+
 func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
 	# Heading is independent of the horizontal projection of the nose.
 	# Even when pointing straight down, Q/E steers the eventual pull-out.
@@ -171,10 +193,6 @@ func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
 	var yaw_error := clampf(wrapf(aim_yaw - heading, -PI, PI), -lead, lead)
 	aim_yaw = wrapf(heading + key_yaw + yaw_error, -PI, PI)
 	aim_pitch = clampf(aim_pitch, MAX_DIVE, MAX_CLIMB)
-	_steering_idle += delta
-	_hover_level_strength = smoothstep(INPUT_GRACE, INPUT_GRACE + LEVEL_FADE, _steering_idle)
-	if absf(aim_pitch - pitch) > deg_to_rad(3.0) and _steering_idle < AIM_CATCHUP:
-		_hover_level_strength = 0.0
 	aim_pitch *= exp(-LEVEL_RESPONSE * _hover_level_strength * delta)
 	# The body eases into both pitch stops using the same response as a
 	# small mouse correction. Only the heading wraps.
@@ -200,12 +218,13 @@ func _step_roll(delta: float, arrow: float, manual: float, brake: bool) -> void:
 			_roll_start = roll.angle
 			_roll_time = 0.0
 	if _roll_direction == 0.0:
-		# Release, braking and slowing below the threshold all level the body.
-		var target := clampf(-roll.angle * 8.0, -RIGHTING_RATE, RIGHTING_RATE)
+		# Dampen residual spin during a manoeuvre without pulling the bank to zero.
+		var target := clampf(-roll.angle * 8.0, -RIGHTING_RATE, RIGHTING_RATE) * _hover_level_strength
 		roll.track_rate(delta, target, 32.0)
 		if absf(roll.angle) < 0.0001 and absf(roll.rate) < 0.001:
 			roll.reset()
 		return
+	_hover_level_strength = 0.0
 	_roll_time += delta
 	var span := _roll_direction * TAU - _roll_start
 	var duration := ROLL_SECONDS * absf(span) / TAU
@@ -273,5 +292,7 @@ func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
 
 func status_text() -> String:
 	if upright_flight() and is_flying() and _notice_time <= 0.0:
-		return "FLUG · SELBSTAUFRICHTEND" if velocity.length() > 0.3 else "SCHWEBEN · SELBSTAUFRICHTEND"
+		if _motion_speed <= HOVER_SPEED:
+			return "SCHWEBEN · SELBSTAUFRICHTEND"
+		return "FLUG · MANÖVER" if _hover_level_strength == 0.0 else "FLUG · SELBSTAUFRICHTEND"
 	return super.status_text()

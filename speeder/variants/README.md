@@ -56,11 +56,12 @@ is moving, F waits for the swing to finish before placing the walker on the deck
 In flight the [shared speeder controls](../README.md#playtest-controls) take over.
 **W/S** flies forward / backward. Below **60 km/h**, **A/D** moves sideways.
 At **60 km/h** and above, hold **A/D** to roll left or right and release
-to level out. Hold **Q** or **E** to turn
+to stop spinning. Hold **Q** or **E** to turn
 smoothly through 360° and beyond, even in a hover. Use **Space** or **↑** to
 climb and **Shift** or **↓** to descend. Tap **←/→** at 60 km/h forward speed or
 more for one roll. The body rocks gently after a sideways move, banks into turns
-and levels itself after manoeuvres.
+and levels itself in steady horizontal flight or at a hover. It holds its
+attitude through a dive, climb or turn even when mouse input pauses.
 
 In either camera view, move the mouse left or right to steer and up or down to
 pitch. The nose eases to a stop at **30° up** or **90° down**, allowing a vertical

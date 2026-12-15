@@ -141,6 +141,8 @@ func run() -> void:
 	await _check_mouse_directions()
 	print("CHECK STAGE pitch stops")
 	await _check_pitch_stops()
+	print("CHECK STAGE roll into dive")
+	await _check_roll_into_dive()
 	print("CHECK STAGE heading turns")
 	await _check_heading_turns()
 	print("CHECK STAGE camera")
@@ -384,6 +386,8 @@ func _check_pitch_stops() -> void:
 				var camera_before: Basis = rig.camera.global_basis
 				if i < 480:
 					mouse(Vector2(0, 40))
+				elif i >= 600 and kmh > 0.0 and vehicle.aim_pitch < deg_to_rad(-3.0):
+					mouse(Vector2(0, -18))
 				await tick(1, command, kmh == 0.0)
 				var after := body_frame()
 				max_step = maxf(max_step, angle(before, after))
@@ -399,12 +403,56 @@ func _check_pitch_stops() -> void:
 							label + "forward thrust sustains a full-speed vertical descent")
 					else:
 						check(origin.distance_to(vehicle.focus_position()) < .02, label + "Ctrl holds the pivot throughout pitch input")
+				if i == 599 and kmh > 0.0:
+					check((-after.z).dot(Vector3.DOWN) > .999 and (-rig.camera.global_basis.z).dot(Vector3.DOWN) > .999,
+						label + "pausing the mouse leaves the dive vertical")
 			check(min_up >= -.0001 and max_step < deg_to_rad(4.0) and max_camera_step < deg_to_rad(6.0),
 				label + "dive and recovery never flip through the vertical")
 			if not cockpit:
 				check(minimum_boom_height > .5, label + "chase boom stays above the hull through descent and recovery")
 			check(body_frame().y.y > .999 and rig.camera.global_basis.y.y > .999 and body_frame().z.dot(Vector3.BACK) > .999,
-				label + "release levels the ship and camera on the original course")
+				label + "hover or manual pull-out levels ship and camera on the original course")
+
+
+func _check_roll_into_dive() -> void:
+	for side: float in [-1.0, 1.0]:
+		await cruise(125.0)
+		rig.first_person = side > 0.0
+		rig._update_view(0.0, true)
+		for i in 120:
+			await tick(1, Vector3(side, 0, 1))
+			if absf(vehicle.roll.angle) > deg_to_rad(173.5):
+				break
+		# Change hands from A/D to a local pull, including a short pause.
+		await tick(8 if side > 0.0 else 0, Vector3.BACK)
+		for i in 36:
+			mouse(Vector2(0, -17))
+			await tick(1, Vector3.BACK)
+		var requested: float = vehicle.aim_pitch
+		var bank: float = vehicle.roll.angle
+		await tick(240, Vector3.BACK)
+		check(requested < deg_to_rad(-40.0) and absf(pitch(body_frame()) - requested) < .01,
+			"an inverted pull keeps the commanded descent with a quiet mouse")
+		check(absf(bank) > deg_to_rad(170.0) and absf(angle_difference(bank, vehicle.roll.angle)) < .01
+			and absf(vehicle.heading) < deg_to_rad(3.0), "the half roll holds without yawing off course")
+		check(rig.camera.global_basis.y.dot(body_frame().y) > .999, "camera holds the rolled dive with the pilot")
+		for i in 100:
+			if vehicle.aim_pitch > deg_to_rad(-3.0):
+				break
+			mouse(Vector2(0, 17))
+			await tick(1, Vector3.BACK)
+		await tick(240, Vector3.BACK)
+		check(body_frame().y.y > .999 and rig.camera.global_basis.y.y > .999,
+			"both axes recover after the pilot returns to level flight")
+
+	await cruise(125.0)
+	await tick(28, Vector3(1, 0, 1))
+	var bank_before_turn: float = vehicle.roll.angle
+	await tick(120, Vector3.BACK, false, 0.0, 1.0)
+	check(absf(vehicle.heading) > 1.0 and absf(angle_difference(bank_before_turn, vehicle.roll.angle)) < .15,
+		"holding E preserves the deliberate bank during the turn")
+	await tick(180, Vector3.BACK)
+	check(body_frame().y.y > .999, "steady flight after the turn restores the upright body")
 
 
 func _check_heading_turns() -> void:
@@ -470,8 +518,8 @@ func _check_recovery() -> void:
 		await tick(1, Vector3(0, 0, 1), false, 1.0)
 	check(body_frame().is_finite() and absf(body_frame().determinant() - 1.0) < .001,
 		"combined local pitch, yaw and roll retain a finite orthonormal attitude")
-	await tick(600, Vector3(0, 0, 1))
-	check(body_frame().y.dot(Vector3.UP) > .999, "combined tilted roll returns horizontal while W remains held")
+	await tick(360, Vector3.ZERO, true)
+	check(body_frame().y.dot(Vector3.UP) > .999, "braking a combined manoeuvre to a hover restores level flight")
 	check(rig.camera.global_basis.y.dot(Vector3.UP) > .999, "camera levels the combined pose rather than either component")
 
 	# A half loop plus half roll is already upright. Separate springs on the two
@@ -549,7 +597,7 @@ func _check_movement() -> void:
 		await tick(1, Vector3(0, 0, 1))
 	check(pitch(vehicle._flight_frame) > deg_to_rad(25) and vehicle.velocity.y > 1.0, "active vertical steering produces a deliberate powered climb")
 	await tick(600, Vector3(0, 0, 1))
-	check(absf(pitch(vehicle._flight_frame)) < .01, "pitch returns toward level after input stops even with W held")
+	check(pitch(vehicle._flight_frame) > deg_to_rad(25.0), "a powered climb holds pitch when mouse input pauses")
 	var rates: Array[float] = []
 	var banks: Array[float] = []
 	for kmh in [125.0, 350.0]:

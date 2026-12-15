@@ -58,7 +58,7 @@ release the berth and keep holding it to climb once clear of the platform.
 Below **60 km/h**, **A/D** moves the speeder sideways without changing heading.
 The body leans into the movement and rocks back gently on release. From **60 km/h**,
 hold **A** to [roll left](pier/reference/roll_controls.png) or **D** to roll right around the nose-to-tail axis.
-Release to level out. The controls follow measured speed even while you hold
+Release to stop spinning. The controls follow measured speed even while you hold
 a key, so slowing below 60 km/h brings back sideways thrust.
 
 Hold **Q** or **E** for a smooth 360° turn in a hover or at speed. Keep holding to continue
@@ -72,18 +72,23 @@ Tap **A** to slide left or **D** to slide right, then press **F** to park.
 In both chase and cockpit views, move the mouse left or right to steer, up to
 climb and down to dive. Horizontal steering gets stiffer at speed. The nose
 eases to a stop at **30° up** or **90° down**. Steer down with **W** held for a
-vertical dive, then move the mouse up to pull out. If you stop steering, the
-speeder gradually returns to level flight. **Space** still lifts it straight
-up from a hover.
+vertical dive. Mouse steering follows the rolled cockpit, so pulling back
+after a half roll takes you into a dive. **Space** lifts the craft from a hover.
+
+The speeder holds its bank and pitch through a dive, climb or turn, even if
+you pause between mouse movements. Once the nose and flight path are within
+**5°** of the horizon, keep a steady course for **0.4 seconds** to let it ease upright. You can
+also brake to a hover with **Ctrl**. The HUD shows **MANÖVER** while automatic
+levelling is paused in flight.
 
 For a single automatic roll, reach **60 km/h forward** and tap **←** or **→** once. Holding
-the key does not repeat it. The craft rights itself even under thrust.
+the key does not repeat it. The roll finishes even under thrust.
 Loops are only available with `--classic-flight`, which also restores manual
 **A/D** roll, **←/→** strafe, **Q/E** descent / climb and **Space** braking.
 
 The exterior camera follows rolls once relative bank exceeds about **45°**,
 keeping the vehicle's upper side visible. During a dive the boom follows the
-actual body attitude and settles upright with the body even at cruising speed.
+actual body attitude and settles upright with the body after the pull-out.
 The cockpit follows the driver's real orientation.
 
 The wheel sets the speed limit from **5 to 350 km/h**, starting at **125 km/h**, with
@@ -239,7 +244,8 @@ whole-frame background differences are not a hole test for this scene.
 
 Run the flight, recovery and camera checks on macOS with Godot 4.7.2.
 These include mouse steering in both views, the climb limit, vertical dives,
-the A/D change at 60 km/h and repeated heading turns at hover, 125 and 350 km/h.
+the transition from a half roll into a dive, manual pull-out, the A/D change
+at 60 km/h and repeated heading turns at hover, 125 and 350 km/h.
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud

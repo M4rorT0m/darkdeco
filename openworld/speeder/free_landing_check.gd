@@ -197,8 +197,16 @@ func _check_city_maneuvers() -> void:
 		"city pitch remains continuous without looping through the vertical")
 	await tick(480, Vector3(0, 0, 1))
 	rig._update_view(DT)
+	check((-_combined().z).dot(Vector3.DOWN) > .999 and (-rig.camera.global_basis.z).dot(Vector3.DOWN) > .999,
+		"city dive stays vertical with a quiet mouse under thrust")
+	for i in 120:
+		if vehicle.aim_pitch < deg_to_rad(-3.0):
+			vehicle.steer_mouse(Vector2(0, -18))
+		await tick(1, Vector3.BACK)
+	await tick(180, Vector3.BACK)
+	rig._update_view(DT)
 	check(_combined().y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
-		"released city pitch maneuver restores upright body and camera under thrust")
+		"city body and camera level after steering back to the horizon")
 
 	# Pass the reversed course and keep holding each key for a full circle.
 	for side: float in [-1.0, 1.0]:

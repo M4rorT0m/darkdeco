@@ -46,16 +46,19 @@ The cockpit speedometer tracks actual travel speed in km/h.
 
 Below **60 km/h**, use **A/D** to slide alongside a berth while keeping your
 heading. At **60 km/h** and above, hold **A/D** to roll left or right. Release
-to level out. Slowing below the threshold switches a held key back to sideways
+to stop spinning. Slowing below the threshold switches a held key back to sideways
 thrust. The HUD follows the measured speed. Hold **Q** or **E** to turn
 smoothly through 360° and keep turning, in place or at speed. Faster, tighter
 turns lean farther. For one full roll, tap **←** or **→** at 60 km/h forward
-speed or more. The speeder rights itself after the manoeuvre.
+speed or more. Each press completes one roll.
 
 In chase and cockpit views, move the mouse left or right to steer and up or
 down to pitch. Horizontal steering stiffens at speed. The nose eases to a stop
 at **30° up** or **90° down**. Hold **W** and steer down for a vertical dive.
-Move the mouse up to pull out or stop steering to let the speeder level itself.
+Pausing the mouse holds the dive. After a half roll, steering follows the
+inverted cockpit. To level out, steer back toward the horizon and fly straight
+or brake to a hover with **Ctrl**. Automatic levelling waits through turns,
+climbs and dives.
 **Space** still lifts the speeder vertically from a hover.
 
 The chase camera follows large rolls above about 45° relative bank, then returns

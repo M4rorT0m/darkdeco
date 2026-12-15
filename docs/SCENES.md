@@ -6,7 +6,8 @@ The game has several scenes that share one framework (camera, look, builder, act
 | name | config | what |
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
-| `pier` | `speeder/pier/scene.gd` | Key 1 opens the [test pier](../speeder/README.md#three-car-test-pier) with Velour, Atlas and Speedster. F boards, lands or exits. W launches, E climbs, Q descends, Space brakes, B shows the spinning intakes while held and R restores the three bays. |
+| `lantern` | `lantern/scene.gd` | Key 1 opens [Lantern Quarter](../lantern/README.md), the compact city for layout experiments. G opens the district plan. |
+| `pier` | `speeder/pier/scene.gd` | Key 8 opens the [test pier](../speeder/README.md#three-car-test-pier) with Velour, Atlas and Speedster. F boards, lands or exits. W launches, E climbs, Q descends, Space brakes, B shows the spinning intakes while held and R restores the three bays. |
 | `vale` | `vale/scene.gd` | Vale House under M → MORE. H frames the whole house, Z the archive, X the arrival hall, J the reception terrace and C the penthouse. F6 also works from `vale/vale_house.tscn`. |
 | `casino_exterior` | `casino_exterior/scene.gd` | Standalone casino exterior with an orbit camera under M → MORE. R frames the tower, H and J frame the entrances, C the crown and B the foundation. |
 | `casino_study` | `casino_study/scene.gd` | Full-height casino study with a free camera under M → MORE. H frames the whole building, J the guest entrance, O the service side and C the crown. The empty template remains in `blank/`. |
@@ -70,12 +71,12 @@ scene's main light for the painted two-tone shading.
 After a switch, main.gd moves it to `SPAWNS[spawn]` and sets its `yaw`.
 
 ## Switching
-- Use **M** for the scene menu, **1** for the test pier, **2** for the lineup,
-  **3** for the getaway and **7** for the open world. You can also walk into a
+- Use **M** for the scene menu, **1** for Lantern Quarter, **2** for the lineup,
+  **3** for the getaway, **7** for the open world and **8** for the test pier. You can also walk into a
   portal. The screen fades, `Sim.scene` / `Sim.spawn` change, and main.tscn reloads. `Sim.t` keeps
   running. Without `--scene` the game starts in the open world.
 - The scene menu (`scripts/scene_menu.gd`) shows the registered scenes of `SCENE_KEYS` on top
-  (the test pier, the lineup, the getaway and THE CITY), then one row
+  (Lantern Quarter, the lineup, the getaway, THE CITY and the test pier), then one row
   MORE that unfolds every other scene of `SCENES` with its `TITLE`, a one-line description and a
   quick letter, grouped by `SCENE_GROUPS` / `SCENE_INFO` next to `SCENES` in `scripts/main.gd` (a
   scene missing from `SCENE_INFO` still appears, under "Other"). MORE is folded when the menu

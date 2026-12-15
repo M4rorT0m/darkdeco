@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## The scene overview menu. On top the main scenes, one row each, in main.gd SCENE_KEYS order
-## (test pier, lineup of buildings, getaway and THE CITY), each with its digit;
+## (Lantern Quarter, lineup of buildings, getaway, THE CITY and test pier), each with its digit;
 ## a scene of SCENE_KEYS that is not registered in SCENES is left out. Below them one row MORE
 ## that unfolds every other scene of SCENES, grouped (main.gd SCENE_GROUPS, SCENE_INFO), with its
 ## title (the config's TITLE), a one-line description and a quick letter. MORE is folded when the
@@ -643,8 +643,8 @@ func _run_selftest() -> void:
 	var first: Array = []
 	for i in tg:
 		first.append(String(_rows[i]["name"]))
-	_check(keys == ["pier", "lineup", "getaway", "", "", "", "openworld", "lantern"],
-		"pier, lineup, getaway, city and Lantern Quarter on 1, 2, 3, 7 and 8")
+	_check(keys == ["lantern", "lineup", "getaway", "", "", "", "openworld", "pier"],
+		"Lantern Quarter, lineup, getaway, city and pier on 1, 2, 3, 7 and 8")
 	_check(first == top and not first.is_empty() and bool(_rows[tg]["toggle"]) and (_rows[tg]["title"] as Label).text == "MORE",
 		"top rows %s (the registered SCENE_KEYS; %s not registered here), then MORE" % [str(first),
 		str(keys.filter(func(n): return not scenes.has(n)))])

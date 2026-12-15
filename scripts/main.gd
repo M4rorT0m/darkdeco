@@ -75,7 +75,7 @@ const SCENES := {
 	"gardens_lab": "res://gardens/lab/scene.gd",   ## dev, temporary: technique tests for THE GARDENS (menu, no key)
 	"getaway": "res://getaway/scene.gd",
 }
-const SCENE_KEYS := ["pier", "lineup", "getaway", "", "", "", "openworld", "lantern"]
+const SCENE_KEYS := ["lantern", "lineup", "getaway", "", "", "", "openworld", "pier"]
 ## The scene menu (scripts/scene_menu.gd): its headings, and per scene [group, one-line description].
 ## A scene of SCENES missing here still appears, under "Other", with its config TITLE only.
 const SCENE_GROUPS := [["game", "The game"], ["world", "The open world and its buildings"], ["dev", "Tests and dev"]]

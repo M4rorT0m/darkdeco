@@ -2,7 +2,7 @@
 
 ## Three-car test pier
 
-Press **1** or run `--scene=pier`. The detective starts in front of Atlas.
+Press **8** or run `--scene=pier`. The detective starts in front of Atlas.
 From left to right the bays hold **Velour**, **Atlas** and **Speedster**.
 Press **F** at the nose of a marked bay or beside a door. The other cars
 stay where you parked them. **W** launches straight ahead as the rail lowers.
@@ -10,7 +10,7 @@ stay where you parked them. **W** launches straight ahead as the rail lowers.
 three cars and returns you to the front aisle. **C** and **T** operate the
 Atlas roof and parked doors.
 
-Both the pier (**1**) and the city (**7**) use the original Speedster controls.
+Both the pier (**8**) and the city (**7**) use the original Speedster controls.
 Steer freely with the mouse, including through vertical dives and loops. **W/S**
 give forward and reverse thrust. Hold **A/D** to roll at any speed and **←/→**
 to move sideways. Hold **Space** to brake, then release the controls to hover level.

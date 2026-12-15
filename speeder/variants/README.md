@@ -3,7 +3,7 @@
 Open **M → MORE → Tests and dev → Speeder · Karosserie-Werkstatt** or run
 `--scene=coachwork`. To try Atlas in the [city](../../openworld/speeder/README.md),
 press **7**. You start on foot beside Atlas and the original speeder at MERIDIAN.
-Press **1** for the [test pier](../README.md#three-car-test-pier) with all three cars.
+Press **8** for the [test pier](../README.md#three-car-test-pier) with all three cars.
 Walk to the side of either car and press **F** to board the nearer one.
 **R** resets both cars and returns you to Atlas on foot.
 

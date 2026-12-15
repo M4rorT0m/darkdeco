@@ -113,8 +113,8 @@ func _flight_trace() -> Array:
 	vehicle.dock.set_berthed(false)
 	vehicle._update_visual(0.0)
 	var result: Array = []
-	# Trigger an arrow roll at speed, then hold A under thrust after the
-	# single roll has completed.
+	# Start the roll once forward speed clears 60 km/h, then release during
+	# the manoeuvre and turn under thrust after the wings have levelled.
 	for i in 180:
 		await physics_frame
 		if i in [0, 45]:
@@ -204,7 +204,7 @@ func run() -> void:
 		check(vehicle.state == Vehicle.State.Docked and vehicle.driver.visible,
 			label + ": existing boarding transition returns to seat")
 		var trace: Array = await _flight_trace()
-		check(_same_trace(trace, original_trace), label + ": thrust, mouse, arrow and held rolls reproduce the original flight trace")
+		check(_same_trace(trace, original_trace), label + ": identical thrust, mouse, roll and yaw inputs reproduce the original flight trace")
 		var needle := vehicle.assembly.get_node_or_null(^"Model/SpeedometerNeedle") as Node3D
 		check(needle != null and absf(needle.rotation.x - Vehicle.Cockpit.speedometer_angle(
 			vehicle.maneuver_speed() * 3.6)) < 0.001, label + ": cockpit needle tracks measured flight speed")

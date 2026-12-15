@@ -285,24 +285,19 @@ func _check_ground_departure() -> void:
 
 
 func _check_native_controls() -> void:
-	var start := Vector3(0, Plan.top_y() + 1000.0, 0)
-	for code in [KEY_A, KEY_D]:
+	for code in [KEY_Q, KEY_E]:
 		vehicle.reset_at_dock()
 		await key(KEY_F, true)
 		await key(KEY_F, false)
-		var label := OS.get_keycode_string(code)
-		var direction := -1.0 if code == KEY_A else 1.0
+		var yaw: float = vehicle.heading
+		var direction := 1.0 if code == KEY_Q else -1.0
 		await hold_key(code, 30)
-		check(vehicle.state == Vehicle.State.Docked and vehicle._route.is_empty(),
-			label + " alone leaves the car parked")
-		_place_flight(start, 0.0)
-		await hold_key(code, 60)
-		var up: Vector3 = vehicle.cockpit_transform().basis.y
-		check(up.x * direction > .1 and up.y > .5 and absf(vehicle.heading) < .001
-			and vehicle.velocity.length() < .01, label + " banks in a hover without yaw or drift")
-		await tick(120)
-		check(vehicle.cockpit_transform().basis.y.y > .999, label + " release levels the hovering body")
+		check(vehicle.state == Vehicle.State.Flight and vehicle._route.is_empty(),
+			"yaw alone starts free flight from ground parking")
+		check(wrapf(vehicle.heading - yaw, -PI, PI) * direction > deg_to_rad(2.0)
+			and vehicle.velocity.length() < .01, OS.get_keycode_string(code) + " turns in place without climbing")
 
+	var start := Vector3(0, Plan.top_y() + 1000.0, 0)
 	for cockpit in [false, true]:
 		_place_flight(start, 0.0)
 		if cockpit:
@@ -322,9 +317,9 @@ func _check_native_controls() -> void:
 				"captured mouse steers %s in %s" % [direction, "cockpit" if cockpit else "chase"])
 	await key(KEY_V, true)
 	await key(KEY_V, false)
-	for code in [KEY_Q, KEY_E]:
+	for code in [KEY_A, KEY_D]:
 		_place_flight(start, 0.0)
-		var direction := 1.0 if code == KEY_E else -1.0
+		var direction := 1.0 if code == KEY_D else -1.0
 		await hold_key(code, 30)
 		var delta_pos := vehicle.global_position - start
 		check(delta_pos.x * direction > .5 and Vector2(delta_pos.y, delta_pos.z).length() < .02
@@ -348,9 +343,7 @@ func _settle_route() -> void:
 
 
 func _check_full_roll() -> void:
-	# Four manoeuvres at maximum speed travel beyond the city grid. Leave
-	# clearance above the outlying towers as well as the playable layers.
-	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+	_place_flight(Vector3(0, Plan.top_y() + 100.0, 0), 0.0)
 	await physics_frame
 	vehicle.adjust_speed_limit(100.0)
 	vehicle.velocity = Vector3(0, 0, -Vehicle.MAX_SPEED)
@@ -358,7 +351,7 @@ func _check_full_roll() -> void:
 	var seated_transform: Transform3D = vehicle.driver.transform
 	var start := vehicle.global_position
 	await key(KEY_W, true)
-	var roll_keys := [KEY_RIGHT, KEY_LEFT, KEY_A, KEY_D] if vehicle.upright_flight() else [KEY_D, KEY_A]
+	var roll_keys := [KEY_RIGHT, KEY_LEFT] if vehicle.upright_flight() else [KEY_D, KEY_A]
 	for code in roll_keys:
 		if not vehicle.upright_flight():
 			vehicle.roll.reset()
@@ -373,14 +366,7 @@ func _check_full_roll() -> void:
 			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
 			min_up = minf(min_up, vehicle.cockpit_transform().basis.y.y)
 		await key(code, false)
-		if vehicle.upright_flight() and code in [KEY_A, KEY_D]:
-			check(vehicle.maneuver_speed() > Vehicle.MAX_SPEED - 0.5, "continuous roll preserves forward speed")
-			check(turned * direction > TAU * 2.0 and min_up < -.98 and absf(vehicle.heading) < .001,
-				OS.get_keycode_string(code) + " rolls continuously around the nose axis at speed")
-			await tick(150, Vector3.BACK)
-			check(vehicle.cockpit_transform().basis.y.y > .999 and absf(vehicle.roll.rate) < .01,
-				"releasing " + OS.get_keycode_string(code) + " restores upright flight")
-		elif vehicle.upright_flight():
+		if vehicle.upright_flight():
 			check(absf(turned * direction - TAU) < .01 and min_up < -.98,
 				"one complete roll per held " + OS.get_keycode_string(code))
 			check(vehicle.cockpit_transform().basis.y.y > .999, "holding the roll key still finishes upright")

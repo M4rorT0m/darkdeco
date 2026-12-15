@@ -29,10 +29,10 @@ func check(ok: bool, label: String) -> void:
 		print("PASS: ", label)
 
 
-func tick(frames: int, command := Vector3.ZERO, brake := false, roll_input := 0.0, bank_input := 0.0) -> void:
+func tick(frames: int, command := Vector3.ZERO, brake := false, roll_input := 0.0, yaw_input := 0.0) -> void:
 	for i in frames:
 		await physics_frame
-		vehicle.advance(DT, command, brake, roll_input, bank_input)
+		vehicle.advance(DT, command, brake, roll_input, yaw_input)
 
 
 func run() -> void:
@@ -62,7 +62,7 @@ func run() -> void:
 	check(vehicle.pilot.walker.collision_mask == 5, "MERIDIAN retains its authored walking navigation")
 	await _check_direct_start(Vector3(0, 1, 0), "Up climb")
 	await _check_direct_start(Vector3(0, 0, 1), "W forward")
-	await _check_direct_start(Vector3.RIGHT, "E strafe")
+	await _check_direct_start(Vector3.RIGHT, "D strafe")
 	await _check_strafe_recovery()
 	await _check_city_roll_recovery()
 	await _check_city_maneuvers()
@@ -200,7 +200,7 @@ func _check_city_maneuvers() -> void:
 	check(_combined().y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
 		"released city pitch maneuver restores upright body and camera under thrust")
 
-	# Only mouse steering should turn the nose through a heading wrap.
+	# Pass the reversed course and keep holding each key for a full circle.
 	for side: float in [-1.0, 1.0]:
 		var start := Vector3(0, Plan.top_y() + 1000.0, 0)
 		_place_flight(start, 0.0)
@@ -211,8 +211,7 @@ func _check_city_maneuvers() -> void:
 		var halfway := false
 		for i in 900:
 			var before: float = vehicle.heading
-			vehicle.steer_mouse(Vector2(100.0 * side, 0.0))
-			await tick(1, Vector3.BACK)
+			await tick(1, Vector3(0, 0, 1), false, 0.0, side)
 			arc -= side * wrapf(vehicle.heading - before, -PI, PI)
 			lowest_up = minf(lowest_up, _combined().y.y)
 			if not halfway and arc >= PI:
@@ -224,27 +223,12 @@ func _check_city_maneuvers() -> void:
 		check(arc >= TAU and lowest_up > 0.0 and lowest_up < .999,
 			"powered city yaw banks through a full circle without inverting")
 		check(absf(vehicle.global_position.y - start.y) < .1, "city yaw holds altitude")
-		var target: Vector3 = -vehicle.aim_basis().z
-		await tick(240, Vector3.BACK)
+		await tick(240, Vector3(0, 0, 1))
 		rig._update_view(DT)
-		check(vehicle.velocity.normalized().dot(target) > .999 and (-_combined().z).dot(target) > .999,
-			"after a full turn the nose and thrust settle on the last mouse target")
+		check(vehicle.velocity.normalized().dot(Vector3.FORWARD) > .97 and (-_combined().z).dot(Vector3.FORWARD) > .97,
+			"yaw release after a full turn retains the original course under thrust")
 		check(_combined().y.y > .999 and rig.camera.global_basis.y.y > .999,
 			"city yaw release levels the body and chase camera")
-		# Roll on that same nonzero heading. The visible roof should invert,
-		# with no change in direction even as the roll passes through ±PI.
-		var course: float = vehicle.heading
-		var rolled := 0.0
-		for i in 180:
-			var before := _combined()
-			await tick(1, Vector3.BACK, false, 0.0, side)
-			rolled -= side * before.y.signed_angle_to(_combined().y, before.z)
-			if rolled >= PI:
-				break
-		check(rolled >= PI and _combined().y.y < -.99, "city manual roll reaches inverted flight")
-		await tick(180, Vector3.BACK)
-		check(_combined().y.y > .999 and absf(wrapf(vehicle.heading - course, -PI, PI)) < .001,
-			"manual roll release recovers upright on the mouse-selected heading")
 
 
 func _place_flight(at: Vector3, yaw: float) -> void:

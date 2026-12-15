@@ -186,14 +186,14 @@ func _physics_process(delta: float) -> void:
 		return
 	var command := Vector3.ZERO  # strafe, vertical, forward
 	var roll_input := 0.0
-	var bank_input := 0.0
+	var yaw_input := 0.0
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var brake := not captured
 	if captured:
 		command.z = _axis(KEY_W, KEY_S)
 		if upright_flight():
-			command.x = _axis(KEY_E, KEY_Q)
-			bank_input = _axis(KEY_D, KEY_A)
+			command.x = _axis(KEY_D, KEY_A)
+			yaw_input = _axis(KEY_E, KEY_Q)
 			var climb := Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_UP)
 			var descend := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_DOWN)
 			command.y = float(climb) - float(descend)
@@ -207,7 +207,7 @@ func _physics_process(delta: float) -> void:
 	if not Input.is_physical_key_pressed(KEY_SPACE):
 		_space_held = false
 		_space_armed = true
-	advance(delta, command, brake, roll_input, bank_input)
+	advance(delta, command, brake, roll_input, yaw_input)
 
 
 func _axis(positive: Key, negative: Key) -> float:
@@ -215,11 +215,11 @@ func _axis(positive: Key, negative: Key) -> float:
 
 
 ## Explicit command input keeps physics independent of keyboard layout and test frame rate.
-func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, bank_input := 0.0) -> void:
+func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_input := 0.0) -> void:
 	_notice_time = maxf(0.0, _notice_time - delta)
 	match state:
 		State.Flight:
-			_fly(delta, command, brake, roll_input, bank_input)
+			_fly(delta, command, brake, roll_input, yaw_input)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
 			velocity = Vector3.ZERO
@@ -270,7 +270,7 @@ func hover_leveling() -> float:
 	return minf(_hover_level_strength, hover_stability())
 
 
-func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, _bank_input := 0.0) -> void:
+func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, _yaw_input := 0.0) -> void:
 	if not _flight_ready:
 		_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 		_flight_ready = true
@@ -531,7 +531,7 @@ func docking_obstacle() -> String:
 	if absf(offset.y) > 0.7:
 		return "Auf Höhe der Anlegestelle gehen · Leertaste / Shift" if upright_flight() else "Auf Höhe der Anlegestelle gehen · Q / E"
 	if absf(offset.z) > 0.65:
-		return "Seitlich ausrichten · Q / E" if upright_flight() else "Seitlich ausrichten · Pfeiltasten ← / →"
+		return "Seitlich ausrichten · A / D" if upright_flight() else "Seitlich ausrichten · Pfeiltasten ← / →"
 	if absf(wrapf(heading - PI / 2.0, -PI, PI)) > deg_to_rad(25.0):
 		return "Nase in Pfeilrichtung drehen"
 	if velocity.length() > DOCK_SPEED:

@@ -54,9 +54,8 @@ Undocking with open doors closes them before the berth gate rises. If a door
 is moving, F waits for the swing to finish before placing the walker on the deck.
 
 In flight the [shared speeder controls](../README.md#playtest-controls) take over.
-**W/S** flies forward / backward and **Q/E** strafes. Hold **A** or **D** to
-bank left or right. From 60 km/h forward, hold for continuous rolls. Release
-to level out. Use **Space** or **↑** to
+**W/S** flies forward / backward and **A/D** strafes. Hold **Q** or **E** to turn
+smoothly through 360° and beyond, even in a hover. Use **Space** or **↑** to
 climb and **Shift** or **↓** to descend. Tap **←/→** at 60 km/h forward speed or
 more for one roll. The body rocks gently after a sideways move, banks into turns
 and levels itself after manoeuvres.

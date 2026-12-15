@@ -112,8 +112,8 @@ func walk_camera_scale() -> float:
 	return lerpf(2.0, 1.0, smoothstep(0.5, 6.8, aisle))
 
 
-func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, bank_input := 0.0) -> void:
-	super.advance(delta, command, brake, roll_input, bank_input)
+func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_input := 0.0) -> void:
+	super.advance(delta, command, brake, roll_input, yaw_input)
 	# Retract the front rail for low departures. Restore the protected edge
 	# once the entire craft clears it or climbs above the railing.
 	var p := global_position

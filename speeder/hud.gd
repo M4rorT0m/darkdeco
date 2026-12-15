@@ -4,7 +4,7 @@ extends CanvasLayer
 const INK := Color("#c5d0cf")
 const MUTED := Color("#8da6ad")
 const AMBER := Color("#f6c27a")
-const FLIGHT_KEYS := "W/S vor / zurück · Q/E seitlich · Maus lenken · Leertaste/↑ hoch\nShift/↓ runter · A/D neigen, ab 60 km/h rollen · ←/→ Einzelrolle\nCtrl bremsen"
+const FLIGHT_KEYS := "W/S vor / zurück · A/D seitlich · Q/E drehen · Maus lenken\nLeertaste/↑ hoch · Shift/↓ runter · ←/→ Rolle ab 60 km/h vorwärts\nCtrl bremsen"
 const CLASSIC_KEYS := "W/S vor / zurück · A/D rollen · Maus lenken\n←/→ seitlich · Q/E sinken / steigen\nLeertaste bremsen"
 const VIEW_KEYS := " · F anlegen · Mausrad Limit · Rechtsklick Umsicht\nV %s · L Licht · R Start · Tab Maus lösen · F3 Hilfe · M Menü"
 var _status: Label

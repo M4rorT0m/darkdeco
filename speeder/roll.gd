@@ -1,5 +1,6 @@
 extends RefCounted
-## Shared axial angle and angular rate for both flight profiles.
+## Shared axial angle and rate. Only --classic-flight uses step() for continuous
+## A/D rotation. The standard controller in roadster.gd drives one roll per press.
 
 const MAX_RATE := 95.0 * PI / 180.0
 const RESPONSE := 5.0
@@ -16,13 +17,10 @@ func reset(p_angle := 0.0) -> void:
 
 
 func step(delta: float, input_axis: float, brake := false, authority := 1.0) -> float:
-	var target := 0.0 if brake else -clampf(input_axis, -1.0, 1.0) * MAX_RATE * authority
-	return track_rate(delta, target, BRAKE_RESPONSE if brake else RESPONSE)
-
-
-func track_rate(delta: float, target: float, response: float) -> float:
 	if delta <= 0.0:
 		return angle
+	var target := 0.0 if brake else -clampf(input_axis, -1.0, 1.0) * MAX_RATE * authority
+	var response := BRAKE_RESPONSE if brake else RESPONSE
 	var decay := exp(-response * delta)
 	# Integrate the exponential rate response exactly, keeping turn distance the
 	# same at different frame rates, including when a frame crosses +/- PI.

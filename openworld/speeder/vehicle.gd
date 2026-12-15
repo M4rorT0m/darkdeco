@@ -198,7 +198,7 @@ func _closing_doors() -> bool:
 	atlas.doors_open = false
 	return atlas.door_amount > 0.0
 
-func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, bank_input := 0.0) -> void:
+func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_input := 0.0) -> void:
 	_notice_time = maxf(0.0, _notice_time - delta)
 	if atlas:
 		atlas.advance(delta)
@@ -212,16 +212,16 @@ func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, ban
 	match state:
 		State.Flight:
 			_rise_left = maxf(0.0, _rise_left - delta)
-			_fly(delta, command, brake, roll_input, bank_input)
+			_fly(delta, command, brake, roll_input, yaw_input)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
-			var moving := command.length_squared() > 0.0
+			var moving := command.length_squared() > 0.0 or not is_zero_approx(yaw_input)
 			if state == State.Docked and is_ground_parked() and not brake and moving:
 				if _closing_doors():
 					_update_visual(delta)
 					return
 				_start_ground_flight()
-				_fly(delta, command, false, roll_input, bank_input)
+				_fly(delta, command, false, roll_input, yaw_input)
 				_update_visual(delta)
 				return
 			velocity = Vector3.ZERO

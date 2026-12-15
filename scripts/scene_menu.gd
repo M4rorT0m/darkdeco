@@ -643,7 +643,8 @@ func _run_selftest() -> void:
 	var first: Array = []
 	for i in tg:
 		first.append(String(_rows[i]["name"]))
-	_check(keys == ["pier", "lineup", "getaway", "", "", "", "openworld"], "pier, lineup, getaway and city on 1, 2, 3 and 7")
+	_check(keys == ["pier", "lineup", "getaway", "", "", "", "openworld", "lantern"],
+		"pier, lineup, getaway, city and Lantern Quarter on 1, 2, 3, 7 and 8")
 	_check(first == top and not first.is_empty() and bool(_rows[tg]["toggle"]) and (_rows[tg]["title"] as Label).text == "MORE",
 		"top rows %s (the registered SCENE_KEYS; %s not registered here), then MORE" % [str(first),
 		str(keys.filter(func(n): return not scenes.has(n)))])

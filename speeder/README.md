@@ -7,7 +7,7 @@ From left to right the bays hold **Velour**, **Atlas** and **Speedster**.
 Press **F** at the nose of a marked bay or beside a door. The other cars
 stay where you parked them. **W** launches straight ahead as the rail lowers.
 **E** climbs, **Q** descends, **Space** brakes and **F** lands or exits. **R** restores all
-three cars and returns you to the front aisle. **C** and **T** operate the
+cars and returns you to the front aisle. **C** and **T** operate the
 Atlas roof and parked doors.
 
 Both the pier (**8**) and the city (**7**) use the original Speedster controls.
@@ -18,13 +18,19 @@ Use the wheel to set the speed limit and **V** to switch views.
 
 ![Velour, Atlas and Speedster at Teststeg 01](pier/reference/teststeg.png)
 
-Hold **B** on the pier or in flight to face the intakes. Release to return to
-the selected camera. All three models use the same paired rotor animation
+On foot, press **P** to rebuild the pier with **all 13 cars**, or start
+with `--scene=pier --pier-fleet`. The two wings add five cars each.
+Walk along the front aisle under the names, then press **F** to board.
+Press **P** again on foot for the three original bays. Changing layouts
+resets the cars and the detective. See the [model guide](variants/README.md#ten-new-bodies).
+
+Hold **B** on the pier or in flight to face the nose. Release to return to
+the selected camera. All models use the same paired rotor animation
 across scenes. Each pair starts at boarding, turns in opposite directions and
 coasts to a stop on exit. Measured speed drives the blades from 7.2 rpm at
 idle to 56.4 rpm at 350 km/h. Changing the speed limit alone leaves idle
 unchanged. Run `--script res://speeder/pier/check.gd -- --scene=pier --no-hud`
-to check vehicle exchange, takeoff, rotor response, parking and reset.
+to check vehicle exchange, takeoff, rotor response, parking and reset. Add `--pier-fleet` to test the full row, guard rails and layout switch.
 
 ![Original Speedster controls during takeoff](pier/reference/classic_controls.png)
 
@@ -32,7 +38,7 @@ to check vehicle exchange, takeoff, rotor response, parking and reset.
 
 Open the single-car trial with **M → MORE → Tests and dev → Speeder · Flugtest** or `--scene=speeder`.
 Choose **Speeder · Karosserie-Werkstatt** in the same section or use `--scene=coachwork`
-to inspect and fly Atlas, Velour and the original in the [body workshop](variants/README.md).
+to inspect and fly each of the 13 models in the [body workshop](variants/README.md).
 **7** starts you on foot beside Atlas and the original speeder on the MERIDIAN
 forecourt. Walk to the side of either car and press **F** to fly it.
 See [open-world controls](../openworld/speeder/README.md).

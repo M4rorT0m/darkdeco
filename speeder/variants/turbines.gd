@@ -56,22 +56,55 @@ const REAR_VELOUR := [
 static func build(world, geometry: Node3D, tourer: bool) -> void:
 	var wing := ATLAS if tourer else VELOUR
 	var aft := REAR_ATLAS if tourer else REAR_VELOUR
-	Rotors.new().setup(world, geometry, Vector3(-4.064, HUB_Y, AXIS), _fan, 0.0)
+	var lamp := Vector3(0.238, 1.04, 1.445) if tourer else Vector3(0.201, 1.07, 1.371)
+	_assemble(world, geometry, geometry, wing, FORE, aft, tourer, 4.12 if tourer else 2.10, lamp)
+
+
+## Work from the intake lip. The spinner, blades and rolled rim retain their
+## full depth even on the shortest cars. Only reshape the panel stations.
+static func fit(world, geometry: Node3D, front: float, tail: float, dark: bool, lamp: Vector3) -> void:
+	var cradle := Node3D.new()
+	cradle.name = "RunningGear"
+	geometry.add_child(cradle)
+	cradle.position.x = front - MOUTH
+	var wing := ATLAS if dark else VELOUR
+	var aft := REAR_ATLAS if dark else REAR_VELOUR
+	var end: float = aft[-1].x + 0.065
+	var offset := cradle.position.x
+	var curves := []
+	for source: Array in [wing, FORE, aft]:
+		var adjusted := []
+		for s: Vector4 in source:
+			if s.x > -3.64 and s.x < 0.0:
+				s.x = remap(s.x, -3.64, 0.0, -3.64, -offset)
+			elif s.x >= 0.0:
+				s.x = s.x * tail / end - offset
+			adjusted.append(s)
+		curves.append(adjusted)
+	_assemble(world, geometry, cradle, curves[0], curves[1], curves[2], dark,
+		minf(4.12 if dark else 2.10, tail - 0.45) - offset, lamp)
+
+
+static func _assemble(world, geometry, cradle, wing: Array, fore: Array, aft: Array,
+		tourer: bool, cabin_end: float, lamp: Vector3) -> void:
+	var hub := Vector3(-4.064 + cradle.position.x, HUB_Y, AXIS)
+	Rotors.new().setup(world, geometry, hub, _fan, 0.0)
 	for side: float in [-1.0, 1.0]:
-		var cover = world.new_builder(geometry, "swept_wing")
+		var cover = world.new_builder(cradle, "swept_wing")
 		cover.light = 0.0
 		cover.fog = 0.0
 		_wing(cover, wing, side, tourer)
-		_lamp(cover, side, tourer)
+		if lamp.x > 0.0:
+			_lamp(cover, side, tourer, lamp)
 		cover.commit()
 		for rear: bool in [false, true]:
 			var node := Node3D.new()
 			node.name = "%sTurbine%s" % ["Rear" if rear else "Front", "Right" if side > 0 else "Left"]
-			geometry.add_child(node)
+			cradle.add_child(node)
 			var b = world.new_builder(node, "aero_engine")
 			b.light = 0.0
 			b.fog = 0.0
-			_housing(b, wing, aft if rear else FORE, side, rear, 4.12 if tourer else 2.10)
+			_housing(b, wing, aft if rear else fore, side, rear, cabin_end)
 			b.commit()
 
 
@@ -285,10 +318,10 @@ static func _join(b, a: PackedVector3Array, c: PackedVector3Array, shade) -> voi
 		b.quad(a[i], c[i], c[k], a[k], shade, n)
 
 
-static func _lamp(b, side: float, tourer: bool) -> void:
-	var z := side * (1.04 if tourer else 1.07)
-	var h := 1.445 if tourer else 1.371
-	var r := 0.238 if tourer else 0.201
+static func _lamp(b, side: float, tourer: bool, lamp: Vector3) -> void:
+	var z := side * lamp.y
+	var h := lamp.z
+	var r := lamp.x
 	var x := -3.69 if tourer else -3.66
 	# A teardrop bucket is bedded in the wing. A thin stepped bezel catches
 	# the amber edge light around the convex lens.

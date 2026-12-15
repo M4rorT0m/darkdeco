@@ -12,6 +12,21 @@ Start at MERIDIAN. Walk into Café Lune, turn toward the illuminated COURIER mar
 
 The three level spans are each 19 m long. One crossing takes about 9.7 s at the quarter's walking speed of 1.95 m/s, or 4.5 s at 4.2 m/s running, excluding acceleration. The two main courts measure 41 × 18 m and 40 × 12 m. The detective, street furniture, café and cars stay at their native scale.
 
+## Look between the towers
+
+On the main bridge, look left past the casino or turn right toward VALMONT. Both views now reach the lower skyline beyond the second row. The entrances and bridge ends stay fixed. The following widths are measured across the main facades, excluding projecting trim, roofs and foundations.
+
+| Landmark | First test | Revised |
+|---|---:|---:|
+| Casino, east face | 60 m | 37 m |
+| VALMONT, podium | 52 m | 35 m |
+| THE COURIER, lower offices | 52.8 m | 33 m |
+| MERIDIAN, arcade | 58.5 m | 45 m |
+
+[`frontage.gd`](frontage.gd) collects the glass spans and protects the entrance openings before narrowing the intervening wall sections. The two rows of windows at MERIDIAN have separate spacing. The roof lettering and ticker at THE COURIER each move as a unit. The collision meshes use the finished geometry.
+
+![Looking from Café Lune past the casino toward the skyline](reference/vista.png)
+
 ## Fly
 
 Press **F** beside either car. Hold **E** to rise clear of the street, then use **W** and the mouse to fly. **Q** lowers the car, **Space** brakes and **F** lands on a suitable surface. When parked, press **F** to exit. **R** restores both cars and the detective at the café. The [city flight controls](../openworld/speeder/README.md) apply here too.
@@ -24,4 +39,4 @@ This is an exterior scale study. Four frontages connect on foot. The other six b
 
 ## Check
 
-On macOS run `"$GODOT" --path . --position -2500,-2500 --script res://lantern/check.gd -- --no-hud` from the project root. This checks the walking circuit, railings on the direct bridge, both launches, clearance above and below the quarter, an unregistered landing and reset. The landing test places the Atlas on final approach. Run the menu self-test in normal game mode with `-- --scene=lantern --menu-selftest` so the walking camera captures the mouse. On Windows follow the repository's hidden-desktop instructions.
+On macOS run `"$GODOT" --path . --position -2500,-2500 --script res://lantern/check.gd -- --no-hud` from the project root. This checks the walking circuit, bridge and arcade barriers, 100 m sightlines from both crossings, both launches, diagonal clearance past MERIDIAN, clearance above and below the quarter, an unregistered landing and reset. The landing test places the Atlas on final approach. Run the menu self-test in normal game mode with `-- --scene=lantern --menu-selftest` so the walking camera captures the mouse. On Windows follow the repository's hidden-desktop instructions.

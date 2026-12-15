@@ -5,6 +5,8 @@ extends SceneTree
 
 const Sim = preload("res://scripts/sim.gd")
 const Vehicle = preload("res://speeder/actors/vehicle.gd")
+const Skyline = preload("res://lantern/skyline.gd")
+const Promenade = preload("res://lantern/promenade.gd")
 const DT := 1.0 / 60.0
 const HOME := Vector3(-3.16, 0, 10.6)
 const BRIDGE := Vector3(-6.5, 0, -9.5)
@@ -54,6 +56,8 @@ func run() -> void:
 		walker.set_physics_process(false)
 		check(walker.global_position.distance_to(HOME) < 0.1, "boarding point at home")
 		check(walker.rig.global_basis.get_scale().is_equal_approx(Vector3.ONE), "full-size detective")
+		check_views()
+		check_arcade()
 		var complete := true
 		for p: Vector3 in ROUTE:
 			var reached := await walk_to(p)
@@ -72,6 +76,38 @@ func run() -> void:
 	main.queue_free()
 	await process_frame
 	quit(0 if failures == 0 else 1)
+
+
+func check_views() -> void:
+	# Include the street fixtures as well as the buildings. A quarter turn's
+	# worth of long views should survive on both crossings, in total.
+	var space := walker.get_world_3d().direct_space_state
+	for stand: Vector3 in [BRIDGE, Vector3(16, Promenade.HEIGHT, BRIDGE.z)]:
+		var eye := stand + Vector3.UP * 1.65
+		var clear := 0
+		for i in 360:
+			var ray := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(i)) * 100.0
+			var query := PhysicsRayQueryParameters3D.create(eye, eye + ray, Skyline.FLIGHT)
+			if space.intersect_ray(query).is_empty():
+				clear += 1
+		print("[lantern] 100 m views at ", stand, ": ", clear, "/360")
+		check(clear >= 90, "open skyline at " + str(stand))
+
+
+func check_arcade() -> void:
+	for side: float in [-1.0, 1.0]:
+		var edge := side * Promenade.ARCADE_HW
+		var z := (Promenade.SOUTH.end.y + Promenade.ARCADE_BACK) * 0.5
+		var probe := Transform3D(Basis.IDENTITY, Vector3(edge - side, 0.06, z))
+		check(walker.test_move(probe, Vector3.DOWN * 0.2), "arcade floor " + str(side))
+		check(walker.test_move(probe, Vector3.RIGHT * side * 2.0), "arcade rail " + str(side))
+
+
+func check_diagonals() -> void:
+	for side: float in [-1.0, 1.0]:
+		var motion := Vector3(side * 140, 0, 88)
+		var start := Transform3D(Basis.looking_at(motion), Vector3(0, 9, BRIDGE.z))
+		check(not vehicle.test_move(start, motion), vehicle.model_name + " past MERIDIAN " + str(side))
 
 
 func walk_to(goal: Vector3) -> bool:
@@ -110,6 +146,7 @@ func flight() -> void:
 		vehicle.advance(DT, Vector3(0, 0, 1), false)
 	var travel := vehicle.global_position - above
 	check(vehicle.is_flying() and Vector2(travel.x, travel.z).length() > 1.0, "free forward flight")
+	check_diagonals()
 	# Sweep the complete Atlas hull. A short deck must still leave usable air
 	# between the bridges, above the quarter and around both landmark towers.
 	var centre := Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0, 9, -9.5))
@@ -149,5 +186,6 @@ func flight() -> void:
 	print("[lantern] vertical travel, Atlas ", above.y - start.y, " m, Speedster ",
 		vehicle.global_position.y - speedster_start.y, " m")
 	check(vehicle.is_flying() and vehicle.global_position.y > speedster_start.y + 1.0, "take off in Speedster")
+	check_diagonals()
 	vehicle.reset_at_dock()
 	check(vehicle.is_walking() and vehicle.driving_atlas, "restore both cars")

@@ -1,7 +1,9 @@
 extends "res://speeder/actors/roadster.gd"
 ## A different body around the exact same controller, controls, cockpit and detective.
 const Session = preload("res://speeder/variants/session.gd")
+const Coach = preload("res://speeder/variants/coach.gd")
 const Cabriolet = preload("res://speeder/variants/cabriolet.gd")
+const ATLAS_DECK_GAP := 0.10
 var variant_index := 0
 var atlas: Cabriolet
 var _undock_pending := false
@@ -14,7 +16,9 @@ func setup(world, opts: Dictionary) -> void:
 	variant_index = Session.selected
 	super.setup(world, local_opts)
 	if is_instance_valid(assembly) and variant_index != 2:
-		var envelope := model_envelope()
+		var envelope := measure_envelope(assembly)
+		if inspection and (atlas or variant_index >= 3):
+			position.y = ATLAS_DECK_GAP - envelope.z
 		if is_instance_valid(hull_shape):
 			var cylinder := hull_shape.shape as CylinderShape3D
 			cylinder.height = envelope.x
@@ -36,8 +40,11 @@ func _build_model(world, geometry: Node3D) -> void:
 	if variant_index == 2:
 		super._build_model(world, geometry)
 		return
-	var body_script = load("res://speeder/variants/%s.gd" % Session.IDS[variant_index])
-	rear_lights = body_script.build(world, geometry)
+	var id: String = Session.IDS[variant_index]
+	if variant_index >= 3:
+		rear_lights = Coach.new(id).build(world, geometry)
+	else:
+		rear_lights = load("res://speeder/variants/%s.gd" % id).build(world, geometry)
 	if variant_index == 0:
 		atlas = Cabriolet.new()
 		atlas.setup(world, geometry)
@@ -141,19 +148,29 @@ func prompt_text() -> String:
 	return super.prompt_text()
 
 
-## Fit a roll-safe cylinder to actual scaled vertices, keeping the proven pivot.
 func model_envelope() -> Vector2:
+	var measured := measure_envelope(assembly)
+	return Vector2(measured.x, measured.y)
+
+
+## Length and radius about the flight pivot, plus the lowest vertex relative
+## to the model origin for boarding with the suspension lowered.
+static func measure_envelope(root: Node3D, frame: Node3D = null) -> Vector3:
 	var half_length := 0.0
 	var radius := 0.0
-	for child in assembly.find_children("*", "MeshInstance3D", true, false):
+	var keel := INF
+	# A parked car's shadow and deck offset are outside the scaled model.
+	var inverse := (frame if frame else root).global_transform.affine_inverse()
+	for child in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := child as MeshInstance3D
 		if mesh_node.mesh == null:
 			continue
-		var relative := assembly.global_transform.affine_inverse() * mesh_node.global_transform
+		var relative := inverse * mesh_node.global_transform
 		for surface in mesh_node.mesh.get_surface_count():
 			var arrays := mesh_node.mesh.surface_get_arrays(surface)
 			for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
 				var p := relative * vertex - BODY_PIVOT
 				half_length = maxf(half_length, absf(p.x))
 				radius = maxf(radius, Vector2(p.y, p.z).length())
-	return Vector2((half_length + 0.06) * 2.0, radius + 0.06)
+				keel = minf(keel, p.y + BODY_PIVOT.y)
+	return Vector3((half_length + 0.06) * 2.0, radius + 0.06, keel)

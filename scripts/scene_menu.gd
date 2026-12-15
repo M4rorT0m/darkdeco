@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## The scene overview menu. On top the main scenes, one row each, in main.gd SCENE_KEYS order
-## (the open world as THE CITY, the lineup of all buildings, the getaway), each with its digit;
+## (Lantern Quarter, lineup of buildings, getaway, THE CITY and test pier), each with its digit;
 ## a scene of SCENE_KEYS that is not registered in SCENES is left out. Below them one row MORE
 ## that unfolds every other scene of SCENES, grouped (main.gd SCENE_GROUPS, SCENE_INFO), with its
 ## title (the config's TITLE), a one-line description and a quick letter. MORE is folded when the
@@ -618,6 +618,10 @@ func _run_selftest() -> void:
 	_main.set("switch_log", reqs)   # main.gd: record switch requests instead of switching
 	var was_shot := Sim.shot_mode
 	Sim.shot_mode = false          # the walker and the fly camera react to input from here on
+	# Shot mode skips mouse capture, but the on-foot pilot requires it for movement.
+	var saved_mouse_mode := Input.mouse_mode
+	if was_shot and get_tree().has_group("speeder_vehicle"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var pl := get_tree().get_first_node_in_group("player")
 	if pl != null and "_active" in pl:
 		pl.set("_active", true)
@@ -643,7 +647,8 @@ func _run_selftest() -> void:
 	var first: Array = []
 	for i in tg:
 		first.append(String(_rows[i]["name"]))
-	_check(keys == ["openworld", "lineup", "getaway"], "SCENE_KEYS is openworld, lineup, getaway (digits 1 2 3): %s" % str(keys))
+	_check(keys == ["lantern", "lineup", "getaway", "", "", "", "openworld", "pier"],
+		"Lantern Quarter, lineup, getaway, city and pier on 1, 2, 3, 7 and 8")
 	_check(first == top and not first.is_empty() and bool(_rows[tg]["toggle"]) and (_rows[tg]["title"] as Label).text == "MORE",
 		"top rows %s (the registered SCENE_KEYS; %s not registered here), then MORE" % [str(first),
 		str(keys.filter(func(n): return not scenes.has(n)))])
@@ -714,12 +719,13 @@ func _run_selftest() -> void:
 	_check((p1[0] as Vector3).is_equal_approx(p0[0]), "walker did not move while open (W held 0.6 s)")
 	_check((p1[1] as Transform3D).is_equal_approx(p0[1]), "camera did not move or turn while open (W + Shift held, mouse moved)")
 
-	# digit keys while open: 4 to 9 have no row; a top row's digit switches through the menu, once
+	# Unbound digits are ignored. A top row's digit switches through the menu once.
 	reqs.clear()
-	for d in range(3, 9):
-		_tap(KEY_1 + d)
+	for d in 9:
+		if d >= keys.size() or not scenes.has(keys[d]):
+			_tap(KEY_1 + d)
 	await _frames(1)
-	_check(reqs.is_empty() and is_open, "4 to 9 do nothing while open (requests: %s)" % str(reqs))
+	_check(reqs.is_empty() and is_open, "unbound digits do nothing while open (requests: %s)" % str(reqs))
 	var other: String = top[0] if top[0] != Sim.scene else (top[1] if top.size() > 1 else "")
 	if other != "":
 		reqs.clear()
@@ -791,7 +797,7 @@ func _run_selftest() -> void:
 	await _frames(1)
 	_check(reqs.is_empty() and not is_open and not get_tree().paused, "Space on the current scene only closes the menu")
 
-	# closed: 1 2 3 switch to the registered top scenes (main.gd), 4 to 9 do nothing
+	# Closed: only the registered top scenes have digit shortcuts.
 	var bad: Array = []
 	for d in 9:
 		reqs.clear()
@@ -802,7 +808,7 @@ func _run_selftest() -> void:
 			wanted = [keys[d]]
 		if reqs != wanted:
 			bad.append("%d: %s (wanted %s)" % [d + 1, str(reqs), str(wanted)])
-	_check(bad.is_empty(), "closed: digits 1-3 switch to the registered %s, 4-9 nothing %s" % [str(top), str(bad)])
+	_check(bad.is_empty(), "closed: digits switch only to the registered %s %s" % [str(top), str(bad)])
 
 	# the control: with the menu closed the same held key does move things
 	var q0 := _probe()
@@ -817,6 +823,7 @@ func _run_selftest() -> void:
 	print("[menu-test] %s: %d failed before the real switch" % [Sim.scene, _fails])
 	# last step: a real switch through MORE, checked after the reload (setup above)
 	_main.set("switch_log", null)
+	Input.mouse_mode = saved_mouse_mode
 	Sim.shot_mode = was_shot
 	var to := "interior" if Sim.scene != "interior" else "city"
 	_tap(OPEN_KEY)

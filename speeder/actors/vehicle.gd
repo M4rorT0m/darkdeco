@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## Scene-local flight / berth controller. Geometry and the established seated fit stay intact.
 const Sim = preload("res://scripts/sim.gd")
 const Model = preload("res://speeder/model.gd")
+const Cockpit = preload("res://speeder/cockpit.gd")
 const Driver = preload("res://speeder/driver.gd")
 const Pilot = preload("res://speeder/pilot.gd")
 const Dock = preload("res://speeder/actors/dock.gd")
@@ -12,7 +13,8 @@ enum State { Flight, Docking, Docked, Undocking, Walking }
 const HOVER_HEIGHT := 0.72 * Model.SCALE
 const MAX_SPEED := Dynamics.MAX_SPEED_KMH / 3.6
 const SPEED_LIMITS_KMH := [5, 10, 20, 35, 50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300, 325, 350]
-const REVERSE_SPEED := 3.2
+const REVERSE_SPEED := 5.0
+const CLASSIC_REVERSE_SPEED := 3.2
 const STRAFE_SPEED := 5.0
 const CLIMB_SPEED := 5.0
 const DOCK_SPEED := 2.5
@@ -20,6 +22,7 @@ const DOCK_SECONDS := 1.8
 const UNDOCK_SECONDS := 1.7
 
 var assembly: Node3D
+var _geometry: Node3D
 var driver: Node3D
 var pilot: Node3D
 var dock: Node3D
@@ -84,11 +87,11 @@ func setup(world, opts: Dictionary) -> void:
 	assembly = Node3D.new()
 	assembly.name = "Speeder"
 	add_child(assembly)
-	var geometry := Node3D.new()
-	geometry.name = "Model"
-	assembly.add_child(geometry)
-	geometry.scale = Vector3.ONE * Model.SCALE
-	_build_model(world, geometry)
+	_geometry = Node3D.new()
+	_geometry.name = "Model"
+	assembly.add_child(_geometry)
+	_geometry.scale = Vector3.ONE * Model.SCALE
+	_build_model(world, _geometry)
 	driver.visible = _show_driver
 	set_rear_light(not opts.has("no-rear-light"))
 	_shadow(world)
@@ -183,24 +186,40 @@ func _physics_process(delta: float) -> void:
 		return
 	var command := Vector3.ZERO  # strafe, vertical, forward
 	var roll_input := 0.0
+	var yaw_input := 0.0
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var brake := not captured
 	if captured:
-		command.x = float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT))
-		roll_input = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
-		command.y = float(Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
-		command.z = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
+		command.z = _axis(KEY_W, KEY_S)
+		if upright_flight():
+			command.x = _axis(KEY_D, KEY_A)
+			yaw_input = _axis(KEY_E, KEY_Q)
+			var climb := Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_UP)
+			var descend := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_DOWN)
+			command.y = float(climb) - float(descend)
+			brake = Input.is_physical_key_pressed(KEY_CTRL)
+			roll_input = _axis(KEY_RIGHT, KEY_LEFT)
+		else:
+			command.x = _axis(KEY_RIGHT, KEY_LEFT)
+			command.y = _axis(KEY_E, KEY_Q)
+			roll_input = _axis(KEY_D, KEY_A)
+			brake = Input.is_physical_key_pressed(KEY_SPACE)
 	if not Input.is_physical_key_pressed(KEY_SPACE):
 		_space_held = false
 		_space_armed = true
-	advance(delta, command, Input.is_physical_key_pressed(KEY_SPACE) or not captured, roll_input)
+	advance(delta, command, brake, roll_input, yaw_input)
+
+
+func _axis(positive: Key, negative: Key) -> float:
+	return float(Input.is_physical_key_pressed(positive)) - float(Input.is_physical_key_pressed(negative))
 
 
 ## Explicit command input keeps physics independent of keyboard layout and test frame rate.
-func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> void:
+func advance(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_input := 0.0) -> void:
 	_notice_time = maxf(0.0, _notice_time - delta)
 	match state:
 		State.Flight:
-			_fly(delta, command, brake, roll_input)
+			_fly(delta, command, brake, roll_input, yaw_input)
 		State.Docking, State.Undocking: _berth_transition(delta)
 		State.Docked, State.Walking:
 			velocity = Vector3.ZERO
@@ -251,7 +270,7 @@ func hover_leveling() -> float:
 	return minf(_hover_level_strength, hover_stability())
 
 
-func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> void:
+func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, _yaw_input := 0.0) -> void:
 	if not _flight_ready:
 		_flight_frame = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -_visual_pitch)
 		_flight_ready = true
@@ -331,7 +350,7 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0) -> voi
 	var forward := -_flight_frame.z
 	var right := (_flight_frame * Basis(Vector3.BACK, roll.angle)).x
 	var limit := speed_limit()
-	var want := forward * command.z * (limit if command.z >= 0.0 else REVERSE_SPEED)
+	var want := forward * command.z * (limit if command.z >= 0.0 else CLASSIC_REVERSE_SPEED)
 	want += right * command.x * STRAFE_SPEED + Vector3.UP * command.y * CLIMB_SPEED
 	want = want.limit_length(limit)
 	var rate := 1.15 if command.length_squared() > 0.0 else 0.85
@@ -510,13 +529,13 @@ func docking_obstacle() -> String:
 	if offset.length() > 8.0 or offset.x < -0.8:
 		return "Dem Steg von hinten nähern · Pfeilrichtung folgen"
 	if absf(offset.y) > 0.7:
-		return "Auf Höhe der Anlegestelle gehen · Q / E"
+		return "Auf Höhe der Anlegestelle gehen · Leertaste / Shift" if upright_flight() else "Auf Höhe der Anlegestelle gehen · Q / E"
 	if absf(offset.z) > 0.65:
-		return "Seitlich ausrichten · Pfeiltasten ← / →"
+		return "Seitlich ausrichten · A / D" if upright_flight() else "Seitlich ausrichten · Pfeiltasten ← / →"
 	if absf(wrapf(heading - PI / 2.0, -PI, PI)) > deg_to_rad(25.0):
 		return "Nase in Pfeilrichtung drehen"
 	if velocity.length() > DOCK_SPEED:
-		return "Zum Anlegen abbremsen · Leertaste"
+		return "Zum Anlegen abbremsen · " + ("Ctrl" if upright_flight() else "Leertaste")
 	# Validate the complete assisted sweep before accepting F, including hull orientation.
 	for i in range(1, 17):
 		var t := float(i) / 16.0
@@ -642,7 +661,7 @@ func _process(_delta: float) -> void:
 		_update_visual(0.0)
 
 
-func _update_visual(_delta: float) -> void:
+func _update_visual(delta: float) -> void:
 	# Full flight attitude is expressed in world space, independently of its public
 	# projected yaw. Model and collision share one pivot and one pitched frame.
 	var attitude: Basis
@@ -667,6 +686,9 @@ func _update_visual(_delta: float) -> void:
 		if is_instance_valid(hull_shape):
 			hull_shape.basis = Basis(Vector3.BACK, PI / 2.0 + _visual_pitch)
 	assembly.basis = attitude
+	Cockpit.set_speed_kmh(_geometry, _motion_speed * 3.6)
+	if delta > 0.0:
+		_geometry.get_node("Rotors").advance(delta, not inspection and not is_walking(), _motion_speed)
 	assembly.position = BODY_PIVOT - attitude * BODY_PIVOT
 	assembly.position.y += 0.032 * sin(Sim.t * 1.1) if inspection or state == State.Flight else 0.0
 	if is_instance_valid(_shadow_node):

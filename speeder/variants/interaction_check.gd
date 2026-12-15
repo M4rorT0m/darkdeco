@@ -154,25 +154,34 @@ func run() -> void:
 	check(ship().variant_index == 0, "J reloads previous body")
 	check(_same_view(comparison), "J preserves the freely pitched perspective and speed")
 	await tap(KEY_J)
-	check(ship().variant_index == 2, "selection wraps to original")
+	check(ship().variant_index == Session.IDS.size() - 1 and _same_view(comparison),
+		"J wraps to the final body without moving the camera")
 	await _check_fixed_body()
 	await tap(KEY_K)
-	check(ship().variant_index == 0, "selection wraps back to tourer")
+	check(ship().variant_index == 0 and _same_view(comparison), "K wraps back to tourer with the same view")
 	await tap(KEY_V)
 	current_scene.rig.controller.step_speed(-1)
 	await tap(KEY_H)
 	check(_same_view(home), "H still returns to the original workshop framing")
-	for index in 2:
+	for index in Session.IDS.size():
 		var title: String = Session.IDS[index]
-		if index == 1:
+		if index > 0:
+			comparison = _view()
 			await tap(KEY_K)
+			check(ship().inspection and ship().variant_index == index and _same_view(comparison),
+				title + ": K selects this model without moving the camera")
 			await tap(KEY_H)
 		await capture(title + "_workshop")
-		if index == 1:
-			await _check_fixed_body()
-			await tap(KEY_V)
-		else:
+		if index == 0:
 			await _check_convertible()
+		else:
+			await _check_fixed_body()
+			if index == 1:
+				await tap(KEY_V)
+		await tap(KEY_L)
+		check(not ship().rear_lights.visible, title + ": L extinguishes rear lamps")
+		await tap(KEY_L)
+		check(ship().rear_lights.visible, title + ": L restores rear lamps")
 		_move_view()
 		comparison = _view()
 		await tap(KEY_ENTER)
@@ -211,13 +220,27 @@ func run() -> void:
 			await tap(KEY_F)
 			check(not ship().is_walking() and blocker and blocker.disabled,
 				"reboarding removes the parked-door blocker")
-		await tap(KEY_SPACE)
+		# Keep Space held from the berth through the first free flight frames.
+		await key(KEY_SPACE)
 		# Allow the doors to close first if needed, without delaying the other model.
 		for i in 180:
 			if ship().is_flying():
 				break
 			await physics_frame
 		check(ship().is_flying(), title + ": Space undocks with enlarged hull")
+		var release_height: float = ship().global_position.y
+		await frames(24)
+		check(ship().global_position.y > release_height + 0.6 and ship().velocity.y > 4.5,
+			title + ": held Space climbs straight after undocking")
+		await key(KEY_SPACE, false)
+		await key(KEY_SHIFT)
+		await frames(36)
+		check(ship().velocity.y < -4.5, title + ": Shift reverses the climb into a descent")
+		await key(KEY_SHIFT, false)
+		await key(KEY_CTRL)
+		await frames(12)
+		check(ship().velocity.length() < 0.01, title + ": Ctrl brakes into a hover")
+		await key(KEY_CTRL, false)
 		if index == 0:
 			check(is_zero_approx(ship().atlas.door_amount), "undocking shuts the doors")
 			await tap(KEY_T)
@@ -250,6 +273,8 @@ func run() -> void:
 		check(not Session.flight and ship().inspection and Session.selected == index,
 			title + ": Backspace returns to the same body in workshop")
 		check(_same_view(comparison), title + ": Backspace restores the pre-flight camera")
+		if index == 1:
+			await tap(KEY_V)
 	await tap(KEY_ENTER)
 	current_scene.switch_scene("speeder")
 	await scene_changed

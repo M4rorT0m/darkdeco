@@ -1,5 +1,5 @@
 extends SceneTree
-## Scene 7 regression check: real unregistered surfaces, safe exits and direct ground starts.
+## City regression check: real unregistered surfaces, safe exits and direct ground starts.
 ## macOS: GODOT --headless --path . --script res://openworld/speeder/free_landing_check.gd -- --scene=openworld --no-hud --buildings-watch=0 --dropin-actors=0
 ## Windows: use the hidden-desktop runner required by AGENTS.md.
 
@@ -29,10 +29,10 @@ func check(ok: bool, label: String) -> void:
 		print("PASS: ", label)
 
 
-func tick(frames: int, command := Vector3.ZERO, brake := false, roll_input := 0.0) -> void:
+func tick(frames: int, command := Vector3.ZERO, brake := false, roll_input := 0.0, yaw_input := 0.0) -> void:
 	for i in frames:
 		await physics_frame
-		vehicle.advance(DT, command, brake, roll_input)
+		vehicle.advance(DT, command, brake, roll_input, yaw_input)
 
 
 func run() -> void:
@@ -57,13 +57,19 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(vehicle.is_walking(), "spawn on foot beside MERIDIAN speeder")
-	check(vehicle.get_script().get_base_script() == Roadster and vehicle.upright_flight(),
-		"city inherits the exact scene-1 self-righting flight controller")
+	var upright := OS.get_cmdline_user_args().has("--upright-flight")
+	check(vehicle.get_script().get_base_script() == Roadster and vehicle.upright_flight() == upright,
+		"city defaults to the original Speedster handling")
 	check(vehicle.pilot.walker.collision_mask == 5, "MERIDIAN retains its authored walking navigation")
-	await _check_direct_start(Vector3(0, 1, 0), "E climb")
+	await _check_direct_start(Vector3(0, 1, 0), "Up climb" if upright else "E climb")
 	await _check_direct_start(Vector3(0, 0, 1), "W forward")
-	await _check_city_roll_recovery()
-	await _check_city_maneuvers()
+	await _check_direct_start(Vector3.RIGHT, "D strafe" if upright else "Right arrow strafe")
+	if upright:
+		await _check_strafe_recovery()
+		await _check_city_roll_recovery()
+		await _check_city_maneuvers()
+	else:
+		await _check_free_flight()
 
 	var generated: MeshInstance3D = city._build.get_node("surfaces")
 	var decor: MeshInstance3D = city._build.get_node("decor/surfaces")
@@ -107,34 +113,74 @@ func _check_direct_start(command: Vector3, label: String) -> void:
 	check(vehicle.state == Vehicle.State.Docked and vehicle.global_position.is_equal_approx(start), label + ": neutral controls keep parking position")
 	vehicle.begin_undock()
 	check(vehicle.state == Vehicle.State.Docked and vehicle._route.is_empty(), label + ": ground parking does not start an undock route")
-	await tick(1, command, false, 1.0)
+	await tick(1, command, false, 1.0 if vehicle.upright_flight() else 0.0)
 	check(vehicle.state == Vehicle.State.Flight, label + ": one thrust frame starts direct flight")
 	check(vehicle._route.is_empty() and vehicle.global_position.distance_to(start) < 0.1, label + ": no automatic lift, glide or departure teleport")
 	check(vehicle.velocity.length() > 0.0, label + ": thrust produces immediate movement")
-	check(vehicle.roll.rate < 0.0, label + ": held A/D reaches the first direct-takeoff physics tick")
+	check(is_zero_approx(vehicle.roll.rate), label + ": no aerobatic roll from rest")
+
+
+func _check_free_flight() -> void:
+	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+	vehicle.adjust_speed_limit(20.0)
+	vehicle.velocity = Vector3.FORWARD * vehicle.speed_limit()
+	await tick(3, Vector3.BACK)
+	for i in 120:
+		vehicle.steer_mouse(Vector2(0, -12))
+		await tick(1, Vector3.BACK)
+	check(_combined().y.y < -.9 and _combined().z.z < -.9,
+		"free flight pitches through vertical to an inverted course")
+	await tick(360, Vector3.ZERO, true)
+	var stopped := vehicle.global_position
+	await tick(60)
+	check(vehicle.velocity.is_zero_approx() and vehicle.global_position.distance_to(stopped) < .01,
+		"braking holds a stationary hover without thrust")
+	check(_combined().y.y > .999, "idle hover recovers upright after inversion")
+	vehicle.speed_limit_index = 7
+
+
+func _check_strafe_recovery() -> void:
+	for side: float in [-1.0, 1.0]:
+		_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
+		var lean := 0.0
+		var rebound := 0.0
+		for i in 45:
+			await tick(1, Vector3.RIGHT * side)
+			lean = maxf(lean, side * vehicle.cockpit_transform().basis.y.x)
+		check(lean > .01 and lean < .4 and vehicle.velocity.x * side > 1.0,
+			"city strafe leans gently into the movement")
+		for i in 180:
+			await tick(1)
+			rebound = minf(rebound, side * vehicle.cockpit_transform().basis.y.x)
+		check(rebound < -.001 and rebound > -lean, "strafe release rocks back with a smaller amplitude")
+		check(vehicle.velocity.length() < .01 and vehicle.cockpit_transform().basis.y.y > .999
+			and absf(vehicle.heading) < .001, "strafe release settles level without yaw or drift")
 
 
 func _check_city_roll_recovery() -> void:
 	# Use real city physics well above the architecture, so only the world's
-	# controller dispatch is under test; detailed tuning is covered in scene 1.
+	# controller dispatch is under test; detailed tuning is covered in the flight trial.
 	var rig: Node = main.rig.controller
-	for kmh in [125.0, 350.0]:
+	for kmh in [50.0, 125.0, 350.0]:
 		_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
 		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(int(kmh))
 		vehicle.velocity = Vector3(0, 0, -kmh / 3.6)
 		await tick(3, Vector3(0, 0, 1))
 		var turned := 0.0
 		var direction := 1.0 if kmh == 125.0 else -1.0
-		for i in 600:
+		var min_up := 1.0
+		for i in 180:
 			var before: float = vehicle.roll.angle
-			await tick(1, Vector3(0, 0, 1), false, direction)
+			# Release at the inverted point. The manoeuvre must still finish.
+			await tick(1, Vector3(0, 0, 1), false, direction if min_up > -.98 else 0.0)
 			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
-			if absf(turned) > TAU + PI / 2.0:
-				break
-		check(-turned * direction > TAU + PI / 2.0, "city permits a full roll and side-on release at %.0f km/h" % kmh)
-		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) < .2,
-			"release begins with a visibly tilted world vehicle")
-		await tick(360, Vector3(0, 0, 1))
+			min_up = minf(min_up, vehicle.cockpit_transform().basis.y.y)
+		if kmh < 60.0:
+			check(min_up > .95 and absf(turned) < .01, "no inverted roll below manoeuvre speed")
+		else:
+			check(min_up < -.98 and absf(turned * direction + TAU) < .01,
+				"city finishes one roll after inverted release at %.0f km/h" % kmh)
+		await tick(120, Vector3(0, 0, 1))
 		rig._update_view(DT)
 		check(vehicle.cockpit_transform().basis.y.dot(Vector3.UP) > .999,
 			"city restores upright attitude while W remains held at %.0f km/h" % kmh)
@@ -153,67 +199,82 @@ func _check_city_maneuvers() -> void:
 	var rig: Node = main.rig.controller
 	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
 	vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
-	var turned := 0.0
+	var climb := 0.0
 	var min_up := 1.0
 	var max_step := 0.0
-	for i in 600:
+	for i in 480:
 		var before := _combined()
-		vehicle.steer_mouse(Vector2(0, -32))
+		var down := clampf((vehicle.aim_pitch + PI / 2.0) * 300.0, 0.0, 32.0)
+		vehicle.steer_mouse(Vector2(0, -32.0 if i < 180 else down))
 		await tick(1, Vector3(0, 0, 1))
 		var after := _combined()
 		var step := before.z.signed_angle_to(after.z, before.x)
-		turned += step
+		climb = maxf(climb, -after.z.y)
 		max_step = maxf(max_step, absf(step))
 		min_up = minf(min_up, after.y.dot(Vector3.UP))
-		if turned > PI + .2:
-			break
-	check(turned > PI + .2 and min_up < -.98,
-		"city mouse pitch continues through vertical and inverted flight")
-	check(max_step < deg_to_rad(3.0) and _combined().is_finite(),
-		"city pitch passes the vertical pole continuously")
+		if i == 179:
+			check(climb < sin(deg_to_rad(66.0)) and -after.z.y > sin(deg_to_rad(62.0))
+				and vehicle.velocity.normalized().y > .87, "125 km/h cruise permits a steep climb short of vertical")
+	check((-_combined().z).distance_to(Vector3.DOWN) < .001 and vehicle.velocity.normalized().y < -.9999,
+		"city dive reaches vertical flight under thrust")
+	check(max_step < deg_to_rad(3.0) and min_up >= -.0001 and _combined().is_finite(),
+		"city descent stops smoothly at the commanded vertical attitude")
 	await tick(480, Vector3(0, 0, 1))
 	rig._update_view(DT)
-	check(_combined().y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
-		"released city pitch maneuver restores upright body and camera under thrust")
-
-	# Half-roll, then pull through the lower half-loop with actual controls. End
-	# already upright so recovery must not independently undo the two rotations.
-	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
-	vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
-	await tick(3, Vector3(0, 0, 1))
+	check((-_combined().z).dot(Vector3.DOWN) > .999 and (-rig.camera.global_basis.z).dot(Vector3.DOWN) > .999,
+		"city dive stays vertical with a quiet mouse under thrust")
+	check(absf(vehicle.maneuver_speed() * 3.6 - 150.0) < .2, "city dive gains speed above 125 km/h")
+	var loop := 0.0
+	var path := 0.0
 	for i in 300:
-		await tick(1, Vector3(0, 0, 1), false, 1.0)
-		if absf(vehicle.roll.angle) >= PI - deg_to_rad(9.0):
+		var before := _combined()
+		var motion: Vector3 = vehicle.get_real_velocity()
+		vehicle.steer_mouse(Vector2(0, -30))
+		await tick(1, Vector3.BACK)
+		loop += before.z.signed_angle_to(_combined().z, Vector3.RIGHT)
+		path += motion.signed_angle_to(vehicle.get_real_velocity(), Vector3.RIGHT)
+		if loop >= TAU:
 			break
-	check(_combined().y.dot(Vector3.UP) < -.95,
-		"city half-roll reaches inverted attitude before pull-up")
-	var max_down := 0.0
-	for i in 600:
-		var aim: Basis = vehicle.aim_basis() * Basis(Vector3.BACK, vehicle.roll.angle)
-		var error := (-aim.z).signed_angle_to(Vector3.BACK, aim.x)
-		var pixels := clampf(-error * 250.0, -32.0, 32.0)
-		if absf(pixels) < .01:
-			pixels = .01 if i % 2 == 0 else -.01
-		vehicle.steer_mouse(Vector2(0, pixels))
-		await tick(1, Vector3(0, 0, 1))
-		max_down = maxf(max_down, (-_combined().z).dot(Vector3.DOWN))
-		if i > 240 and (-_combined().z).dot(Vector3.BACK) > .995:
-			break
-	check(max_down > .95, "city inverted pull-up first carries the nose downward")
-	print("CITY SPLIT-S reverse=", (-_combined().z).dot(Vector3.BACK), " up=", _combined().y.dot(Vector3.UP), " bank=", vehicle.roll.angle)
-	# The real half-roll carries a little angular momentum into the pull-up, so
-	# accept a reversal within six degrees rather than requiring an injected axis.
-	check((-_combined().z).dot(Vector3.BACK) > cos(deg_to_rad(6.0)) and _combined().y.dot(Vector3.UP) > .97,
-		"city half-roll and pull-through reverse course and finish upright")
-	var lowest_up := 1.0
-	for i in 360:
-		await tick(1, Vector3(0, 0, 1))
-		lowest_up = minf(lowest_up, _combined().y.dot(Vector3.UP))
+	check(loop >= TAU and absf(path - TAU) < deg_to_rad(3.0),
+		"pulling out of a city dive completes a full loop in both attitude and path")
+	for i in 120:
+		if vehicle.aim_pitch < deg_to_rad(-3.0):
+			vehicle.steer_mouse(Vector2(0, -18))
+		await tick(1, Vector3.BACK)
+	await tick(180, Vector3.BACK)
 	rig._update_view(DT)
-	check(lowest_up > .95 and _combined().y.dot(Vector3.UP) > .999,
-		"city recovery does not undo an already upright combined maneuver")
-	check((-_combined().z).dot(Vector3.BACK) > .99 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
-		"city recovery retains reversed course and upright chase view")
+	check(_combined().y.dot(Vector3.UP) > .999 and rig.camera.global_basis.y.dot(Vector3.UP) > .999,
+		"city body and camera level after steering back to the horizon")
+
+	# Pass the reversed course and keep holding each key for a full circle.
+	for side: float in [-1.0, 1.0]:
+		var start := Vector3(0, Plan.top_y() + 1000.0, 0)
+		_place_flight(start, 0.0)
+		vehicle.velocity = Vector3(0, 0, -125.0 / 3.6)
+		await tick(3, Vector3(0, 0, 1))
+		var lowest_up := 1.0
+		var arc := 0.0
+		var halfway := false
+		for i in 900:
+			var before: float = vehicle.heading
+			await tick(1, Vector3(0, 0, 1), false, 0.0, side)
+			arc -= side * wrapf(vehicle.heading - before, -PI, PI)
+			lowest_up = minf(lowest_up, _combined().y.y)
+			if not halfway and arc >= PI:
+				halfway = true
+				check((vehicle.global_position.x - start.x) * side > 1.0 and (-_combined().z).dot(Vector3.BACK) > .99,
+					"city yaw passes the reversed course on the requested side")
+			if arc >= TAU:
+				break
+		check(arc >= TAU and lowest_up > 0.0 and lowest_up < .999,
+			"powered city yaw banks through a full circle without inverting")
+		check(absf(vehicle.global_position.y - start.y) < .1, "city yaw holds altitude")
+		await tick(240, Vector3(0, 0, 1))
+		rig._update_view(DT)
+		check(vehicle.velocity.normalized().dot(Vector3.FORWARD) > .97 and (-_combined().z).dot(Vector3.FORWARD) > .97,
+			"yaw release after a full turn retains the original course under thrust")
+		check(_combined().y.y > .999 and rig.camera.global_basis.y.y > .999,
+			"city yaw release levels the body and chase camera")
 
 
 func _place_flight(at: Vector3, yaw: float) -> void:
@@ -356,22 +417,24 @@ func _check_hover_berth() -> void:
 
 
 func _check_vertical_collision() -> void:
-	# Maintain a deliberate 50-degree descent with small measured mouse corrections.
-	# Pitch is unrestricted; holding a large input would now complete a loop instead
-	# of remaining at the old downward stop.
+	# Compare a controlled descent with a held vertical dive into the same floor.
+	await _descent_to_floor(50.0)
+	await _descent_to_floor(90.0)
+	vehicle.speed_limit_index = 7
+
+
+func _descent_to_floor(degrees: float) -> void:
 	for kmh in [125.0, 350.0]:
 		_place_flight(Vector3(10000.0, Plan.ground_y() + 120.0, 0.0), 0.0)
 		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(int(kmh))
 		vehicle.velocity = Vector3(0, 0, -kmh / 3.6)
-		check(is_equal_approx(vehicle.minimum_height(), Plan.ground_y() + Vehicle.HOVER_HEIGHT),
-			"level city hull keeps its original ground hover height")
+		check(is_equal_approx(vehicle.minimum_height(), Plan.ground_y() + vehicle.landing.hover_height()),
+			"level city hull keeps the selected model's ground hover height")
 		var reached_floor := false
 		var max_down := 0.0
 		var min_clearance := INF
 		for i in 480:
-			var aim: Basis = vehicle.aim_basis()
-			var pitch := asin(clampf(-aim.z.y, -1.0, 1.0))
-			var error := -deg_to_rad(50.0) - pitch
+			var error: float = -deg_to_rad(degrees) - vehicle.aim_pitch
 			var pixels := clampf(-error * 250.0, -40.0, 40.0)
 			if absf(pixels) < .01:
 				pixels = .01 if i % 2 == 0 else -.01
@@ -384,20 +447,20 @@ func _check_vertical_collision() -> void:
 			var clearance := pose.origin.y - half_y - Plan.ground_y()
 			min_clearance = minf(min_clearance, clearance)
 			reached_floor = reached_floor or (clearance <= vehicle.safe_margin + .001 and vehicle.velocity.y >= -.0001)
-		check(max_down > sin(deg_to_rad(40)) and max_down < sin(deg_to_rad(55)),
-			"city sustains a deliberately controlled pitched descent at %.0f km/h" % kmh)
-		check(reached_floor, "pitched descent reaches floor clearance and stops sinking at %.0f km/h" % kmh)
+		var label := "%.0f-degree descent at %.0f km/h: " % [degrees, kmh]
+		check(absf(asin(clampf(max_down, 0.0, 1.0)) - deg_to_rad(degrees)) < deg_to_rad(1.0),
+			label + "reaches the requested pitch")
+		check(reached_floor, label + "reaches floor clearance and stops sinking")
 		check(min_clearance >= vehicle.safe_margin - .001,
-			"pitched hull stays above floor throughout descent at %.0f km/h" % kmh)
+			label + "pitched hull stays above floor throughout descent")
 		var query := PhysicsShapeQueryParameters3D.new()
 		query.shape = vehicle.hull_shape.shape
 		query.transform = vehicle.hull_shape.global_transform
 		query.collision_mask = 8
 		query.exclude = [vehicle.get_rid()]
 		check(root.world_3d.direct_space_state.intersect_shape(query, 1).is_empty(),
-			"pitched hull does not penetrate the world floor at %.0f km/h" % kmh)
-		print("DESCENT %.0f km/h minimum floor clearance %.5f m" % [kmh, min_clearance])
-	vehicle.speed_limit_index = 7
+			label + "pitched hull does not penetrate the world floor")
+		print(label, "minimum floor clearance %.5f m" % min_clearance)
 
 
 func _check_removed_berth(source: MeshInstance3D) -> void:

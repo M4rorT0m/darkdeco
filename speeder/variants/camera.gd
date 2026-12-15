@@ -100,7 +100,7 @@ func _make_selector() -> void:
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 8)
 	panel.add_child(info)
-	helper._label(info, "KAROSSERIE-STUDIEN / %02d" % (Session.selected + 1), 12, Hud.MUTED)
+	helper._label(info, "KAROSSERIE-STUDIEN     %02d / %02d" % [Session.selected + 1, Session.IDS.size()], 12, Hud.MUTED)
 	helper._label(info, Session.TITLES[Session.selected], 22, Hud.INK)
 	_car = get_tree().get_first_node_in_group("speeder_vehicle")
 	if _car and _car.atlas:

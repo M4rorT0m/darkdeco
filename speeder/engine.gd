@@ -3,6 +3,7 @@ extends RefCounted
 ## with broad swept vanes and a dark bullet; the aft housing nests into the cowl.
 const HEIGHT := 0.76
 const SIDE_OFFSET := 0.78
+const FAN_CENTER := Vector3(-3.185, HEIGHT, SIDE_OFFSET)
 const SEGMENTS := 64
 const VANES := 14
 const DEEP := Color("#10181d")
@@ -22,7 +23,6 @@ static func build(b, side: float) -> void:
 	_annulus(b, -3.38, z, 0.445, 0.50, _bezel, Vector3.LEFT)
 	_inner_throat(b, z, -3.38, 0.445, -3.10, 0.405)
 	b.poly(_ring(-3.10, z, 0.405), DEEP, Vector3.LEFT)
-	_fan(b, z)
 	_bullet(b, z)
 	# Three broad collars and four long ribs give readable engine structure,
 	# without the pipes, bolts or fine mechanical noise of the references.
@@ -62,22 +62,25 @@ static func _inner_throat(b, z: float, x0: float, r0: float, x1: float, r1: floa
 			_radial(x1, z, r1, c), _radial(x0, z, r0, c), _throat_paint, n)
 
 
-static func _fan(b, z: float) -> void:
+static func fan(b, side: float) -> void:
 	var step := TAU / float(VANES)
 	for i in VANES:
 		var a := step * float(i)
 		# Each vane is a solid swept quadrilateral. Its broad face remains legible
 		# from a distance, while the gaps expose the recessed dark backplate.
-		var front := PackedVector3Array([
-			_radial(-3.185, z, 0.135, a + 0.20),
-			_radial(-3.185, z, 0.398, a),
-			_radial(-3.185, z, 0.398, a + step * 0.75),
-			_radial(-3.185, z, 0.135, a + 0.20 + step * 0.72),
-		])
+		var front := PackedVector3Array()
+		for polar: Vector2 in [Vector2(0.135, 0.20), Vector2(0.398, 0.0),
+				Vector2(0.398, step * 0.75), Vector2(0.135, 0.20 + step * 0.72)]:
+			front.append(fan_point(polar, a, side))
 		var back := PackedVector3Array()
 		for p in front:
 			back.append(p + Vector3(0.085, 0, 0))
 		b.loft(front, back, _vane_paint)
+
+
+## Blade positions relative to the hub. Mirror the sweep on the opposite shaft.
+static func fan_point(polar: Vector2, angle: float, side: float) -> Vector3:
+	return Vector3(0, sin(angle + polar.y) * polar.x, side * cos(angle + polar.y) * polar.x)
 
 
 static func _bullet(b, z: float) -> void:
@@ -125,7 +128,7 @@ static func _throat_paint(p: Vector3, _n: Vector3) -> Color:
 
 
 static func _vane_paint(p: Vector3, n: Vector3) -> Color:
-	var c := Color("#304650").lerp(Color("#526a74"), clampf((p.y - HEIGHT + 0.40) / 0.80, 0.0, 1.0) * 0.72)
+	var c := Color("#304650").lerp(Color("#526a74"), clampf((p.y + 0.40) / 0.80, 0.0, 1.0) * 0.72)
 	return c.lerp(DEEP, 0.55 if n.x > -0.5 else 0.0)
 
 

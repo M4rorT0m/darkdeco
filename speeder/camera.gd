@@ -1,6 +1,6 @@
 extends Node
 ## The chase camera stays attached to the current ship position at every speed.
-## The chase view follows large A/D rolls, keeping the vehicle's upper side visible.
+## The chase view follows large rolls, keeping the vehicle's upper side visible.
 ## V switches to the existing driver's eye point, including the ship's full bank.
 ## Walking retains the painted level shift lens.
 ## The old workshop camera is still available with --inspect / --pose / --free.
@@ -52,6 +52,8 @@ func setup(look, cfg, opts: Dictionary) -> void:
 		return
 	# Read the vehicle's final visual pose after its own per-frame update.
 	process_priority = 100
+	if vehicle.has_signal("dive_frame_reversed"):
+		vehicle.connect("dive_frame_reversed", _reverse_dive_frame)
 	_chase_near = camera.near
 	_camera_sphere.radius = CAMERA_RADIUS
 	camera.projection = Camera3D.PROJECTION_FRUSTUM
@@ -67,6 +69,12 @@ func setup(look, cfg, opts: Dictionary) -> void:
 	if not Sim.shot_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_update_hud()
+
+
+func _reverse_dive_frame() -> void:
+	# The horizon frame turns 180° at either vertical during a loop.
+	# Shift the spring's origin without changing camera motion.
+	_chase_roll.angle = wrapf(_chase_roll.angle + PI, -PI, PI)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -129,6 +137,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_R:
 			_cancel_free_look()
 			vehicle.reset_at_dock()
+			orbit_yaw = vehicle.aim_yaw
+			orbit_pitch = 0.0
 			_update_view(0.0, true)
 			get_viewport().set_input_as_handled()
 
@@ -192,9 +202,9 @@ func _update_view(delta: float, snap := false) -> void:
 	if snap or walking or cockpit or flight_changed:
 		_chase_roll.reset(bank)
 	else:
-		# Self-righting also removes sub-threshold camera bank. The scene-1 spring
-		# reports this at cruise speed; the classic profile only during idle hover.
-		if vehicle.hover_leveling() > 0.001:
+		# Leave the horizon steady for small lateral impulses. Once a large bank
+		# has triggered follow, the camera spring carries it back to level.
+		if vehicle.hover_leveling() > 0.001 and (not vehicle.upright_flight() or absf(bank) < 0.001):
 			_chase_roll.following = true
 		_chase_roll.step(delta, bank)
 	var look_frame := Basis(Vector3.UP, _look_yaw) * Basis(Vector3.RIGHT, _look_pitch)
@@ -210,16 +220,16 @@ func _update_view(delta: float, snap := false) -> void:
 	camera.projection = Camera3D.PROJECTION_FRUSTUM
 	camera.near = _chase_near
 	camera.size = Builder.H * camera.near / Builder.F
-	_distance = lerpf(_distance, WALK_DISTANCE if walking else FLIGHT_DISTANCE, blend)
-	# During free pitch manoeuvres the aim can lead the nose by 51 degrees. A boom
-	# on that target crosses below the hull when pulling through a half-loop.
+	var walk_scale: float = vehicle.walk_camera_scale() if walking and vehicle.has_method("walk_camera_scale") else 1.0
+	_distance = lerpf(_distance, WALK_DISTANCE * walk_scale if walking else FLIGHT_DISTANCE, blend)
+	# During a dive the aim can lead the nose by 51 degrees.
 	# Follow the actual attitude while retaining the established bank-follow spring.
 	var chase_frame: Basis = vehicle._flight_frame if flying and vehicle.upright_flight() else vehicle.aim_basis()
 	var view_frame: Basis = Basis(Vector3.UP, orbit_yaw) if walking else chase_frame * Basis(Vector3.BACK, _chase_roll.angle) * look_frame
 	var desired: Vector3
 	if walking:
 		desired = _focus + view_frame.z * (_distance * cos(orbit_pitch))
-		desired.y += 1.75 - sin(orbit_pitch) * _distance
+		desired.y += (1.75 / WALK_DISTANCE - sin(orbit_pitch)) * _distance
 	else:
 		# The boom is constant in the complete aim frame: at +/-90 degrees it never
 		# collapses into the model, and continued mouse motion carries it over the pole.
@@ -311,7 +321,7 @@ func _update_hud() -> void:
 	var berth_position: Vector3 = berth["position"]
 	var distance: float = vehicle.global_position.distance_to(berth_position)
 	# Floating-body thrust can remain nonzero against a wall; show measured travel speed.
-	var actual_speed: float = vehicle.get_real_velocity().length() if vehicle.is_flying() else 0.0
+	var actual_speed: float = vehicle.maneuver_speed() if vehicle.is_flying() else 0.0
 	var prompt: String = String(vehicle.get_meta("lift_prompt", "")) if walking else ""
 	hud.refresh(vehicle.status_text(), prompt if prompt != "" else vehicle.prompt_text(), actual_speed,
 		vehicle.global_position.y, walking, Sim.shot_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, vehicle.speed_limit_kmh(), is_cockpit_view(), free_look, vehicle.upright_flight())

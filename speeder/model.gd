@@ -3,6 +3,7 @@ extends RefCounted
 const SCALE := 0.80
 const Body = preload("res://speeder/body.gd")
 const Nacelle = preload("res://speeder/engine.gd")
+const Rotors = preload("res://speeder/rotors.gd")
 const Cockpit = preload("res://speeder/cockpit.gd")
 const Windscreen = preload("res://speeder/windscreen.gd")
 const RearLights = preload("res://speeder/rear_lights.gd")
@@ -16,6 +17,7 @@ static func build(world, vehicle: Node3D) -> Node3D:
 	for side: float in [-1.0, 1.0]:
 		Nacelle.build(b, side)
 		_fender(b, side)
+	Rotors.new().setup(world, vehicle, Nacelle.FAN_CENTER, Nacelle.fan, b.fog)
 	Cockpit.build(b, world, vehicle)
 	_aerials(b)
 	_bumper(b)

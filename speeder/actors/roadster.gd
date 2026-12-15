@@ -26,11 +26,13 @@ const LEVEL_FADE := 0.25
 const AIM_CATCHUP := 1.2
 const LEVEL_RESPONSE := 2.8
 const STEERING_RESPONSE := 5.0
+const PULL_UP_RESPONSE := 15.0
 const AIM_LEAD_SECONDS := 0.6
 
 var _upright := true
 var _recent_descent := 0.0
 var _dive_gain := 0.0
+var _gliding := false
 var _bank_idle := 0.0
 var _pitch_idle := 10.0
 var _key_rate := 0.0
@@ -76,14 +78,20 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 		relative.y * lerpf(0.65, 1.0, maneuver_authority())) * sensitivity
 	if motion.is_zero_approx():
 		return
+	# Reverse from the nose, without first unwinding up to 51 degrees of
+	# queued pitch. With bank a vertical swipe can also steer the heading.
+	var vertical := Vector2(0.0, motion.y).rotated(-roll.angle)
 	motion = motion.rotated(-roll.angle)
-	# Limit the lead itself. Further swipes into a stop never queue commands
-	# that the pilot would have to unwind when steering the other way.
+	var yaw_error := wrapf(aim_yaw - heading, -PI, PI)
+	var pitch_error := aim_pitch + _visual_pitch
+	if pitch_error * motion.y > 0.0 and not is_zero_approx(motion.y):
+		pitch_error = 0.0
+	if yaw_error * motion.x > 0.0 and not is_zero_approx(vertical.x):
+		yaw_error = 0.0
 	var yaw_lead := Dynamics.yaw_rate(_motion_speed) * AIM_LEAD_SECONDS
 	var pitch_lead := PITCH_RATE * AIM_LEAD_SECONDS
-	var yaw_error := wrapf(aim_yaw - heading, -PI, PI) - motion.x
-	aim_yaw = wrapf(heading + clampf(yaw_error, -yaw_lead, yaw_lead), -PI, PI)
-	var pitch := clampf(aim_pitch - motion.y, -_visual_pitch - pitch_lead, -_visual_pitch + pitch_lead)
+	aim_yaw = wrapf(heading + clampf(yaw_error - motion.x, -yaw_lead, yaw_lead), -PI, PI)
+	var pitch := -_visual_pitch + clampf(pitch_error - motion.y, -pitch_lead, pitch_lead)
 	aim_pitch = _pitch_target(pitch, Dynamics.climb_limit(_motion_speed, _recent_descent))
 	if is_flying():
 		if not is_zero_approx(relative.y):
@@ -99,6 +107,7 @@ func reset_attitude() -> void:
 func _reset_motion() -> void:
 	_recent_descent = 0.0
 	_dive_gain = 0.0
+	_gliding = false
 	_bank_idle = 0.0
 	_pitch_idle = 10.0
 	_key_rate = 0.0
@@ -194,13 +203,26 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 	_visual_pitch = -pitch
 	_update_visual(0.0)
 	var before := velocity
-	if command.z > 0.0 and not brake:
-		# Under power the thrust vector bends the existing trajectory with
-		# the nose. Keep some inertia and preserve speed through the turn.
-		var grip := 0.85 * smoothstep(0.0, 45.0, velocity.dot(-previous.z))
+	# Enter a glide only on an actual descent faster than the lift thrusters.
+	# Keep it through the pull-out until thrust, braking or a hover takes over.
+	_gliding = not brake and command.is_zero_approx() and _motion_speed > HOVER_SPEED \
+		and (_gliding or velocity.y < -CLIMB_SPEED)
+	if _gliding or (command.z > 0.0 and not brake):
+		# Carry the existing trajectory around the arc, even if the pilot
+		# releases W to pull out of a dive.
+		var grip := 1.0 if _gliding else 0.85 * smoothstep(0.0, 45.0, velocity.dot(-previous.z))
 		var arc := _flight_frame * previous.transposed()
 		velocity = Basis.IDENTITY.slerp(arc, grip) * velocity
-	_move_upright(delta, command, brake, climb_limit)
+	if _gliding:
+		# Independent horizontal and vertical braking would steepen the dive.
+		velocity = velocity.move_toward(Vector3.ZERO, VERTICAL_ACCEL * delta)
+	else:
+		_apply_thrust(delta, command, brake, climb_limit)
+	move_and_slide()
+	_motion_speed = minf(velocity.length(), get_real_velocity().length())
+	if global_position.y < minimum_height():
+		global_position.y = minimum_height()
+		velocity.y = maxf(0.0, velocity.y)
 	# Projecting the cross product fades the bank near vertical flight.
 	var corner_rate := previous.z.cross(_flight_frame.z).y / delta
 	_suspension(delta, 0.0 if brake else command.x, corner_rate, (velocity - before) / delta)
@@ -260,7 +282,13 @@ func _steer(delta: float, pitch: float, key_yaw: float, climb_limit: float) -> V
 	# The body eases into the target even when it lies beyond vertical.
 	var response := 1.0 - exp(-STEERING_RESPONSE * delta)
 	var mouse_yaw := clampf(yaw_error * response, -yaw_rate * delta, yaw_rate * delta)
-	var tilt := clampf((aim_pitch - pitch) * response, -PITCH_RATE * delta, PITCH_RATE * delta)
+	# Use the actual descent speed for a quicker pull-out. Keep the angular
+	# rate cap so the turn stays continuous and carries the current momentum.
+	var pitch_rate := STEERING_RESPONSE
+	if aim_pitch > pitch:
+		var dive := smoothstep(0.0, Dynamics.FULL_PULL_OUT_KMH, -velocity.y * 3.6)
+		pitch_rate = lerpf(STEERING_RESPONSE, PULL_UP_RESPONSE, dive)
+	var tilt := clampf((aim_pitch - pitch) * (1.0 - exp(-pitch_rate * delta)), -PITCH_RATE * delta, PITCH_RATE * delta)
 	return Vector2(wrapf(heading + key_yaw + mouse_yaw, -PI, PI), pitch + tilt)
 
 
@@ -352,7 +380,7 @@ func _powered_speed_limit(delta: float, forward: Vector3, powered: bool) -> floa
 	return cruise + _dive_gain
 
 
-func _move_upright(delta: float, command: Vector3, brake: bool, climb_limit: float) -> void:
+func _apply_thrust(delta: float, command: Vector3, brake: bool, climb_limit: float) -> void:
 	var forward := -_flight_frame.z
 	var level := Basis(Vector3.UP, heading)
 	var limit := _powered_speed_limit(delta, forward, command.z > 0.0 and not brake)
@@ -381,11 +409,6 @@ func _move_upright(delta: float, command: Vector3, brake: bool, climb_limit: flo
 		# Also bound the actual path during acceleration and changes of course.
 		if command.z > 0.0:
 			velocity = _limit_climb(velocity, level, climb_limit)
-	move_and_slide()
-	_motion_speed = minf(velocity.length(), get_real_velocity().length())
-	if global_position.y < minimum_height():
-		global_position.y = minimum_height()
-		velocity.y = maxf(0.0, velocity.y)
 
 
 func status_text() -> String:

@@ -144,6 +144,7 @@ func run() -> void:
 	await _check_pitch_stops()
 	print("CHECK STAGE roll into dive")
 	await _check_roll_into_dive()
+	await _check_immediate_pull()
 	await _check_loops()
 	await _check_bank_assist()
 	print("CHECK STAGE heading turns")
@@ -473,6 +474,55 @@ func _check_roll_into_dive() -> void:
 		"holding E preserves the deliberate bank during the turn")
 	await tick(180, Vector3.BACK)
 	check(body_frame().y.y > .999, "steady flight after the turn restores the upright body")
+
+
+func _check_immediate_pull() -> void:
+	for cockpit in [false, true]:
+		for kmh: float in [125.0, 350.0]:
+			# Exercise a banked pull, a throttle release and both sides of vertical.
+			for frames in [42, 52, 60, 65, 72]:
+				await cruise(kmh)
+				rig.first_person = cockpit
+				if frames == 52:
+					vehicle.roll.reset(deg_to_rad(25.0))
+				rig._update_view(0.0, true)
+				for i in frames:
+					mouse(Vector2(0, 32))
+					await tick(1, Vector3.BACK)
+				var label := "%.0f km/h, %d ticks, %s: " % [kmh, frames, "cockpit" if cockpit else "chase"]
+				var hull := body_frame()
+				var view: Basis = rig.camera.global_basis
+				var motion := vehicle.get_real_velocity()
+				var speed: float = vehicle.maneuver_speed()
+				check(motion.y < 0 and absf(vehicle.aim_pitch - pitch(hull)) > deg_to_rad(35),
+					label + "active dive still has substantial steering lead")
+				var gliding: bool = frames == 60
+				mouse(Vector2(0, -7))
+				await tick(1, Vector3.ZERO if gliding else Vector3.BACK)
+				check(hull.z.signed_angle_to(body_frame().z, hull.x) > 0.0
+					and view.z.signed_angle_to(rig.camera.global_basis.z, view.x) > 0.0,
+					label + "first small pull reverses the nose and view on the next tick")
+				check(motion.signed_angle_to(vehicle.get_real_velocity(), hull.x) > 0.0,
+					label + "the actual path follows the first pull")
+				if gliding:
+					check(vehicle.maneuver_speed() < speed and vehicle.maneuver_speed() > speed - .5,
+						label + "releasing thrust bleeds speed gradually")
+				else:
+					check(vehicle.maneuver_speed() >= speed - .05, label + "powered pull retains dive speed")
+
+	# Gliding is independent of the 60 km/h roll threshold.
+	await cruise(50.0)
+	for i in 42:
+		mouse(Vector2(0, 32))
+		await tick(1, Vector3.BACK)
+	var descent := vehicle.get_real_velocity()
+	mouse(Vector2(0, -7))
+	await tick(1)
+	check(descent.y < -5.0 and descent.signed_angle_to(vehicle.get_real_velocity(), Vector3.RIGHT) > 0.0,
+		"a slow pull without thrust immediately bends the path upward")
+	await tick(180)
+	check(vehicle.velocity.is_zero_approx() and body_frame().y.y > .999,
+		"gliding still comes to an upright stop")
 
 
 func _check_loops() -> void:

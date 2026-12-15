@@ -74,6 +74,11 @@ Horizontal steering gets stiffer at speed. The initial climb limit rises from
 **42°** at launch to about **64°** at **125 km/h**. **Space** still lifts the
 craft vertically at parking speed.
 
+To pull out, move the mouse up while diving. The first upward movement cancels
+any remaining downward steering input. The faster the descent, the quicker the
+nose responds. Keep **W** held for thrust or release it to glide through the
+pull-out while slowing down. **Ctrl** still brakes to a hover.
+
 For a loop, hold **W** and keep moving the mouse up through vertical. At
 **250 km/h** you can enter from level flight. At the default **125 km/h**,
 dive steeply first. Reaching **100 km/h** of downward speed opens the same

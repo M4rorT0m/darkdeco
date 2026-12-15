@@ -1,0 +1,27 @@
+# Lantern Quarter
+
+Press **8**, pick **Lantern Quarter** in the M menu, or pass `-- --scene=lantern` to Godot 4.7.2. **7** returns to the full city, which remains the default.
+
+![The detective beside Atlas at Café Lune](reference/cafe.png)
+
+## Walk the circuit
+
+Start at MERIDIAN. Walk into Café Lune, turn toward the illuminated COURIER marquee and cross the level bridge. At the sign, take the left bridge to the casino or the right one to VALMONT. The stairs by VALMONT lead back over a lookout, 3.6 m above the direct route. Use WASD and the mouse, with Shift to run.
+
+![The bridge to the newspaper court](reference/bridge.png)
+
+The three level spans are each 19 m long. One crossing takes about 9.7 s at the quarter's walking speed of 1.95 m/s, or 4.5 s at 4.2 m/s running, excluding acceleration. The two main courts measure 41 × 18 m and 40 × 12 m. The detective, street furniture, café and cars stay at their native scale.
+
+## Fly
+
+Press **F** beside either car. Hold **E** to rise clear of the street, then use **W** and the mouse to fly. **Q** lowers the car, **Space** brakes and **F** lands on a suitable surface. When parked, press **F** to exit. **R** restores both cars and the detective at the café. The [city flight controls](../openworld/speeder/README.md) apply here too.
+
+![Atlas on approach to the COURIER clock, between the casino and VALMONT](reference/flight.png)
+
+The promenade is at y = 0. The canyon floor is 280 m below it. The casino rises about 489 m above the promenade, VALMONT 467 m and LYSANDRE 377 m. The ten exteriors come from the original building scripts, with separate scaling for footprint, height above the promenade and depth below. The outer city and distant skyline also have collision surfaces. The district adds no flight lanes, altitude cap or whitelist of landing spots.
+
+This is an exterior scale study. Four frontages connect on foot. The other six buildings, including LYSANDRE and SERAPHINE, are destinations by air. The full city's rail service, lifts and story interiors are outside this test.
+
+## Check
+
+On macOS run `"$GODOT" --path . --position -2500,-2500 --script res://lantern/check.gd -- --no-hud` from the project root. This checks the walking circuit, railings on the direct bridge, both launches, clearance above and below the quarter, an unregistered landing and reset. The landing test places the Atlas on final approach. Run the menu self-test in normal game mode with `-- --scene=lantern --menu-selftest` so the walking camera captures the mouse. On Windows follow the repository's hidden-desktop instructions.

@@ -618,6 +618,10 @@ func _run_selftest() -> void:
 	_main.set("switch_log", reqs)   # main.gd: record switch requests instead of switching
 	var was_shot := Sim.shot_mode
 	Sim.shot_mode = false          # the walker and the fly camera react to input from here on
+	# Shot mode skips mouse capture, but the on-foot pilot requires it for movement.
+	var saved_mouse_mode := Input.mouse_mode
+	if was_shot and get_tree().has_group("speeder_vehicle"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var pl := get_tree().get_first_node_in_group("player")
 	if pl != null and "_active" in pl:
 		pl.set("_active", true)
@@ -819,6 +823,7 @@ func _run_selftest() -> void:
 	print("[menu-test] %s: %d failed before the real switch" % [Sim.scene, _fails])
 	# last step: a real switch through MORE, checked after the reload (setup above)
 	_main.set("switch_log", null)
+	Input.mouse_mode = saved_mouse_mode
 	Sim.shot_mode = was_shot
 	var to := "interior" if Sim.scene != "interior" else "city"
 	_tap(OPEN_KEY)

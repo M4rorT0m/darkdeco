@@ -3,6 +3,7 @@ extends RefCounted
 ## Rects are X/Z. Both stair openings and both ends of each bridge are cut from
 ## the court boundary below. The visible railing and its blocker share one edge.
 const D = preload("res://lantern/plan.gd")
+const Frontage = preload("res://lantern/frontage.gd")
 const Skyline = preload("res://lantern/skyline.gd")
 const Builder = preload("res://scripts/builder.gd")
 const Street = preload("res://lantern/street.gd")
@@ -23,7 +24,7 @@ const SOUTH := Rect2(-21, 0, 41, D.STORE)
 const NORTH := Rect2(-20, D.PRESS, 40, LEVEL.position.y - D.PRESS)
 const NEWS_HW := Press.DOORSTEP_W * D.PRESS_SCALE * 0.5
 const NEWS_BACK := D.PRESS - Press.DOORSTEP_OUT * D.PRESS_SCALE
-const ARCADE_HW := (Store.HALF_X + Store.TOWER_OUT) * D.STORE_SCALE
+const ARCADE_HW := Frontage.ARCADE_HALF * D.STORE_SCALE
 const ARCADE_BACK := D.STORE + (Store.ARCH_FRONT + 0.1 - Store.INNER_BACK) * D.STORE_SCALE
 var b: Builder
 var street := Street.new()

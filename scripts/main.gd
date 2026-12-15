@@ -116,8 +116,8 @@ const SCENE_INFO := {
 	"cornertest_b": ["dev", "Spike: the junction as solids, a hand-over camera"],
 	"charsheet": ["dev", "The detective's character sheet"],
 	"speeder": ["dev", "Fly the speeder, dock at the test jetty and walk on the platform"],
-	"pier": ["dev", "Walk between Velour, Atlas and Speedster and fly any of the three"],
-	"coachwork": ["dev", "Compare three speeders with J / K and fly them with Enter"],
+	"pier": ["dev", "Walk between three speeders or press P on the pier for all 13"],
+	"coachwork": ["dev", "Compare 13 speeders with J / K and fly them with Enter"],
 	"gardens_lab": ["dev", "Temporary: technique tests for THE GARDENS (plants, glass)"],
 	"getaway": ["game", "The prize car: out of the hall, through the window, down the tower"],
 }

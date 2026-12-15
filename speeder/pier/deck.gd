@@ -1,6 +1,7 @@
 extends Node3D
 ## The nose of each car faces the retractable rail along the negative-Z edge.
 const Letters = preload("res://press/letters.gd")
+const Session = preload("res://speeder/variants/session.gd")
 const Y := 5.0
 const SPACING := 6.6
 const HALF_WIDTH := 10.8
@@ -8,7 +9,6 @@ const FRONT := -8.0
 const BACK := 6.5
 const RAIL_H := 1.10
 const SIGN_Y := Y + 5.9
-const SIGN_Z := BACK - 0.19
 const POST := 0.08
 const RAIL_Z := FRONT + POST
 const GATE_TIME := 0.30
@@ -18,6 +18,13 @@ const RAIL := Color("#111c23")
 const SILVER := Color("#59747b")
 const AMBER := Color("#f6c27a")
 
+# A single reload request is consumed when the new pier is built. Returning
+# from a different scene always respects the original command-line selection.
+static var _next_fleet := -1
+var fleet := false
+var half_width := HALF_WIDTH
+var back := BACK
+var extra_bays := {}  # workshop index -> X, shared by signs and parking
 var _gate := Node3D.new()
 var _departing := false
 var _amount := 0.0
@@ -25,26 +32,38 @@ var _amount := 0.0
 
 func setup(world, opts: Dictionary) -> void:
 	add_to_group("test_pier_deck")
+	fleet = opts.has("pier-fleet") if _next_fleet < 0 else _next_fleet == 1
+	_next_fleet = -1
+	if fleet:
+		var count := Session.IDS.size() - 3
+		var per_side := ceili(count * 0.5)
+		half_width += per_side * SPACING
+		back = 8.0
+		for i in count:
+			var side := 1.0 if i < per_side else -1.0
+			extra_bays[3 + i] = side * (2 + i % per_side) * SPACING
 	var b = world.new_builder(self, "test_pier")
 	b.light = 0.0
 	b.fog = 0.0
 	# The slab conceals the whole height of the sliding barrier.
-	_block(b, Vector3(-HALF_WIDTH, Y - 1.17, FRONT), Vector3(HALF_WIDTH, Y, BACK),
+	_block(b, Vector3(-half_width, Y - 1.17, FRONT), Vector3(half_width, Y, back),
 		{"all": STONE, "top": "#192a31", "bottom": DEEP, "vmul": [Y - 1.17, Y, 0.55, 1.08]})
-	_block(b, Vector3(-HALF_WIDTH + 0.55, Y - 1.52, FRONT + 0.55),
-		Vector3(HALF_WIDTH - 0.55, Y - 1.16, BACK - 0.55), DEEP)
-	b.box(Vector3(-HALF_WIDTH, Y - 0.15, FRONT - 0.012), Vector3(HALF_WIDTH, Y - 0.10, FRONT), SILVER)
+	_block(b, Vector3(-half_width + 0.55, Y - 1.52, FRONT + 0.55),
+		Vector3(half_width - 0.55, Y - 1.16, back - 0.55), DEEP)
+	b.box(Vector3(-half_width, Y - 0.15, FRONT - 0.012), Vector3(half_width, Y - 0.10, FRONT), SILVER)
 	_gantry(b)
 	_bay(b, SPACING, "VELOUR")
 	_bay(b, 0.0, "ATLAS")
 	_bay(b, -SPACING, "SPEEDSTER")
+	for i in extra_bays:
+		_bay(b, extra_bays[i], Session.IDS[i].to_upper())
 
 	# Walk three sides from corner to corner. The two fixed end posts are
 	# also the jambs for the flight barrier, which needs no second posts.
-	var a := Vector3(-HALF_WIDTH + POST * 0.5, Y, RAIL_Z)
+	var a := Vector3(-half_width + POST * 0.5, Y, RAIL_Z)
 	var c := Vector3(-a.x, Y, a.z)
-	var corners := PackedVector3Array([a, Vector3(a.x, Y, BACK - POST * 0.5),
-		Vector3(c.x, Y, BACK - POST * 0.5), c])
+	var corners := PackedVector3Array([a, Vector3(a.x, Y, back - POST * 0.5),
+		Vector3(c.x, Y, back - POST * 0.5), c])
 	for i in corners.size() - 1:
 		_rail(b, corners[i], corners[i + 1])
 	for p in [a, c]:
@@ -61,6 +80,12 @@ func setup(world, opts: Dictionary) -> void:
 	set_physics_process(false)
 	if opts.has("inside-check"):
 		load("res://tower/regions/env.gd")._inside_check(self)
+
+
+func toggle_fleet() -> void:
+	if _next_fleet < 0:
+		_next_fleet = int(not fleet)
+		get_tree().reload_current_scene.call_deferred()
 
 
 func set_departing(active: bool) -> void:
@@ -105,20 +130,23 @@ func _gantry(b) -> void:
 	# Only the rear corners carry the nameplates. The space in between
 	# remains clear for the chase camera when boarding and launching.
 	for side: float in [-1.0, 1.0]:
-		var px := (HALF_WIDTH - 0.22) * side
-		_block(b, Vector3(px - 0.22, Y, BACK - 0.43), Vector3(px + 0.22, SIGN_Y + 1.0, BACK),
+		var px := (half_width - 0.22) * side
+		_block(b, Vector3(px - 0.22, Y, back - 0.43), Vector3(px + 0.22, SIGN_Y + 1.0, back),
 			{"all": STONE, "top": DEEP, "vmul": [Y, SIGN_Y + 1.0, 0.70, 1.35]})
-		_block(b, Vector3(px - 0.105, Y, BACK - 0.49), Vector3(px + 0.105, SIGN_Y + 1.12, BACK - 0.10),
+		_block(b, Vector3(px - 0.105, Y, back - 0.49), Vector3(px + 0.105, SIGN_Y + 1.12, back - 0.10),
 			{"all": "#304650", "top": DEEP, "vmul": [Y, SIGN_Y + 1.12, 0.52, 1.36]})
-	_block(b, Vector3(-HALF_WIDTH + 0.30, SIGN_Y + 0.26, SIGN_Z + 0.07),
-		Vector3(HALF_WIDTH - 0.30, SIGN_Y + 0.64, BACK - 0.018), RAIL)
+	_block(b, Vector3(-half_width + 0.30, SIGN_Y + 0.26, back - 0.12),
+		Vector3(half_width - 0.30, SIGN_Y + 0.64, back - 0.018), RAIL)
 
 
 func _bay(b, x: float, title: String) -> void:
 	# Broken corner stripes leave a clear strip across the doors.
+	# The flight cylinder extends equally far either way from the roll pivot,
+	# even on the short-nose bus with most of its body behind the driver.
+	var half_length := 5.70 if fleet else 4.36
 	for side: float in [-1.0, 1.0]:
 		for end: float in [-1.0, 1.0]:
-			var corner := Vector3(x + side * 2.25, Y + 0.003, 0.4 + end * 4.36)
+			var corner := Vector3(x + side * 2.25, Y + 0.003, 0.4 + end * half_length)
 			var along := Vector3(-side, 0, 0)
 			var inward := Vector3(0, 0, -end)
 			var p := corner + along * 0.35
@@ -129,7 +157,7 @@ func _bay(b, x: float, title: String) -> void:
 			b.beam(q - inward * 0.014, corner + inward * 1.8, 0.065, 0.008, SILVER)
 
 	# A narrow warm strip in the break between the forward markings.
-	var centre := Vector3(x, Y + 0.004, -3.96)
+	var centre := Vector3(x, Y + 0.004, 0.4 - half_length)
 	var spill := Color("#d08e4d", 0.30)
 	var edge := Color("#d08e4d", 0.0)
 	for direction: float in [-1.0, 1.0]:
@@ -139,11 +167,11 @@ func _bay(b, x: float, title: String) -> void:
 	b.box(centre - Vector3(0.43, 0.006, 0.05), centre + Vector3(0.43, 0.006, 0.05), AMBER)
 
 	var y := SIGN_Y
-	var z := SIGN_Z
+	var z := back - 0.19
 	var h := 0.52
 	var style := {"track": 0.27, "depth": 0.012, "side": "#ae7844"}
 	var half := Letters.width(title, h, style) * 0.5 + 0.30
-	_block(b, Vector3(x - half, y, z - 0.03), Vector3(x + half, y + 0.90, BACK), DEEP)
+	_block(b, Vector3(x - half, y, z - 0.03), Vector3(x + half, y + 0.90, back), DEEP)
 	for side: float in [-1.0, 1.0]:
 		for i in 3:
 			var start := Vector3(x + side * half, y + 0.60 - i * 0.15, z + 0.025)

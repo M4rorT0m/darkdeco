@@ -92,7 +92,7 @@ func _build_atlas(world, geometry: Node3D) -> void:
 	landing.set_envelope(_atlas_size)
 	deck_drop = maxf(0.0, landing.hover_height() + dimensions.z - Workshop.ATLAS_DECK_GAP)
 
-func _add_parked(world, title: String, body: GDScript, pad: Dictionary) -> Parked:
+func _add_parked(world, title: String, body: Object, pad: Dictionary) -> Parked:
 	var car := Parked.new()
 	car.name = "Parked" + title
 	car.model_name = title

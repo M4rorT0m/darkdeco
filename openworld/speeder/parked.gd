@@ -14,7 +14,7 @@ var model_name := "Speedster"
 var deck_drop := 0.0
 
 
-func setup(world, car, pad: Dictionary, body: GDScript = Model) -> void:
+func setup(world, car, pad: Dictionary, body: Object = Model) -> void:
 	collision_layer = 4
 	collision_mask = 0
 	geometry = Node3D.new()

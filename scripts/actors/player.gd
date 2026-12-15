@@ -36,6 +36,8 @@ const CAPSULE_R := 0.26
 const CAPSULE_H := 1.80
 
 var rig: Node3D
+var walk_speed := WALK_SPEED
+var run_speed := RUN_SPEED
 var stride_world := 1.0      ## world meters per gait cycle at full walking stride
 var yaw := 0.0
 var phase := 0.0
@@ -144,7 +146,7 @@ func _physics_process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and cam.has_meta("walk_yaw"):
 		wish = wish.rotated(Vector3.UP, cam.global_rotation.y)
-	var target_speed: float = (RUN_SPEED if _running() else WALK_SPEED) * minf(wish.length(), 1.0)
+	var target_speed: float = (run_speed if _running() else walk_speed) * minf(wish.length(), 1.0)
 	var want: Vector3 = wish.normalized() * target_speed if wish.length() > 0.01 else Vector3.ZERO
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	var st: float = ACCEL_T if want.length() > hv.length() + 0.01 else DECEL_T
@@ -179,9 +181,9 @@ func _physics_process(delta: float) -> void:
 	yaw_rate = _yaw_v
 	yaw = wrapf(yaw + _yaw_v * delta, -PI, PI)
 	# gait amount follows the real ground speed (walk = 1, run up to 1.3)
-	var g_target: float = clampf(spd / WALK_SPEED, 0.0, 1.0)
-	if spd > WALK_SPEED:
-		g_target = 1.0 + 0.3 * clampf((spd - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0.0, 1.0)
+	var g_target: float = clampf(spd / walk_speed, 0.0, 1.0)
+	if spd > walk_speed:
+		g_target = 1.0 + 0.3 * clampf((spd - walk_speed) / (run_speed - walk_speed), 0.0, 1.0)
 	if rig.has_method("stride_m") and bool(rig.cfg.get("mocap", false)):
 		stride_world = rig.stride_m(gait)
 	var adv: float = moved.length() / (stride_world * maxf(gait if gait < 1.0 else 1.0, 0.45))
@@ -203,7 +205,7 @@ func _physics_process(delta: float) -> void:
 	var acc: Vector3 = (hv - _prev_hv) / maxf(delta, 1e-4)
 	_prev_hv = hv
 	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
-	var lean_t: float = clampf(acc.dot(fwd) * LEAN_K, -LEAN_MAX, LEAN_MAX) + 7.0 * clampf((spd - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0.0, 1.0)
+	var lean_t: float = clampf(acc.dot(fwd) * LEAN_K, -LEAN_MAX, LEAN_MAX) + 7.0 * clampf((spd - walk_speed) / (run_speed - walk_speed), 0.0, 1.0)
 	var bank_t: float = clampf(yaw_rate * spd * BANK_K, -BANK_MAX, BANK_MAX)
 	_lean = lerpf(_lean, lean_t, 1.0 - exp(-6.0 * delta))
 	# coat: an under-damped spring pulled opposite to the body's acceleration (incl. the
@@ -242,4 +244,4 @@ static func _approach(cur: float, target: float, rate: float, dt: float) -> floa
 func _apply_pose(spd: float = WALK_SPEED) -> void:
 	rig.rotation = Vector3(0.0, yaw, 0.0)
 	var breath: float = sin(TAU * _t / 4.2) * clampf(1.0 - gait * 2.0, 0.0, 1.0)
-	rig.pose_walk(phase, gait, clampf(spd / WALK_SPEED, 0.0, 1.0), {"lean": _lean, "bank": _bank, "breath": breath, "hem": _hem, "arms": _arms})
+	rig.pose_walk(phase, gait, clampf(spd / walk_speed, 0.0, 1.0), {"lean": _lean, "bank": _bank, "breath": breath, "hem": _hem, "arms": _arms})

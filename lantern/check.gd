@@ -58,6 +58,7 @@ func run() -> void:
 		check(walker.global_position.distance_to(HOME) < 0.1, "boarding point at home")
 		check(walker.rig.global_basis.get_scale().is_equal_approx(Vector3.ONE), "full-size detective")
 		check_grid(main)
+		check_free_camera(main.rig)
 		check_views()
 		check_arcade()
 		var complete := true
@@ -117,6 +118,33 @@ func check_grid(main: Node) -> void:
 	nav.close_plan()
 	main.rig.hud.visible = visible
 	check(grid.visible == visible, "ground markings follow HUD")
+
+
+func check_free_camera(rig: Node) -> void:
+	# Exercise the same handoffs as K / P without capturing the mouse in shot mode.
+	var camera: Camera3D = rig.camera
+	var before := camera.global_transform
+	var offset := camera.frustum_offset
+	var start := walker.global_position
+	rig._switch_view(rig.View.FREE)
+	check(not walker.can_process() and not vehicle.can_process() and not paused, "detach only the pilot and cars")
+	rig._fly.pos = Vector3(12, 9.5, 16)
+	rig._fly.yaw = 0.655
+	rig._fly.pitch = -0.38
+	rig._fly._apply()
+	rig._update_hud()
+	check(rig.navigation.at.is_equal_approx(Vector2(12, 16)), "compass follows free camera")
+	var fixed := camera.global_transform
+	rig._switch_view(rig.View.PARKED)
+	check(walker.can_process() and vehicle.can_process(), "resume controls with a fixed view")
+	rig._update_view(DT)
+	check(camera.global_transform.is_equal_approx(fixed), "parked view stays fixed")
+	rig._switch_view(rig.View.FREE)
+	check(camera.global_transform.is_equal_approx(fixed), "release without changing the shot")
+	rig._switch_view(rig.View.PLAY)
+	check(camera.global_transform.is_equal_approx(before) and camera.frustum_offset.is_equal_approx(offset)
+		and camera.projection == Camera3D.PROJECTION_FRUSTUM, "restore walking view and lens")
+	check(walker.global_position.is_equal_approx(start) and walker.can_process(), "return to the pilot in place")
 
 
 func check_views() -> void:

@@ -6,6 +6,14 @@ The [macOS desktop starter](../cornertest_b/launch.applescript) opens this quart
 
 ![The detective beside Atlas at Café Lune](reference/cafe.png)
 
+## Scout a view
+
+Press **K** on foot or in either car. The detective and cars stay in place while you fly the camera. From the cockpit, the camera starts outside the car. Move with **WASD**, look with the mouse, climb with **E** and descend with **Q**. The wheel changes speed and holding **Shift** triples it. **Tab** releases or recaptures the mouse.
+
+Press **P** to park the camera and play from that fixed viewpoint. Press **P** again to adjust the shot. **K** returns to the usual walking, chase or cockpit view at the player's current location. The compass and **G** map track the detached camera. **F3** hides the overlays and grid for a clear shot.
+
+![Free camera above the Atlas and Speedster looking across to The Courier](reference/freecam.png)
+
 ## Choose a building site
 
 The compass at the foot of the bridge points north toward THE COURIER. The lower-right display shows the current cell and the camera's compass direction on foot and in flight. **F3** hides or restores both the grid and the instruments.

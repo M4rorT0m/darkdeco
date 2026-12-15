@@ -1,11 +1,26 @@
 extends RefCounted
 ## Workshop selection survives scene reloads; no global game settings are changed.
-const IDS := ["tourer", "streamliner", "original"]
-const TITLES := ["ATLAS · TOURER", "VELOUR · ROADSTER", "SPEEDSTER · ORIGINAL"]
+const IDS := ["tourer", "streamliner", "original",
+	"lido", "fleche", "eclipse", "motte", "regent", "orion",
+	"porter", "courier", "cistern", "aerobus"]
+const TITLES := ["ATLAS · TOURER", "VELOUR · ROADSTER", "SPEEDSTER · ORIGINAL",
+	"LIDO · SPYDER", "FLÈCHE · GRAND PRIX", "ÉCLIPSE · COUPÉ",
+	"MOTTE · STADTWAGEN", "REGENT · COUPÉ DE VILLE", "ORION · CRUISER",
+	"PORTER · PICKUP", "COURIER · LUFTPOST", "CISTERN · TANKWAGEN", "AEROBUS · SHUTTLE"]
 const NOTES := [
 	"Lange Haube · offene Fondbank · aufrechte Scheibe",
 	"Flacher Zweisitzer · geschwungene Seitenkörper · Bootsheck",
 	"Unser bisheriger Speeder · freiliegende Doppelturbinen",
+	"Kurzer Bug · niedrige Scheibe · zwei Heckhöcker",
+	"Schmaler Kühler · Einzelcockpit · langes Spitzheck",
+	"Tropfenform · geteilte Scheiben · silberner Dachgrat",
+	"Kurzer Stadtwagen · rundes Stoffdach",
+	"Offener Chauffeursplatz · geschlossener Salon",
+	"Drei Scheinwerfer · Stromlinienheck mit Mittelflosse",
+	"Einzelkabine · offene Pritsche mit Heckklappe",
+	"Kurze Haube · hoher gerippter Postkoffer",
+	"Langer Tropfentank mit zwei Spannbändern",
+	"Panoramafenster · Zielanzeige über der Front",
 ]
 static var selected := 0
 static var flight := false

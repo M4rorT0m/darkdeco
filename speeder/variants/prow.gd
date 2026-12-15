@@ -22,6 +22,8 @@ const KEEL := 0.46
 var stations: Array
 var upright: bool
 var rake: float
+var enamel: Callable
+var grille := "vertical"
 
 
 static func build(b, tourer: bool) -> void:
@@ -36,7 +38,8 @@ static func build(b, tourer: bool) -> void:
 
 func _point(s: Vector4, y: float, z: float) -> Vector3:
 	# Only the very front of the roadster leans back with its radiator.
-	var lean := rake * (1.0 - smoothstep(stations[0].x, -3.15, s.x))
+	var nose_end: float = stations[0].x + 0.62 if enamel.is_valid() else -3.15
+	var lean := rake * (1.0 - smoothstep(stations[0].x, nose_end, s.x))
 	return Vector3(s.x + lean * (y - 1.10), y, z)
 
 
@@ -88,6 +91,8 @@ static func atlas_enamel(y: float) -> Color:
 
 
 func _paint(p: Vector3, n: Vector3) -> Color:
+	if enamel.is_valid():
+		return enamel.call(p, n)
 	var colour := atlas_enamel(p.y) if upright else Color("#385664").lerp(Color("#9cb5b6"), smoothstep(0.42, 1.56, p.y))
 	# Painted bands of sky along the rolled edges and shadow under the sill.
 	var sky := maxf(n.y, 0.0)
@@ -139,6 +144,39 @@ func _radiator(b) -> void:
 		b.quad(opening[i], opening[j], back[j], back[i], "#192d36", inward)
 	b.poly(back, DEEP, normal)
 	# Clip the flute ends to the curved opening, including its bottom corners.
+	if grille != "vertical":
+		_bars(b, back)
+	else:
+		_flutes(b, back)
+	_bumper(b)
+
+
+func _bars(b, back: PackedVector3Array) -> void:
+	# Intersect each rail with the recessed opening, retaining the crown and rake.
+	var bottom := back[0].y
+	var top := bottom
+	for point in back:
+		bottom = minf(bottom, point.y)
+		top = maxf(top, point.y)
+	var split := grille == "split"
+	var count := 4 if split else 6
+	for i in count:
+		var y := lerpf(bottom, top, (i + 0.5) / count)
+		var width := 0.0
+		for j in back.size():
+			var a := back[j - 1]
+			var c := back[j]
+			if minf(a.y, c.y) <= y and y < maxf(a.y, c.y):
+				width = maxf(width, lerpf(a.z, c.z, (y - a.y) / (c.y - a.y)))
+		for side: float in [-1.0, 1.0]:
+			var start := _face(y, 0.0, 0.10 if split else 0.064)
+			var end := _face(y, width * side, 0.052)
+			b.beam(start, end, 0.042, 0.048 if split else 0.026, _metal)
+	if split:
+		b.beam(_face(bottom, 0.0, 0.093), _face(top, 0.0, 0.093), 0.09, 0.074, _metal)
+
+
+func _flutes(b, back: PackedVector3Array) -> void:
 	var count := 5 if upright else 4
 	for i in range(-count, count + 1):
 		var z: float = float(i) * stations[0].w * 0.772 / count
@@ -158,6 +196,9 @@ func _radiator(b) -> void:
 			b.beam(_face(bottom, z, 0.111), _face(top, z, 0.111), 0.027, 0.018, SILVER)
 		else:
 			b.beam(_face(bottom, z, 0.034), _face(top, z, 0.034), 0.022, 0.026, _flute)
+
+
+func _bumper(b) -> void:
 	# A short stepped blade below the grille stays between the air intakes.
 	var width := 0.715 if upright else 0.645
 	var centre := _face(0.495, 0.0, 0.175)

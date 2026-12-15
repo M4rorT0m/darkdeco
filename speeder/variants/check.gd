@@ -6,6 +6,8 @@ const Sim = preload("res://scripts/sim.gd")
 const Session = preload("res://speeder/variants/session.gd")
 const Driver = preload("res://speeder/driver.gd")
 const Vehicle = preload("res://speeder/actors/vehicle.gd")
+const Turbines = preload("res://speeder/variants/turbines.gd")
+const Rotors = preload("res://speeder/rotors.gd")
 const DT := 1.0 / 60.0
 var main: Node
 var vehicle
@@ -71,19 +73,36 @@ func _same_anchors(a: PackedVector3Array, b: PackedVector3Array) -> bool:
 
 func _mesh_summary() -> Dictionary:
 	var count := 0
+	var shapes := PackedInt64Array()
+	var amber_front := false
+	var amber_tail := false
 	var minimum := Vector3.INF
 	var maximum := -Vector3.INF
 	var overflow := 0.0
 	var hull: CollisionShape3D = vehicle.hull_shape
+	var model: Node3D = vehicle.assembly.get_node("Model")
 	for node in vehicle.assembly.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
 		if instance.mesh == null:
 			continue
+		var tail: bool = is_instance_valid(vehicle.rear_lights) and vehicle.rear_lights.is_ancestor_of(instance)
 		for surface in instance.mesh.get_surface_count():
 			var arrays := instance.mesh.surface_get_arrays(surface)
-			for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-				var world_vertex := instance.to_global(vertex)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var colours = arrays[Mesh.ARRAY_COLOR]
+			# Equal bounding boxes can still enclose very different coachwork.
+			if model.is_ancestor_of(instance):
+				shapes.append(hash(vertices))
+			for i in vertices.size():
+				var world_vertex := instance.to_global(vertices[i])
 				var local_vertex: Vector3 = vehicle.assembly.to_local(world_vertex)
+				if colours != null and ((tail and not amber_tail) or (not amber_front and local_vertex.x < -0.5)):
+					var c: Color = colours[i]
+					if c.r > 0.75 and c.r > c.g and c.g > c.b:
+						if tail:
+							amber_tail = local_vertex.x > 1.65
+						else:
+							amber_front = true
 				minimum = minimum.min(local_vertex)
 				maximum = maximum.max(local_vertex)
 				count += 1
@@ -93,11 +112,69 @@ func _mesh_summary() -> Dictionary:
 					var cylinder := hull.shape as CylinderShape3D
 					overflow = maxf(overflow, absf(p.y) - cylinder.height * 0.5)
 					overflow = maxf(overflow, Vector2(p.x, p.z).length() - cylinder.radius)
-	return {"count": count, "minimum": minimum, "maximum": maximum, "overflow": overflow}
+	return {"count": count, "shapes": shapes, "minimum": minimum, "maximum": maximum,
+		"overflow": overflow, "lamps": amber_front and amber_tail}
 
 
 func _same_mesh(a: Dictionary, b: Dictionary) -> bool:
-	return a.count == b.count and a.minimum.is_equal_approx(b.minimum) and a.maximum.is_equal_approx(b.maximum)
+	return a.count == b.count and a.shapes == b.shapes and a.minimum.is_equal_approx(b.minimum) \
+		and a.maximum.is_equal_approx(b.maximum)
+
+
+func _fan_fits(model: Node3D, centre: Vector3, shell: MeshInstance3D, blades: MeshInstance3D) -> bool:
+	# Only measure the lip ahead of the shaft. A nacelle can widen, taper or
+	# change height behind it, and each body can use a different intake size.
+	var inverse := model.global_transform.affine_inverse()
+	var rim := AABB(centre, Vector3.ZERO)
+	for p: Vector3 in (inverse * shell.global_transform) * shell.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if p.x <= centre.x:
+			rim = rim.expand(p)
+	var scale := rim.size.x / 0.136
+	var radius := 0.60 * scale
+	var axis := rim.get_center()
+	if radius <= 0.0 or Vector2(axis.y - centre.y, axis.z - centre.z).length() > 0.005:
+		return false
+	if absf(rim.size.y * 0.5 - radius) > 0.01 or rim.size.z * 0.5 < radius - 0.01:
+		return false
+	var span := 0.0
+	for p: Vector3 in (inverse * blades.global_transform) * blades.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		span = maxf(span, Vector2(p.y - centre.y, p.z - centre.z).length())
+	return span > 0.5 * radius and span < radius
+
+
+func _check_equipment(label: String, summary: Dictionary) -> void:
+	var model: Node3D = vehicle.assembly.get_node("Model")
+	check(summary.lamps and model.find_children("*", "Light3D", true, false).is_empty(),
+		label + ": painted amber lamps at nose and tail without engine lights")
+	vehicle.set_rear_light(false)
+	var off: bool = not vehicle.rear_lights.is_visible_in_tree()
+	vehicle.set_rear_light(true)
+	check(off and vehicle.rear_lights.is_visible_in_tree(), label + ": rear lamps switch off and on")
+	var classic := label in ["tourer", "streamliner"]
+	if classic:
+		check(model.find_children("*Turbine*", "Node3D", true, false).size() == 4,
+			label + ": four turbines fitted below fenders")
+	var left := Vector3.ZERO
+	for side in ["Left", "Right"]:
+		var pivot := model.get_node_or_null("Rotors/" + side) as Node3D
+		var shell := model.find_child("FrontTurbine" + side, true, false) as Node3D
+		var mesh := shell.get_node_or_null("surfaces") as MeshInstance3D if shell else null
+		var blades := pivot.get_node_or_null("surfaces") as MeshInstance3D if pivot else null
+		if not mesh or not blades:
+			check(false, label + ": missing " + side + " intake or blades")
+			continue
+		var centre := model.to_local(pivot.global_position)
+		if side == "Left":
+			left = centre
+		else:
+			check(left.z < 0 and centre.is_equal_approx(left * Vector3(1, 1, -1)),
+				label + ": front shafts mirror each other across the centreline")
+		if classic:
+			check(is_equal_approx(centre.y, Turbines.HUB_Y) and is_equal_approx(absf(centre.z), Turbines.AXIS),
+				label + ": classic fan height and offset preserved")
+		# Measure in the rotor frame so upward-facing ducts use their shaft axis.
+		var rotors := pivot.get_parent() as Node3D
+		check(_fan_fits(rotors, pivot.position, mesh, blades), label + ": " + side + " fan fits its own intake")
 
 
 func _flight_trace() -> Array:
@@ -148,6 +225,9 @@ func _same_trace(a: Array, b: Array) -> bool:
 
 
 func run() -> void:
+	check(Session.IDS.slice(0, 3) == ["tourer", "streamliner", "original"] and Session.IDS.size() >= 13
+		and Session.TITLES.size() == Session.IDS.size() and Session.NOTES.size() == Session.IDS.size(),
+		"original slots preserved and at least ten additional named bodies available")
 	await _load_scene("speeder", 2, true)
 	if vehicle == null:
 		printerr("COACHWORK CHECK: original speeder missing")
@@ -156,7 +236,7 @@ func run() -> void:
 	var original_anchors := _anchors()
 	var original_mesh := _mesh_summary()
 	var original_trace: Array = await _flight_trace()
-	var summaries: Array[Dictionary] = []
+	var summaries := {}
 	for index in Session.IDS.size():
 		var label: String = Session.IDS[index]
 		await _load_scene("coachwork", index, false)
@@ -177,13 +257,19 @@ func run() -> void:
 		check(vehicle.assembly.get_node("Model").scale.is_equal_approx(Vector3.ONE * 0.8), label + ": body retains established scale")
 		check(_same_anchors(_anchors(), original_anchors), label + ": flight preserves hands, legs and eye position")
 		var summary := _mesh_summary()
-		summaries.append(summary)
+		if index == 2:
+			check(_same_mesh(summary, original_mesh), "original choice preserves the existing vehicle geometry")
+		else:
+			var distinct := not _same_mesh(summary, original_mesh)
+			for other in summaries.values():
+				distinct = distinct and not _same_mesh(summary, other)
+			check(distinct, label + ": geometry differs from the original and all earlier bodies")
+		summaries[label] = summary
 		check(summary.count > 0 and summary.overflow <= 0.0001, label + ": final hull encloses every body and driver vertex")
 		check(vehicle.speed_limit_kmh() == 125.0, label + ": initial speed limit unchanged")
 		check(is_instance_valid(vehicle.rear_lights), label + ": model completed with switchable rear lights")
-		if index != 2:
-			check(vehicle.assembly.find_children("*Turbine*", "Node3D", true, false).size() == 4,
-				label + ": four original-design turbines fitted below fenders")
+		if index != 2 and is_instance_valid(vehicle.rear_lights):
+			_check_equipment(label, summary)
 		check(not vehicle.test_move(vehicle.global_transform, Vector3.ZERO, null, vehicle.safe_margin, true),
 			label + ": enlarged hull is clear of the test jetty at rest")
 		var camera = main.rig.controller
@@ -205,14 +291,14 @@ func run() -> void:
 			label + ": existing boarding transition returns to seat")
 		var trace: Array = await _flight_trace()
 		check(_same_trace(trace, original_trace), label + ": identical thrust, mouse, roll and yaw inputs reproduce the original flight trace")
+		var fans := vehicle.assembly.get_node_or_null(^"Model/Rotors") as Rotors
+		check(fans != null and fans.angular_speed > 0.0 and absf(fans.get_node("Left").rotation.x) > 0.001
+			and is_equal_approx(fans.get_node("Left").rotation.x, -fans.get_node("Right").rotation.x),
+			label + ": front fans counter-rotate in flight")
 		var needle := vehicle.assembly.get_node_or_null(^"Model/SpeedometerNeedle") as Node3D
 		check(needle != null and absf(needle.rotation.x - Vehicle.Cockpit.speedometer_angle(
 			vehicle.maneuver_speed() * 3.6)) < 0.001, label + ": cockpit needle tracks measured flight speed")
-	if summaries.size() == 3:
-		check(not _same_mesh(summaries[0], summaries[1]), "tourer and streamliner have distinct geometry")
-		check(not _same_mesh(summaries[0], original_mesh) and not _same_mesh(summaries[1], original_mesh),
-			"both new bodies differ from the original")
-		check(_same_mesh(summaries[2], original_mesh), "original choice preserves the existing vehicle geometry")
+	check(summaries.size() == Session.IDS.size(), "every workshop ID is unique and loaded successfully")
 	print("COACHWORK CHECK: ", checks - failures.size(), "/", checks, " passed")
 	if is_instance_valid(main):
 		main.queue_free()

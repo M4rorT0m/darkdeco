@@ -1,6 +1,7 @@
 extends "res://speeder/actors/roadster.gd"
 ## A different body around the exact same controller, controls, cockpit and detective.
 const Session = preload("res://speeder/variants/session.gd")
+const Coach = preload("res://speeder/variants/coach.gd")
 const Cabriolet = preload("res://speeder/variants/cabriolet.gd")
 const ATLAS_DECK_GAP := 0.10
 var variant_index := 0
@@ -16,7 +17,7 @@ func setup(world, opts: Dictionary) -> void:
 	super.setup(world, local_opts)
 	if is_instance_valid(assembly) and variant_index != 2:
 		var envelope := measure_envelope(assembly)
-		if atlas and inspection:
+		if inspection and (atlas or variant_index >= 3):
 			position.y = ATLAS_DECK_GAP - envelope.z
 		if is_instance_valid(hull_shape):
 			var cylinder := hull_shape.shape as CylinderShape3D
@@ -39,8 +40,11 @@ func _build_model(world, geometry: Node3D) -> void:
 	if variant_index == 2:
 		super._build_model(world, geometry)
 		return
-	var body_script = load("res://speeder/variants/%s.gd" % Session.IDS[variant_index])
-	rear_lights = body_script.build(world, geometry)
+	var id: String = Session.IDS[variant_index]
+	if variant_index >= 3:
+		rear_lights = Coach.new(id).build(world, geometry)
+	else:
+		rear_lights = load("res://speeder/variants/%s.gd" % id).build(world, geometry)
 	if variant_index == 0:
 		atlas = Cabriolet.new()
 		atlas.setup(world, geometry)

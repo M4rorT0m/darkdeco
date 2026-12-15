@@ -343,7 +343,8 @@ func _settle_route() -> void:
 
 
 func _check_full_roll() -> void:
-	_place_flight(Vector3(0, Plan.top_y() + 100.0, 0), 0.0)
+	# Leave room for all four manoeuvres above the outlying towers.
+	_place_flight(Vector3(0, Plan.top_y() + 1000.0, 0), 0.0)
 	await physics_frame
 	vehicle.adjust_speed_limit(100.0)
 	vehicle.velocity = Vector3(0, 0, -Vehicle.MAX_SPEED)
@@ -351,7 +352,7 @@ func _check_full_roll() -> void:
 	var seated_transform: Transform3D = vehicle.driver.transform
 	var start := vehicle.global_position
 	await key(KEY_W, true)
-	var roll_keys := [KEY_RIGHT, KEY_LEFT] if vehicle.upright_flight() else [KEY_D, KEY_A]
+	var roll_keys := [KEY_RIGHT, KEY_LEFT, KEY_D, KEY_A] if vehicle.upright_flight() else [KEY_D, KEY_A]
 	for code in roll_keys:
 		if not vehicle.upright_flight():
 			vehicle.roll.reset()
@@ -366,11 +367,17 @@ func _check_full_roll() -> void:
 			turned += wrapf(vehicle.roll.angle - before, -PI, PI)
 			min_up = minf(min_up, vehicle.cockpit_transform().basis.y.y)
 		await key(code, false)
-		if vehicle.upright_flight():
+		if code in [KEY_RIGHT, KEY_LEFT]:
 			check(absf(turned * direction - TAU) < .01 and min_up < -.98,
 				"one complete roll per held " + OS.get_keycode_string(code))
 			check(vehicle.cockpit_transform().basis.y.y > .999, "holding the roll key still finishes upright")
 			await tick(1, Vector3(0, 0, 1))  # Release re-arms the next roll.
+		elif vehicle.upright_flight():
+			check(turned * direction > TAU * 2.0 and min_up < -.98 and absf(vehicle.heading) < .001,
+				OS.get_keycode_string(code) + " rolls continuously at full speed without yaw")
+			await tick(150, Vector3.BACK)
+			check(vehicle.cockpit_transform().basis.y.y > .999 and absf(vehicle.roll.rate) < .01,
+				"releasing " + OS.get_keycode_string(code) + " restores upright flight")
 		else:
 			check(turned * direction > TAU, "classic full turn from key " + OS.get_keycode_string(code))
 		check(Vector2(vehicle.global_position.x - start.x, vehicle.global_position.y - start.y).length() < .02, "roll key does not silently strafe or climb during forward flight")

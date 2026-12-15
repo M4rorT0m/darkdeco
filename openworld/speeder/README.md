@@ -24,7 +24,7 @@ a single original speeder.
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around without changing mouse steering; release to recenter | Release/capture mouse |
 | W / S | Forward / brake then reverse at up to 18 km/h | Walk |
-| A / D | Strafe left / right | Walk sideways |
+| A / D | Strafe below 60 km/h, hold to roll at 60 km/h or faster | Walk sideways |
 | Q / E | Hold to turn left / right continuously | — |
 | Left / right arrows | One roll per press from 60 km/h forward speed | Walk sideways |
 | R | Reset both cars at MERIDIAN and return on foot beside Atlas | Same |
@@ -44,8 +44,10 @@ the setting survives landing, re-entry and R reset. Reverse, strafe and vertical
 movement reach 5 m/s each. The selected limit caps combined movement too.
 The cockpit speedometer tracks actual travel speed in km/h.
 
-Use **A/D** to slide alongside a berth while keeping your heading. The hull leans
-into the movement and rocks back gently on release. Hold **Q** or **E** to turn
+Below **60 km/h**, use **A/D** to slide alongside a berth while keeping your
+heading. At **60 km/h** and above, hold **A/D** to roll left or right. Release
+to level out. Slowing below the threshold switches a held key back to sideways
+thrust. The HUD follows the measured speed. Hold **Q** or **E** to turn
 smoothly through 360° and keep turning, in place or at speed. Faster, tighter
 turns lean farther. For one full roll, tap **←** or **→** at 60 km/h forward
 speed or more. The speeder rights itself after the manoeuvre.

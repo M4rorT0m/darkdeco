@@ -135,6 +135,8 @@ func run() -> void:
 		await _check_hover()
 		print("CHECK STAGE rolls")
 		await _check_rolls()
+		print("CHECK STAGE A/D speed change")
+		await _check_strafe_to_roll()
 	print("CHECK STAGE mouse directions")
 	await _check_mouse_directions()
 	print("CHECK STAGE pitch stops")
@@ -275,6 +277,41 @@ func _check_rolls() -> void:
 	check(body_frame().y.y < -.98, "release and press starts a new roll")
 	await tick(180, Vector3(0, 0, 1))
 	check(body_frame().y.y > .999, "a roll released halfway finishes upright")
+
+
+func _check_strafe_to_roll() -> void:
+	# The wheel selects limits on either side of 60. Test the exact boundary
+	# using the measured sample consumed at the start of the physics tick.
+	for kmh in [59.99, 60.0, 60.01]:
+		place()
+		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(125)
+		vehicle.velocity = Vector3.FORWARD * (kmh / 3.6)
+		vehicle._motion_speed = kmh / 3.6
+		await tick(1, Vector3(1, 0, 1))
+		if kmh < 60.0:
+			check(vehicle.velocity.x > 0.1 and is_zero_approx(vehicle.roll.angle),
+				"D still strafes just below 60 km/h with a higher limit")
+		else:
+			check(absf(vehicle.velocity.x) < .001 and vehicle.roll.rate < 0.0,
+				"D rolls without strafe at %.2f km/h" % kmh)
+
+	for side: float in [-1.0, 1.0]:
+		var command := Vector3(side, 0, 1)
+		await cruise(50.0)
+		await tick(30, command)
+		check(vehicle.velocity.x * side > 1.0 and is_zero_approx(vehicle.roll.angle),
+			"low-speed A/D moves sideways without rolling")
+		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(125)
+		await tick(45, command)
+		check(absf(vehicle.velocity.x) < .001 and vehicle.roll.angle * side < -0.5,
+			"held A/D crosses into a manual roll and stops lateral thrust")
+		vehicle.speed_limit_index = Vehicle.SPEED_LIMITS_KMH.find(50)
+		await tick(1, command)
+		check(vehicle.roll.rate * side < -1.0 and absf(vehicle.velocity.x) < .001,
+			"lowering the limit alone does not switch back to strafe")
+		await tick(150, command)
+		check(vehicle.velocity.x * side > 1.0 and absf(vehicle.roll.angle) < .001
+			and absf(vehicle.roll.rate) < .001, "held A/D resumes strafe and levels below 60 km/h")
 
 
 func _check_mouse_directions() -> void:

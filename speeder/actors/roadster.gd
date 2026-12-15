@@ -10,6 +10,8 @@ const THRUST_ACCEL := 32.0
 const BRAKE_ACCEL := 50.0
 const VERTICAL_ACCEL := 20.0
 const PITCH_RATE := 85.0 * PI / 180.0
+const ROLL_RATE := 150.0 * PI / 180.0
+const MAX_ROLL_RATE := 205.0 * PI / 180.0
 const ROLL_SECONDS := 1.55
 const RIGHTING_RATE := 200.0 * PI / 180.0
 const INPUT_GRACE := 0.40
@@ -26,6 +28,7 @@ var _sway := Vector2.ZERO # lateral bank (rad), vertical displacement (m)
 var _sway_rate := Vector2.ZERO
 var _roll_held := false
 var _roll_direction := 0.0
+var _roll_start := 0.0
 var _roll_time := 0.0
 
 
@@ -76,6 +79,7 @@ func _reset_motion() -> void:
 	_sway = Vector2.ZERO
 	_sway_rate = Vector2.ZERO
 	_roll_direction = 0.0
+	_roll_start = 0.0
 	_roll_time = 0.0
 	_roll_held = false
 
@@ -109,7 +113,13 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 		var level := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, pitch)
 		roll.reset(roll.angle + atan2(previous.x.dot(level.y), previous.x.dot(level.x)))
 		previous = level
-	_step_roll(delta, roll_input, brake)
+	# Re-evaluate held A/D every tick. Use the same measured speed as the HUD.
+	# At speed neither the parking thrusters nor their sway receive this input.
+	var manual_roll := 0.0
+	if Dynamics.roll_speed_reached(_motion_speed):
+		manual_roll = command.x
+		command.x = 0.0
+	_step_roll(delta, roll_input, manual_roll, brake)
 	var next := _steer(delta, pitch, _key_yaw(delta, yaw_input))
 	var proposed := Basis(Vector3.UP, next.x) * Basis(Vector3.RIGHT, next.y)
 	var pivot_world := to_global(BODY_PIVOT)
@@ -174,23 +184,34 @@ func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
 	return Vector2(wrapf(heading + key_yaw + mouse_yaw, -PI, PI), pitch + tilt)
 
 
-func _step_roll(delta: float, axis: float, brake: bool) -> void:
-	var pressed := absf(axis) > 0.001
-	if pressed and not _roll_held and not brake and _roll_direction == 0.0:
+func _step_roll(delta: float, arrow: float, manual: float, brake: bool) -> void:
+	var was_held := _roll_held
+	_roll_held = absf(arrow) > 0.001
+	# A/D can take over a single roll without snapping the body back to level.
+	if not brake and absf(manual) > 0.001:
+		_roll_direction = 0.0
+		var rate := lerpf(ROLL_RATE, MAX_ROLL_RATE, Dynamics.high_speed_fraction(_motion_speed))
+		roll.track_rate(delta, -clampf(manual, -1.0, 1.0) * rate, 10.0)
+		return
+	if _roll_held and not was_held and not brake and _roll_direction == 0.0:
 		var forward_speed := minf(_motion_speed, velocity.dot(-_flight_frame.z))
 		if forward_speed * 3.6 >= Dynamics.FREE_FLIGHT_KMH - 0.01 and _flight_frame.y.y > 0.0:
-			_roll_direction = -signf(axis)
+			_roll_direction = -signf(arrow)
+			_roll_start = roll.angle
 			_roll_time = 0.0
-	_roll_held = pressed
 	if _roll_direction == 0.0:
-		if roll.angle != 0.0:
-			var step := minf(RIGHTING_RATE * delta, absf(roll.angle) * (1.0 - exp(-8.0 * delta)))
-			roll.reset(move_toward(roll.angle, 0.0, step))
+		# Release, braking and slowing below the threshold all level the body.
+		var target := clampf(-roll.angle * 8.0, -RIGHTING_RATE, RIGHTING_RATE)
+		roll.track_rate(delta, target, 32.0)
+		if absf(roll.angle) < 0.0001 and absf(roll.rate) < 0.001:
+			roll.reset()
 		return
 	_roll_time += delta
-	var t := minf(1.0, _roll_time / ROLL_SECONDS)
-	roll.angle = wrapf(_roll_direction * TAU * smoothstep(0.0, 1.0, t), -PI, PI)
-	roll.rate = _roll_direction * TAU * 6.0 * t * (1.0 - t) / ROLL_SECONDS
+	var span := _roll_direction * TAU - _roll_start
+	var duration := ROLL_SECONDS * absf(span) / TAU
+	var t := minf(1.0, _roll_time / duration)
+	roll.angle = wrapf(_roll_start + span * smoothstep(0.0, 1.0, t), -PI, PI)
+	roll.rate = span * 6.0 * t * (1.0 - t) / duration
 	if t >= 1.0:
 		roll.reset()
 		_roll_direction = 0.0

@@ -1,10 +1,11 @@
 extends CanvasLayer
 ## Readable flight information; context actions stay separate from the key reference.
 
+const Dynamics = preload("res://speeder/flight_dynamics.gd")
 const INK := Color("#c5d0cf")
 const MUTED := Color("#8da6ad")
 const AMBER := Color("#f6c27a")
-const FLIGHT_KEYS := "W/S vor / zurück · A/D seitlich · Q/E drehen · Maus lenken\nLeertaste/↑ hoch · Shift/↓ runter · ←/→ Rolle ab 60 km/h vorwärts\nCtrl bremsen"
+const FLIGHT_KEYS := "W/S vor/zurück · Q/E drehen · Maus lenken · A/D %s\nLeertaste/↑ hoch · Shift/↓ runter · ←/→ Einzelrolle ab %.0f km/h\nCtrl bremsen"
 const CLASSIC_KEYS := "W/S vor / zurück · A/D rollen · Maus lenken\n←/→ seitlich · Q/E sinken / steigen\nLeertaste bremsen"
 const VIEW_KEYS := " · F anlegen · Mausrad Limit · Rechtsklick Umsicht\nV %s · L Licht · R Start · Tab Maus lösen · F3 Hilfe · M Menü"
 var _status: Label
@@ -100,7 +101,11 @@ func refresh(status: String, prompt: String, speed: float, height: float, walkin
 		_keys.text = "WASD gehen · Shift laufen · Maus umsehen · F einsteigen\nR zurück zum Start · Tab / rechte Maustaste Maus lösen\nF3 Hinweise · M Szenen"
 	else:
 		var view := "Außenansicht" if cockpit else "Cockpit"
-		_keys.text = (FLIGHT_KEYS if upright else CLASSIC_KEYS) + VIEW_KEYS % view
+		var guide := CLASSIC_KEYS
+		if upright:
+			var lateral := "rollen" if Dynamics.roll_speed_reached(speed) else "seitlich, ab %.0f km/h rollen" % Dynamics.FREE_FLIGHT_KMH
+			guide = FLIGHT_KEYS % [lateral, Dynamics.FREE_FLIGHT_KMH]
+		_keys.text = guide + VIEW_KEYS % view
 
 
 func waypoint(screen: Vector2, text: String, show: bool) -> void:

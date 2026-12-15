@@ -24,6 +24,11 @@ static func manoeuvres(speed: float) -> float:
 	return smoothstep(HOVER_KMH, FREE_FLIGHT_KMH, speed * 3.6)
 
 
+static func roll_speed_reached(speed: float) -> bool:
+	var kmh := speed * 3.6
+	return kmh >= FREE_FLIGHT_KMH or is_equal_approx(kmh, FREE_FLIGHT_KMH)
+
+
 static func stability(speed: float) -> float:
 	return 1.0 - manoeuvres(speed)
 

@@ -43,7 +43,7 @@ release the berth and keep holding it to climb once clear of the platform.
 | V | Switch chase / first-person cockpit camera | — |
 | Hold right mouse | Look around; release to return to the flight view | Release/capture cursor |
 | W / S | Forward / brake then reverse at up to 18 km/h | Forward / back |
-| A / D | Strafe left / right | Left / right |
+| A / D | Strafe below 60 km/h, hold to roll at 60 km/h or faster | Left / right |
 | Q / E | Hold to turn left / right through any number of full turns | — |
 | Space or ↑ | Climb. Press Space to leave the berth | — |
 | Shift or ↓ | Descend | Shift runs |
@@ -55,9 +55,13 @@ release the berth and keep holding it to climb once clear of the platform.
 | Tab | Release or capture cursor; flight brakes while released | Release or capture cursor |
 | F3 / M | Hints / scene menu | Hints / scene menu |
 
-**A/D** moves sideways without changing heading. The body leans into the
-acceleration, rocks back gently when you release the key and settles. Hold **Q**
-or **E** for a smooth 360° turn in a hover or at speed. Keep holding to continue
+Below **60 km/h**, **A/D** moves the speeder sideways without changing heading.
+The body leans into the movement and rocks back gently on release. From **60 km/h**,
+hold **A** to [roll left](pier/reference/roll_controls.png) or **D** to roll right around the nose-to-tail axis.
+Release to level out. The controls follow measured speed even while you hold
+a key, so slowing below 60 km/h brings back sideways thrust.
+
+Hold **Q** or **E** for a smooth 360° turn in a hover or at speed. Keep holding to continue
 past the starting heading. The body banks farther in faster, tighter turns.
 
 For small corrections, lower the speed limit to **5 km/h** with the wheel.
@@ -72,7 +76,7 @@ vertical dive, then move the mouse up to pull out. If you stop steering, the
 speeder gradually returns to level flight. **Space** still lifts it straight
 up from a hover.
 
-For a full roll, reach **60 km/h forward** and tap **←** or **→** once. Holding
+For a single automatic roll, reach **60 km/h forward** and tap **←** or **→** once. Holding
 the key does not repeat it. The craft rights itself even under thrust.
 Loops are only available with `--classic-flight`, which also restores manual
 **A/D** roll, **←/→** strafe, **Q/E** descent / climb and **Space** braking.
@@ -234,8 +238,8 @@ whole-frame background differences are not a hole test for this scene.
 ## Validation
 
 Run the flight, recovery and camera checks on macOS with Godot 4.7.2.
-These include mouse steering in both views, the climb limit, vertical dives
-and repeated full turns in both directions at hover, 125 and 350 km/h.
+These include mouse steering in both views, the climb limit, vertical dives,
+the A/D change at 60 km/h and repeated heading turns at hover, 125 and 350 km/h.
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud

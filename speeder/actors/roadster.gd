@@ -1,9 +1,12 @@
 extends "res://speeder/actors/vehicle.gd"
 ## Shared hover flight. Steering changes course, suspension only moves the body.
+signal dive_frame_reversed
+
 # A flat turn banks below the chase camera's roll-follow threshold.
 const CURVE_BANK := 35.0 * PI / 180.0
-const MAX_CLIMB := 30.0 * PI / 180.0
 const MAX_DIVE := -PI / 2.0
+const DIVE_DECAY := 2.0 # m/s of remembered descent lost per second
+const MAX_DESCENT_MEMORY := 125.0 / 3.6
 const GRAVITY := 9.81
 const LATERAL_ACCEL := 40.0
 const THRUST_ACCEL := 32.0
@@ -24,6 +27,8 @@ const STEERING_RESPONSE := 5.0
 const AIM_LEAD_SECONDS := 0.6
 
 var _upright := true
+var _recent_descent := 0.0
+var _pitch_idle := 10.0
 var _key_rate := 0.0
 var _turn_bank := 0.0
 var _sway := Vector2.ZERO # lateral bank (rad), vertical displacement (m)
@@ -47,6 +52,14 @@ func hover_leveling() -> float:
 	return _hover_level_strength if upright_flight() else super.hover_leveling()
 
 
+func _dive_limit() -> float:
+	# A sustained local pull while inverted can carry the nose through the
+	# bottom of a split-S. An ordinary nose-down command stops at vertical.
+	if Dynamics.roll_speed_reached(_motion_speed) and cos(roll.angle) < -0.5 and _roll_direction == 0.0:
+		return MAX_DIVE - PITCH_RATE * AIM_LEAD_SECONDS
+	return MAX_DIVE
+
+
 func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> void:
 	if not upright_flight():
 		super.steer_mouse(relative, sensitivity, view_bank)
@@ -65,8 +78,10 @@ func steer_mouse(relative: Vector2, sensitivity := 0.0022, view_bank := 0.0) -> 
 	var yaw_error := wrapf(aim_yaw - heading, -PI, PI) - motion.x
 	aim_yaw = wrapf(heading + clampf(yaw_error, -yaw_lead, yaw_lead), -PI, PI)
 	var pitch := clampf(aim_pitch - motion.y, -_visual_pitch - pitch_lead, -_visual_pitch + pitch_lead)
-	aim_pitch = clampf(pitch, MAX_DIVE, MAX_CLIMB)
+	aim_pitch = clampf(pitch, _dive_limit(), Dynamics.climb_limit(_motion_speed, _recent_descent))
 	if is_flying():
+		if not is_zero_approx(relative.y):
+			_pitch_idle = 0.0
 		_note_manual_steering()
 
 
@@ -76,6 +91,8 @@ func reset_attitude() -> void:
 
 
 func _reset_motion() -> void:
+	_recent_descent = 0.0
+	_pitch_idle = 10.0
 	_key_rate = 0.0
 	_turn_bank = 0.0
 	_sway = Vector2.ZERO
@@ -114,6 +131,11 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 		var level := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, pitch)
 		roll.reset(roll.angle + atan2(previous.x.dot(level.y), previous.x.dot(level.x)))
 		previous = level
+	# Remember a real descent long enough to pull through the horizon. Braking
+	# bleeds off that advantage immediately as the measured speed falls.
+	var descent := clampf(-velocity.y, 0.0, MAX_DESCENT_MEMORY)
+	_recent_descent = minf(_motion_speed, maxf(descent, _recent_descent - DIVE_DECAY * delta))
+	var climb_limit := Dynamics.climb_limit(_motion_speed, _recent_descent)
 	# Re-evaluate held A/D every tick. Use the same measured speed as the HUD.
 	# At speed neither the parking thrusters nor their sway receive this input.
 	var manual_roll := 0.0
@@ -124,10 +146,23 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 	var manual := not brake and (not is_zero_approx(manual_roll) or not is_zero_approx(command.y))
 	_update_level_assist(delta, pitch, turning or manual or _roll_direction != 0.0)
 	_step_roll(delta, roll_input, manual_roll, brake)
-	var next := _steer(delta, pitch, _key_yaw(delta, yaw_input))
+	var next := _steer(delta, pitch, _key_yaw(delta, yaw_input), climb_limit)
+	# next is a float32 Vector2. A rounded -PI/2 alone is still vertical.
+	var through_vertical := next.y < MAX_DIVE - 0.000001
+	if through_vertical:
+		next.x = wrapf(next.x + PI, -PI, PI)
+		next.y = -PI - next.y
 	var proposed := Basis(Vector3.UP, next.x) * Basis(Vector3.RIGHT, next.y)
 	var pivot_world := to_global(BODY_PIVOT)
 	if proposed.z.distance_squared_to(previous.z) < 0.000000000001 or _flight_pose_clear(proposed, pivot_world):
+		if through_vertical:
+			# Yaw and roll change coordinates together at the pole. Keep the
+			# visible pose, steering target and velocity rotation continuous.
+			aim_yaw = wrapf(aim_yaw + PI, -PI, PI)
+			aim_pitch = -PI - aim_pitch
+			roll.angle = wrapf(roll.angle + PI, -PI, PI)
+			previous *= Basis(Vector3.BACK, PI)
+			dive_frame_reversed.emit()
 		_flight_frame = proposed
 		heading = next.x
 		pitch = next.y
@@ -149,7 +184,7 @@ func _fly(delta: float, command: Vector3, brake: bool, roll_input := 0.0, yaw_in
 		var grip := 0.85 * smoothstep(0.0, 45.0, velocity.dot(-previous.z))
 		var arc := _flight_frame * previous.transposed()
 		velocity = Basis.IDENTITY.slerp(arc, grip) * velocity
-	_move_upright(delta, command, brake)
+	_move_upright(delta, command, brake, climb_limit)
 	# Projecting the cross product fades the bank near vertical flight.
 	var corner_rate := previous.z.cross(_flight_frame.z).y / delta
 	_suspension(delta, 0.0 if brake else command.x, corner_rate, (velocity - before) / delta)
@@ -171,6 +206,7 @@ func _update_level_assist(delta: float, pitch: float, manoeuvring: bool) -> void
 	# A quiet mouse can mean a steady dive. Wait for the nose, aim and actual
 	# path to return near the horizon, or for the craft to stop and hover.
 	_steering_idle += delta
+	_pitch_idle += delta
 	var inclined := maxf(absf(pitch), absf(aim_pitch)) > LEVEL_WINDOW
 	var vertical_path := absf(velocity.y) > velocity.length() * sin(LEVEL_WINDOW)
 	var off_level := _motion_speed > HOVER_SPEED and (inclined or vertical_path)
@@ -183,16 +219,20 @@ func _update_level_assist(delta: float, pitch: float, manoeuvring: bool) -> void
 	# One grace period for both axes lets a pilot release A/D before pulling
 	# into a dive without rotating the local mouse axes in between.
 	_hover_level_strength = smoothstep(INPUT_GRACE, INPUT_GRACE + LEVEL_FADE, _level_idle)
+	# Parking thrusters and yaw can stay active indefinitely at a hover.
+	# Only intentional pitch input may hold the nose up or down there.
+	var hover := 1.0 - smoothstep(CLIMB_SPEED, CLIMB_SPEED * 2.0, _motion_speed)
+	_hover_level_strength = maxf(_hover_level_strength, hover * smoothstep(0.20, 0.50, _pitch_idle))
 
 
-func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
+func _steer(delta: float, pitch: float, key_yaw: float, climb_limit: float) -> Vector2:
 	# Heading is independent of the horizontal projection of the nose.
 	# Even when pointing straight down, Q/E steers the eventual pull-out.
 	var yaw_rate := Dynamics.yaw_rate(_motion_speed)
 	var lead := yaw_rate * AIM_LEAD_SECONDS
 	var yaw_error := clampf(wrapf(aim_yaw - heading, -PI, PI), -lead, lead)
 	aim_yaw = wrapf(heading + key_yaw + yaw_error, -PI, PI)
-	aim_pitch = clampf(aim_pitch, MAX_DIVE, MAX_CLIMB)
+	aim_pitch = clampf(aim_pitch, _dive_limit(), climb_limit)
 	aim_pitch *= exp(-LEVEL_RESPONSE * _hover_level_strength * delta)
 	# The body eases into both pitch stops using the same response as a
 	# small mouse correction. Only the heading wraps.
@@ -205,6 +245,8 @@ func _steer(delta: float, pitch: float, key_yaw: float) -> Vector2:
 func _step_roll(delta: float, arrow: float, manual: float, brake: bool) -> void:
 	var was_held := _roll_held
 	_roll_held = absf(arrow) > 0.001
+	if _motion_speed <= CLIMB_SPEED:
+		_roll_direction = 0.0
 	# A/D can take over a single roll without snapping the body back to level.
 	if not brake and absf(manual) > 0.001:
 		_roll_direction = 0.0
@@ -219,7 +261,8 @@ func _step_roll(delta: float, arrow: float, manual: float, brake: bool) -> void:
 			_roll_time = 0.0
 	if _roll_direction == 0.0:
 		# Dampen residual spin during a manoeuvre without pulling the bank to zero.
-		var target := clampf(-roll.angle * 8.0, -RIGHTING_RATE, RIGHTING_RATE) * _hover_level_strength
+		var assist := maxf(_hover_level_strength, hover_stability())
+		var target := clampf(-roll.angle * 8.0, -RIGHTING_RATE, RIGHTING_RATE) * assist
 		roll.track_rate(delta, target, 32.0)
 		if absf(roll.angle) < 0.0001 and absf(roll.rate) < 0.001:
 			roll.reset()
@@ -254,7 +297,18 @@ func _suspension(delta: float, strafe: float, yaw_rate: float, acceleration: Vec
 	_visual_bank = _turn_bank + _sway.x
 
 
-func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
+func _limit_climb(motion: Vector3, course: Basis, limit: float) -> Vector3:
+	# Rotate excess lift toward the horizon, preserving speed. This also
+	# works at 90 degrees where a slope based on tan(pitch) is singular.
+	var speed := motion.length()
+	if motion.y <= speed * sin(limit):
+		return motion
+	var flat := Vector3(motion.x, 0.0, motion.z)
+	var direction := flat.normalized() if flat.length_squared() > 0.000001 else -course.z
+	return (direction * cos(limit) + Vector3.UP * sin(limit)) * speed
+
+
+func _move_upright(delta: float, command: Vector3, brake: bool, climb_limit: float) -> void:
 	var forward := -_flight_frame.z
 	var level := Basis(Vector3.UP, heading)
 	var limit := speed_limit()
@@ -264,8 +318,8 @@ func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
 	want += level.x * command.x * STRAFE_SPEED + Vector3.UP * command.y * CLIMB_SPEED
 	# Lift remains available from rest. It cannot turn a powered climb
 	# into a vertical launch by stacking Space with forward thrust.
-	var horizontal := Vector2(want.x, want.z).length()
-	want.y = minf(want.y, maxf(CLIMB_SPEED, horizontal * tan(MAX_CLIMB)))
+	if command.z > 0.0:
+		want = _limit_climb(want, level, climb_limit)
 	want = want.limit_length(limit)
 	if brake:
 		velocity = velocity.move_toward(Vector3.ZERO, BRAKE_ACCEL * delta)
@@ -281,8 +335,8 @@ func _move_upright(delta: float, command: Vector3, brake: bool) -> void:
 		local_velocity.z = move_toward(local_velocity.z, local_want.z, forward_accel * delta)
 		velocity = (level * local_velocity).limit_length(maxf(velocity.length(), limit))
 		# Also bound the actual path during acceleration and changes of course.
-		var travel := Vector2(velocity.x, velocity.z).length()
-		velocity.y = minf(velocity.y, maxf(CLIMB_SPEED, travel * tan(MAX_CLIMB)))
+		if command.z > 0.0:
+			velocity = _limit_climb(velocity, level, climb_limit)
 	move_and_slide()
 	_motion_speed = minf(velocity.length(), get_real_velocity().length())
 	if global_position.y < minimum_height():

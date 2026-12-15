@@ -70,16 +70,23 @@ Tap **A** to slide left or **D** to slide right, then press **F** to park.
 ![Atlas lining up on the test pier at the lowest speed limit](pier/reference/approach_controls.png)
 
 In both chase and cockpit views, move the mouse left or right to steer, up to
-climb and down to dive. Horizontal steering gets stiffer at speed. The nose
-eases to a stop at **30° up** or **90° down**. Steer down with **W** held for a
-vertical dive. Mouse steering follows the rolled cockpit, so pulling back
-after a half roll takes you into a dive. **Space** lifts the craft from a hover.
+climb and down to dive. Horizontal steering gets stiffer at speed. The climb
+limit follows measured speed, from **42°** at launch to about **64°** at
+**125 km/h** and **90°** from **250 km/h**. **Space** still lifts the craft
+vertically at parking speed.
 
-The speeder holds its bank and pitch through a dive, climb or turn, even if
-you pause between mouse movements. Once the nose and flight path are within
-**5°** of the horizon, keep a steady course for **0.4 seconds** to let it ease upright. You can
-also brake to a hover with **Ctrl**. The HUD shows **MANÖVER** while automatic
-levelling is paused in flight.
+Hold **W** and steer down to dive as far as vertical. Pull back to climb.
+A fast dive briefly allows a steeper climb, even straight up after a vertical
+dive at **125 km/h**. For a descending reversal, use **A/D** to roll inverted,
+release the key and keep pulling back. The nose passes through vertical and
+comes up on the opposite heading. Allow room below for the turn.
+
+At flying speed the speeder holds its bank and pitch through a dive, climb
+or turn even when the mouse pauses. Once the nose and flight path are within
+**5°** of the horizon, keep a steady course for **0.4 seconds** to ease upright.
+The HUD shows **MANÖVER** while automatic levelling is paused. Slow down or
+brake with **Ctrl** to restore a level hover. Yaw and lift still work while
+the craft settles.
 
 For a single automatic roll, reach **60 km/h forward** and tap **←** or **→** once. Holding
 the key does not repeat it. The roll finishes even under thrust.

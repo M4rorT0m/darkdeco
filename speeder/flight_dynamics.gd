@@ -11,6 +11,8 @@ const HOVER_LEVEL_FADE := 0.6
 const HOVER_AIM_CATCHUP := 2.5
 const HOVER_MANUAL_RATE := 55.0 * PI / 180.0
 const MAX_SPEED_KMH := 350.0
+const LAUNCH_CLIMB := 42.0 * PI / 180.0
+const FULL_PULL_OUT_KMH := 100.0
 const YAW_RESISTANCE := 1.4
 const YAW_RATE_RESISTANCE := 0.7
 
@@ -27,6 +29,14 @@ static func manoeuvres(speed: float) -> float:
 static func roll_speed_reached(speed: float) -> bool:
 	var kmh := speed * 3.6
 	return kmh >= FREE_FLIGHT_KMH or is_equal_approx(kmh, FREE_FLIGHT_KMH)
+
+
+static func climb_limit(speed: float, recent_descent: float) -> float:
+	# Both inputs are measured in m/s. A dive grants a brief steeper pull-out,
+	# bounded by the speed the pilot has actually retained.
+	var cruise := smoothstep(HOVER_KMH, FULL_RATE_KMH, speed * 3.6)
+	var pull_out := smoothstep(40.0, FULL_PULL_OUT_KMH, minf(speed, recent_descent) * 3.6)
+	return lerpf(LAUNCH_CLIMB, PI / 2.0, maxf(cruise, pull_out))
 
 
 static func stability(speed: float) -> float:

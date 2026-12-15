@@ -53,12 +53,13 @@ turns lean farther. For one full roll, tap **←** or **→** at 60 km/h forward
 speed or more. Each press completes one roll.
 
 In chase and cockpit views, move the mouse left or right to steer and up or
-down to pitch. Horizontal steering stiffens at speed. The nose eases to a stop
-at **30° up** or **90° down**. Hold **W** and steer down for a vertical dive.
-Pausing the mouse holds the dive. After a half roll, steering follows the
-inverted cockpit. To level out, steer back toward the horizon and fly straight
-or brake to a hover with **Ctrl**. Automatic levelling waits through turns,
-climbs and dives.
+down to pitch. The climb limit rises from **42°** at launch to **90°** at
+**250 km/h**. A fast dive briefly adds extra room to pull up. Hold **W** and
+steer down for a vertical dive. Pausing the mouse holds the dive. After a
+half roll, keep pulling back to pass through vertical and reverse course.
+To level out, steer back toward the horizon and fly straight or brake to a
+hover with **Ctrl**. The craft settles upright as it slows even if you
+continue turning with **Q/E** or adjusting height.
 **Space** still lifts the speeder vertically from a hover.
 
 The chase camera follows large rolls above about 45° relative bank, then returns

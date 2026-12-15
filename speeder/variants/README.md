@@ -64,8 +64,9 @@ and levels itself in steady horizontal flight or at a hover. It holds its
 attitude through a dive, climb or turn even when mouse input pauses.
 
 In either camera view, move the mouse left or right to steer and up or down to
-pitch. The nose eases to a stop at **30° up** or **90° down**, allowing a vertical
-dive. Loops are available only with the earlier `--classic-flight` controls.
+pitch. The climb limit rises from **42°** at launch to vertical at **250 km/h**.
+A fast dive also permits a steeper pull-out. Slowing to a hover restores
+level flight. Full loops are available with the earlier `--classic-flight` controls.
 
 Press **Space** to undock and hold it to climb once clear. **Ctrl** brakes to
 a hover, including on approach. **F** docks, enters or exits. **V** switches to

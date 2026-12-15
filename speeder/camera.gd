@@ -52,6 +52,8 @@ func setup(look, cfg, opts: Dictionary) -> void:
 		return
 	# Read the vehicle's final visual pose after its own per-frame update.
 	process_priority = 100
+	if vehicle.has_signal("dive_frame_reversed"):
+		vehicle.connect("dive_frame_reversed", _reverse_dive_frame)
 	_chase_near = camera.near
 	_camera_sphere.radius = CAMERA_RADIUS
 	camera.projection = Camera3D.PROJECTION_FRUSTUM
@@ -67,6 +69,12 @@ func setup(look, cfg, opts: Dictionary) -> void:
 	if not Sim.shot_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_update_hud()
+
+
+func _reverse_dive_frame() -> void:
+	# The reference frame rotates 180° under the craft at the bottom of an
+	# inverted dive. Shift the spring's origin without changing camera motion.
+	_chase_roll.angle = wrapf(_chase_roll.angle + PI, -PI, PI)
 
 
 func _unhandled_input(event: InputEvent) -> void:

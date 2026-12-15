@@ -189,8 +189,8 @@ func _check_city_maneuvers() -> void:
 		max_step = maxf(max_step, absf(step))
 		min_up = minf(min_up, after.y.dot(Vector3.UP))
 		if i == 179:
-			check(climb <= sin(deg_to_rad(30.05)) and -after.z.y > sin(deg_to_rad(29.5))
-				and vehicle.velocity.y > 0.0, "city climb settles at the 30-degree stop")
+			check(climb < sin(deg_to_rad(66.0)) and -after.z.y > sin(deg_to_rad(62.0))
+				and vehicle.velocity.normalized().y > .87, "125 km/h cruise permits a steep climb short of vertical")
 	check((-_combined().z).distance_to(Vector3.DOWN) < .001 and vehicle.velocity.normalized().y < -.9999,
 		"city dive reaches vertical flight under thrust")
 	check(max_step < deg_to_rad(3.0) and min_up >= -.0001 and _combined().is_finite(),
@@ -199,9 +199,14 @@ func _check_city_maneuvers() -> void:
 	rig._update_view(DT)
 	check((-_combined().z).dot(Vector3.DOWN) > .999 and (-rig.camera.global_basis.z).dot(Vector3.DOWN) > .999,
 		"city dive stays vertical with a quiet mouse under thrust")
+	for i in 190:
+		vehicle.steer_mouse(Vector2(0, -30))
+		await tick(1, Vector3.BACK)
+	check(-_combined().z.y > .999 and vehicle.velocity.normalized().y > .999,
+		"a full pull after a city dive carries both nose and path vertically upward")
 	for i in 120:
-		if vehicle.aim_pitch < deg_to_rad(-3.0):
-			vehicle.steer_mouse(Vector2(0, -18))
+		if vehicle.aim_pitch > deg_to_rad(3.0):
+			vehicle.steer_mouse(Vector2(0, 18))
 		await tick(1, Vector3.BACK)
 	await tick(180, Vector3.BACK)
 	rig._update_view(DT)

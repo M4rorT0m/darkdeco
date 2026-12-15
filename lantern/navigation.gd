@@ -3,6 +3,7 @@ extends Control
 ## as the inlaid letters. The map pauses flight while the player picks a site.
 const Grid = preload("res://lantern/grid.gd")
 const Sim = preload("res://scripts/sim.gd")
+enum View { PLAY, FREE, PARKED }
 const NAMES := {
 	"station": "Meridian", "press": "The Courier", "tower": "Casino", "valmont": "Valmont",
 	"hotel": "Hotel Vesper", "opera": "Orpheon", "lysandre": "Lysandre",
@@ -26,6 +27,9 @@ var facing := Vector2.UP
 var pin := NONE
 var hovered := NONE
 var opened := false
+var _view := View.PLAY
+var _camera_speed := 0.0
+var _captured := true
 var _mouse_mode := Input.MOUSE_MODE_VISIBLE
 var _font := SystemFont.new()
 var _buildings: Array[Rect2] = []
@@ -72,6 +76,14 @@ func track(position_3d: Vector3, view: Vector3) -> void:
 	if point != at or direction != facing:
 		at = point
 		facing = direction
+		queue_redraw()
+
+
+func camera_hint(view: View, speed: float, captured: bool) -> void:
+	if view != _view or speed != _camera_speed or captured != _captured:
+		_view = view
+		_camera_speed = speed
+		_captured = captured
 		queue_redraw()
 
 
@@ -170,7 +182,27 @@ func _draw() -> void:
 		if delta.length() > 1:
 			draw_circle(pivot + delta.normalized() * 29, 4, GOLD, true, -1, true)
 	_text(detail, p + Vector2(117, 60), 16, GOLD)
-	_text("G   Stadtplan", p + Vector2(117, 86), 15, MUTED)
+	_text("G   Plan    ·    K   Freecam" if _view == View.PLAY else "G   Stadtplan", p + Vector2(117, 86), 15, MUTED)
+	if _view != View.PLAY:
+		_draw_camera_keys()
+
+
+func _draw_camera_keys() -> void:
+	var flying := _view == View.FREE
+	var panel := Rect2(22, 22, 396 if flying else 350, 130 if flying else 76)
+	draw_rect(panel, Color(0.025, 0.04, 0.05, 0.90))
+	draw_line(panel.position, panel.position + Vector2.DOWN * panel.size.y, RULE, 2)
+	var keys := "P   Kamera lösen     ·     K   Spieleransicht"
+	if flying:
+		_text("Freie Kamera   ·   %.1f m/s" % _camera_speed, Vector2(39, 51), 19, GOLD)
+		_text("WASD   Bewegen    ·    Maus   Umsehen", Vector2(39, 79), 15, INK)
+		_text("Q / E   Ab / Auf    ·    Shift   Schnell    ·    Rad   Tempo", Vector2(39, 105), 15, INK)
+		keys = "P   Kamera parken     ·     K   Zurück zum Spiel"
+	else:
+		_text("Kamera geparkt", Vector2(39, 51), 19, GOLD)
+	if not _captured:
+		keys = "Tab   Steuerung fortsetzen     ·     K   Zurück"
+	_text(keys, Vector2(39, panel.end.y - 17), 15, JADE)
 
 
 func _map(p: Vector2) -> Vector2:

@@ -6,7 +6,7 @@ The game has several scenes that share one framework (camera, look, builder, act
 | name | config | what |
 |---|---|---|
 | `city` | `scripts/scenes/city.gd` | the concept-art vignette (walkways, viaduct, shop) |
-| `lantern` | `lantern/scene.gd` | Key 1 opens [Lantern Quarter](../lantern/README.md), the compact city for layout experiments. G opens the district plan. |
+| `lantern` | `lantern/scene.gd` | Key 1 opens [Lantern Quarter](../lantern/README.md), the compact city for layout experiments. G opens the district plan. K toggles the free camera. P parks or releases it. |
 | `pier` | `speeder/pier/scene.gd` | Key 8 opens the [test pier](../speeder/README.md#three-car-test-pier) with Velour, Atlas and Speedster. On foot, P switches between three bays and the full 13-car display (also `--pier-fleet`). F boards, lands or exits. W launches, E climbs, Q descends, Space brakes, B shows the spinning intakes while held and R restores the current lineup. |
 | `vale` | `vale/scene.gd` | Vale House under M → MORE. H frames the whole house, Z the archive, X the arrival hall, J the reception terrace and C the penthouse. F6 also works from `vale/vale_house.tscn`. |
 | `casino_exterior` | `casino_exterior/scene.gd` | Standalone casino exterior with an orbit camera under M → MORE. R frames the tower, H and J frame the entrances, C the crown and B the foundation. |

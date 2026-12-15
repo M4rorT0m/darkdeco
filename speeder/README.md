@@ -69,28 +69,33 @@ Tap **A** to slide left or **D** to slide right, then press **F** to park.
 
 ![Atlas lining up on the test pier at the lowest speed limit](pier/reference/approach_controls.png)
 
-In both chase and cockpit views, move the mouse left or right to steer, up to
-climb and down to dive. Horizontal steering gets stiffer at speed. The climb
-limit follows measured speed, from **42°** at launch to about **64°** at
-**125 km/h** and **90°** from **250 km/h**. **Space** still lifts the craft
-vertically at parking speed.
+In both views, steer left or right with the mouse, up to climb and down to dive.
+Horizontal steering gets stiffer at speed. The initial climb limit rises from
+**42°** at launch to about **64°** at **125 km/h**. **Space** still lifts the
+craft vertically at parking speed.
 
-Hold **W** and steer down to dive as far as vertical. Pull back to climb.
-A fast dive briefly allows a steeper climb, even straight up after a vertical
-dive at **125 km/h**. For a descending reversal, use **A/D** to roll inverted,
-release the key and keep pulling back. The nose passes through vertical and
-comes up on the opposite heading. Allow room below for the turn.
+For a loop, hold **W** and keep moving the mouse up through vertical. At
+**250 km/h** you can enter from level flight. At the default **125 km/h**,
+dive steeply first. Reaching **100 km/h** of downward speed opens the same
+manoeuvre for about **3.5 seconds** while you retain enough speed to pull up.
+At **60 km/h** or faster, continued downward input carries you through straight
+down. To reverse course in a descending half-loop, roll inverted with **A/D**,
+release the key and pull up. Leave room below the craft.
 
-At flying speed the speeder holds its bank and pitch through a dive, climb
-or turn even when the mouse pauses. Once the nose and flight path are within
-**5°** of the horizon, keep a steady course for **0.4 seconds** to ease upright.
-The HUD shows **MANÖVER** while automatic levelling is paused. Slow down or
-brake with **Ctrl** to restore a level hover. Yaw and lift still work while
-the craft settles.
+A powered dive adds up to **20%** to cruise speed, capped at **30 km/h** extra.
+A sustained steep dive can take you from **125 to 150 km/h** or from **350 to
+380 km/h**. The extra speed fades on the level and drops faster when climbing.
+The three amber marks beyond 350 on the cockpit dial track this extra speed.
+
+After **0.4 seconds** on a steady course the speeder gently rights its bank,
+even with small mouse corrections or a shallow climb or descent. The nose
+levels separately within **5°** of the horizon. Turns, loops and steep dives
+preserve your bank. A steady steep climb gives you extra time to keep pulling.
+Brake with **Ctrl** for a level hover. Yaw and lift still work while settling.
 
 For a single automatic roll, reach **60 km/h forward** and tap **←** or **→** once. Holding
 the key does not repeat it. The roll finishes even under thrust.
-Loops are only available with `--classic-flight`, which also restores manual
+`--classic-flight` restores the previous controls with manual
 **A/D** roll, **←/→** strafe, **Q/E** descent / climb and **Space** braking.
 
 The exterior camera follows rolls once relative bank exceeds about **45°**,
@@ -250,9 +255,9 @@ whole-frame background differences are not a hole test for this scene.
 ## Validation
 
 Run the flight, recovery and camera checks on macOS with Godot 4.7.2.
-These include mouse steering in both views, the climb limit, vertical dives,
-the transition from a half roll into a dive, manual pull-out, the A/D change
-at 60 km/h and repeated heading turns at hover, 125 and 350 km/h.
+These include mouse steering in both views, climb limits, dive acceleration,
+inside and outside loops, bank recovery during small corrections, the A/D
+change at 60 km/h and repeated heading turns at hover, 125 and 350 km/h.
 
 ```sh
 "$GODOT" --path . --position -2500,-2500 --script res://speeder/tools/upright_check.gd -- --scene=speeder --hud

@@ -41,8 +41,12 @@ Wheel up raises the limit; wheel down lowers it, with finer steps near landing s
 The HUD shows current speed and the chosen limit separately. W still provides thrust;
 scrolling alone does not accelerate. Lowering the limit slows the ship smoothly, and
 the setting survives landing, re-entry and R reset. Reverse, strafe and vertical
-movement reach 5 m/s each. The selected limit caps combined movement too.
-The cockpit speedometer tracks actual travel speed in km/h.
+movement reach 5 m/s each. The selected limit caps combined parking movements.
+In a powered dive the craft can gain up to 20% above cruise, at most **30 km/h**.
+The cockpit needle follows the extra speed to **380 km/h**. Level out to return
+to the wheel setting or climb to shed the extra speed faster.
+
+![Atlas diving past VALMONT at 380 km/h with cruise set to 350 km/h](reference/dive_380.png)
 
 Below **60 km/h**, use **A/D** to slide alongside a berth while keeping your
 heading. At **60 km/h** and above, hold **A/D** to roll left or right. Release
@@ -53,19 +57,20 @@ turns lean farther. For one full roll, tap **←** or **→** at 60 km/h forward
 speed or more. Each press completes one roll.
 
 In chase and cockpit views, move the mouse left or right to steer and up or
-down to pitch. The climb limit rises from **42°** at launch to **90°** at
-**250 km/h**. A fast dive briefly adds extra room to pull up. Hold **W** and
-steer down for a vertical dive. Pausing the mouse holds the dive. After a
-half roll, keep pulling back to pass through vertical and reverse course.
-To level out, steer back toward the horizon and fly straight or brake to a
-hover with **Ctrl**. The craft settles upright as it slows even if you
-continue turning with **Q/E** or adjusting height.
+down to pitch. The climb limit starts at **42°**. For a loop from level flight,
+reach **250 km/h**, hold **W** and keep steering up through vertical. At the
+default **125 km/h**, enter a steep dive first and pull up once your descent
+rate passes **100 km/h**. At **60 km/h** or faster you can push through
+straight down or pull through it after a half roll to reverse course.
+On a steady heading the craft eases out of a bank, including during shallow
+climbs and descents. Turns, loops and steep dives preserve your bank.
+Brake to a level hover with **Ctrl**.
 **Space** still lifts the speeder vertically from a hover.
 
 The chase camera follows large rolls above about 45° relative bank, then returns
 upright with the craft, including at cruising speed. The cockpit and seated
-detective follow the ship's actual orientation. Loops are only available with
-`--classic-flight`, which also restores A/D roll, left/right arrow strafe,
+detective follow the ship's actual orientation.
+`--classic-flight` restores A/D roll, left/right arrow strafe,
 Q/E descent / climb and Space braking.
 
 The third-person camera stays anchored to the current vehicle position, so it keeps
@@ -181,8 +186,8 @@ probes include both authored navigation and architectural collision, so the
 Mail Yard pad is covered too.
 
 The separate `free_landing_check.gd` exercises unregistered roofs, narrow hover
-berths, ground takeoff, supported walking, city rebuilds, full turns and floor
-collisions in 50° and vertical dives.
+berths, ground takeoff, supported walking, city rebuilds, full turns, a powered
+loop after a dive and floor collisions in 50° and vertical dives.
 
 ```sh
 "$GODOT" --headless --path . --script res://openworld/speeder/free_landing_check.gd -- --scene=openworld --no-hud --buildings-watch=0 --dropin-actors=0

@@ -60,13 +60,14 @@ to stop spinning. Hold **Q** or **E** to turn
 smoothly through 360° and beyond, even in a hover. Use **Space** or **↑** to
 climb and **Shift** or **↓** to descend. Tap **←/→** at 60 km/h forward speed or
 more for one roll. The body rocks gently after a sideways move, banks into turns
-and levels itself in steady horizontal flight or at a hover. It holds its
-attitude through a dive, climb or turn even when mouse input pauses.
+and eases out of a bank on a steady course. It holds the bank through
+turns, loops and steep dives even when mouse input pauses.
 
 In either camera view, move the mouse left or right to steer and up or down to
-pitch. The climb limit rises from **42°** at launch to vertical at **250 km/h**.
-A fast dive also permits a steeper pull-out. Slowing to a hover restores
-level flight. Full loops are available with the earlier `--classic-flight` controls.
+pitch. The initial climb limit is **42°**. At **250 km/h** or after a steep
+dive, hold **W** and keep steering up through vertical for a loop.
+Diving can raise actual speed to **380 km/h** at the full wheel setting.
+See the [shared flight controls](../README.md) for entry speeds and recovery.
 
 Press **Space** to undock and hold it to climb once clear. **Ctrl** brakes to
 a hover, including on approach. **F** docks, enters or exits. **V** switches to

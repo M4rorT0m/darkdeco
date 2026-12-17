@@ -41,7 +41,7 @@ func _setup_look(p_world, settings: Dictionary, outfit: Dictionary, index: int) 
 	year = look.year
 	look.merge({"detail": 3, "hat_on": false, "torso_w": 0.83, "stride": 0.78,
 		"arm_swing": 10.0, "elbow": 13.0, "toe_off": 16.0,
-		"skin": ["#a79681", "#8d725f", "#b39a82", "#816452", "#ae9075"][index % 5]}, true)
+		"skin": SKIN_TONES[index % SKIN_TONES.size()]}, true)
 	setup_outfit(p_world, look, "Riemchenpumps" if year == 20 else "Pumps", INK)
 	scale = Vector3.ONE * float(look.height_scale)
 

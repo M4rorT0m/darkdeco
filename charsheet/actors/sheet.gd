@@ -17,7 +17,7 @@ var figures: Array[Node3D] = []
 
 func setup(world, opts: Dictionary) -> void:
 	var base := PersonRig.detective_look({
-		"coat": "#16191c", "hat": "#18140f", "skin": "#8a8076", "hand": "#4b4140",
+		"coat": "#16191c", "hat": "#18140f", "skin": PersonRig.DETECTIVE_SKIN, "hand": "#4b4140",
 		"hair": "#16120e", "sweater": "#35242a", "shirt": "#7d7a74", "tie": "#4d1b1d",
 		"trousers": "#1a1512", "shoes": "#120d0a",
 		"rx_coat": 0.0, "rx_hat": 0.0, "rx_skin": 0.0, "rx_legs": 0.0, "fog": 0.0,
@@ -46,6 +46,7 @@ func setup(world, opts: Dictionary) -> void:
 			cfg.hat_on = opts.get("sheet-hat", "1") != "0"
 			cfg.brim_scale = float(opts.get("sheet-brim", cfg.brim_scale))
 		if not poses.is_empty():
+			cfg.portrait = true
 			var pose := PersonRig.new()
 			add_child(pose)
 			pose.setup(world, cfg)

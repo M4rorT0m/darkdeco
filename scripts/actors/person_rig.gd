@@ -17,6 +17,7 @@ extends Node3D
 ##  cfg "mocap": true drives pose_walk from motion capture (scripts/actors/gait_clips.gd: a
 ##  CMU walk + run cycle, blended by amount 1 -> 1.3) instead of the procedural cycle.
 
+const DetectiveFace = preload("res://scripts/actors/detective_face.gd")
 const Builder = preload("res://scripts/builder.gd")
 const Gait = preload("res://scripts/actors/gait_clips.gd")
 
@@ -55,6 +56,7 @@ const TORSO_RINGS := [
 
 ## The detective's look (the player, in every scene): the detailed figure and his wider hat
 ## brim. A scene passes its player cfg through detective_look(); keys it already set win.
+const DETECTIVE_SKIN := "#9f8875"
 const DETECTIVE := {"detail": 3, "brim_scale": 1.18}
 
 var world
@@ -470,8 +472,17 @@ func _build_tailoring(b, coat: Color) -> void:
 	var a0: float = deg_to_rad(42.0)
 	var a1: float = deg_to_rad(318.0)
 	_band(b, cl, [[0.0, a0, a1, 0.0], [0.55, a0, a1, 0.0], [1.0, a0, a1, 0.0]], lapel_col, 14)
-	_band(b, cl, [[1.0, a0, a1, 0.0], [1.0, a0, a1, -0.012]], lapel_col, 14)
-	_band(b, cl, [[0.15, a0, a1, -0.012], [1.0, a0, a1, -0.012]], _tone(coat, 0.7), 14, true)
+	# The lip faces up, the two open ends forward. Radial normals would cull
+	# parts of the lip when seen at eye level.
+	for i in 14:
+		var a := lerpf(a0, a1, i / 14.0)
+		var next := lerpf(a0, a1, (i + 1) / 14.0)
+		b.quad(_collar_pt(1, a, 0), _collar_pt(1, next, 0), _collar_pt(1, next, -0.012),
+			_collar_pt(1, a, -0.012), lapel_col, Vector3.UP)
+	for a in [a0, a1]:
+		b.quad(_collar_pt(0, a, 0), _collar_pt(1, a, 0), _collar_pt(1, a, -0.012),
+			_collar_pt(0, a, -0.012), lapel_col)
+	_band(b, cl, [[0.0, a0, a1, -0.012], [1.0, a0, a1, -0.012]], _tone(coat, 0.7), 14, true)
 	# --- storm flap across the back, its shadow below --------------------------------------
 	var yk := Callable(self, "_yoke_pt")
 	var b0: float = deg_to_rad(112.0)
@@ -576,15 +587,15 @@ func _hp(y: float, a: float, off: float = 0.0) -> Vector3:
 	return _head_xz(a, float(r[0]), float(r[1]) + off, float(r[2]) + off, float(r[3]) + off, float(r[4]), y)
 
 
-## The head has no face: a clean form (jaw, chin, the jaw's shadow on the neck). The user
-## rejected drawn features (brows, eyes, mouth) on this figure; do not add them back unasked.
+## Keep the smooth, unmarked head for the cast. Only the player opts into ink.
 func _build_head(b, skin: Color) -> void:
 	var under := _tone(skin, 0.66)
 	var skin_shade := func(p: Vector3, _n: Vector3) -> Color:
 		return under if p.y < 0.026 else skin
 	var rings: Array = []
+	var segments := 40 if cfg.get("portrait", false) else 16
 	for r in HEAD_RINGS:
-		rings.append(head_ring(float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])))
+		rings.append(head_ring(float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5]), segments))
 	stack(b, rings, skin_shade)
 
 
@@ -618,6 +629,7 @@ func _build_hair(hair: Color, rx_hat: float) -> void:
 			var q: Vector3 = _hp(y, a, 0.0035)
 			pts.append(q)
 		rings.append(pts)
+	_hair_edge_fill(b, rings[0], side_col)
 	for i in range(rings.size() - 1):
 		b.loft(rings[i], rings[i + 1], side_col, false)
 	# the top: one mass swept from the forehead back over the crown, a step wider than the
@@ -666,9 +678,17 @@ func _build_hair(hair: Color, rx_hat: float) -> void:
 		lo.append(_hp(y0, a3, 0.004))
 		mid.append(_hp(lerpf(y0, 0.172, 0.5), a3, 0.0055))
 		hi.append(_hp(0.172, a3, 0.005))
+	_hair_edge_fill(b, lo, hair)
 	b.loft(lo, mid, hair, false)
 	b.loft(mid, hi, hair, false)
 	_finish(b, 50.0)
+
+
+func _hair_edge_fill(b, edge: PackedVector3Array, hair: Color) -> void:
+	for i in HAIR_N:
+		var j := (i + 1) % HAIR_N
+		b.quad(edge[i], edge[j], _hp(edge[j].y, TAU * j / HAIR_N, -0.003),
+			_hp(edge[i].y, TAU * i / HAIR_N, -0.003), hair, Vector3.DOWN)
 
 
 ## Hat on or off (the haircut underneath changes with it).
@@ -813,6 +833,9 @@ func _build_meshes() -> void:
 			ring(0.225, 0.056, 0.055, 0.060, 0.065, 10),
 		], face_shade)
 	_finish(b, 58.0)
+	var portrait := detail >= 3 and bool(cfg.get("portrait", false))
+	if portrait:
+		DetectiveFace.new().build(self, skin, rx_skin)
 	# the hat is its own node, so it can come off (set_hat)
 	hat_node = Node3D.new()
 	hat_node.name = "hat"
@@ -832,10 +855,16 @@ func _build_meshes() -> void:
 		hi.y -= droop
 		brim_lo[i] = lo
 		brim_hi[i] = hi
-	b.loft(brim_lo, brim_hi, hat, true)
+	b.loft(brim_lo, brim_hi, hat, false)
+	# The brim dips at the front. Fan both surfaces out from the crown so
+	# they stay closed where a planar cap would cut across the fold.
+	for i in brim_lo.size():
+		var j := (i + 1) % brim_lo.size()
+		b.tri(Vector3(0, 0.168, 0.055), brim_lo[i], brim_lo[j], hat, Vector3.DOWN)
+		b.tri(Vector3(0, 0.184, 0.055), brim_hi[i], brim_hi[j], hat, Vector3.UP)
 	# crown up to world 1.845 with the fedora pinch on top
 	stack(b, [
-		ring(0.176, 0.062, 0.084, 0.096, 0.092, 12),
+		ring(0.166, 0.062, 0.084, 0.096, 0.092, 12),
 		ring(0.255, 0.062, 0.078, 0.088, 0.086, 12),
 		ring(0.282, 0.062, 0.066, 0.072, 0.070, 12),
 		ring(0.290, 0.065, 0.040, 0.050, 0.048, 12),
@@ -849,9 +878,11 @@ func _build_meshes() -> void:
 	if detail >= 3:
 		# the brim's shadow across the eyes (painted; it goes away with the hat)
 		b.light = rx_skin
-		var hpc := Callable(self, "_hp")
-		_band(b, hpc, [[0.112, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036], [0.150, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036],
-			[0.180, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036]], _tone(skin, 0.52), 16)
+		if portrait:
+			DetectiveFace.brim_shadow(self, b, skin)
+		else:
+			_band(b, _hp, [[0.112, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036], [0.150, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036],
+				[0.180, deg_to_rad(-112.0), deg_to_rad(112.0), 0.0036]], _tone(skin, 0.52), 16)
 	_finish(b)
 	if detail >= 3:
 		_build_hair(hair, rx_hat)

@@ -15,7 +15,7 @@ const IRON := {"all": "#101a20", "left": "#18262b", "right": "#1b2b30", "top": "
 const STONE := {"all": "#213036", "left": "#19262c", "right": "#293b42", "top": "#32484f"}
 const RIM := "#46606a"
 const AMBER := Color("#f2a04e")
-const STREET_LOOK := {"street": true, "detail": 3, "skin": "#807165", "hand": "#211e1b"}
+const STREET_LOOK := {"street": true, "detail": 3, "hand": "#211e1b"}
 
 
 ## A painted contact shadow attached at the shoes, including on moving rigs.
@@ -158,7 +158,7 @@ func _figure(people: Shim, index: int) -> Npc:
 	if index < 0:
 		rig = Npc.new()
 		rig.setup_outfit(people, {"detail": 1, "coat": "#141b20", "hat": "#10171b",
-			"skin": "#241d1c", "hand": "#211e1b", "trousers": "#11181b"}, Npc.CHELSEA, Npc.WALNUT)
+			"skin": "#493e36", "hand": "#493e36", "trousers": "#11181b"}, Npc.CHELSEA, Npc.WALNUT)
 	else:
 		rig = Guests.make(people, STREET_LOOK, index)
 	rig.name = "Attendant" if index < 0 else "Guest%02d" % (index + 1)

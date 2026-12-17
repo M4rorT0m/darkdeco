@@ -30,7 +30,8 @@ const SUITS := [
 
 func setup_suit(p_world, settings: Dictionary, i: int) -> void:
 	var outfit := settings.duplicate()
-	outfit.merge({"brim_scale": 1.0, "shirt": "#b2ada0", "tie": "#1b2a34", "sweater": "#101d25",
+	outfit.merge({"skin": SKIN_TONES[i % SKIN_TONES.size()], "brim_scale": 1.0,
+		"shirt": "#b2ada0", "tie": "#1b2a34", "sweater": "#101d25",
 		"trousers": ["#1a2431", "#22262b", "#14171b"][i % 3], "hair": "#15191b"}, true)
 	outfit.merge(SUITS[i], true)
 	if outfit.cut == "suit":

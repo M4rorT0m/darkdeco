@@ -186,7 +186,7 @@ func _people() -> void:
 		var rig := Npc.new()
 		rig.name = "Customer" if seated else "Barista"
 		room.add_child(rig)
-		var look := {"detail": 2, "coat": "#1c2429", "skin": "#1c1817", "elbow": 50.0}
+		var look := {"detail": 2, "coat": "#1c2429", "skin": "#463b34", "elbow": 50.0}
 		if seated:
 			look.merge({"seat_h": 0.68, "lean": 12.0, "arm_fwd": 25.0, "head_yaw": -21.0})
 			rig.setup(room, look)

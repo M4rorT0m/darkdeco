@@ -45,7 +45,7 @@ func setup(world, fog_weight := 0.0) -> void:
 	var rig := WalkingRig.new()
 	rig.name = "Rig"
 	rig.setup_detective(world, {
-		"coat": "#16191c", "hat": "#18140f", "skin": "#8a8076", "hand": "#4b4140",
+		"coat": "#16191c", "hat": "#18140f", "skin": WalkingRig.DETECTIVE_SKIN, "hand": "#4b4140",
 		"hair": "#16120e", "sweater": "#35242a", "shirt": "#7d7a74", "tie": "#4d1b1d",
 		"fog": fog_weight, "rx_coat": 0.0, "rx_hat": 0.0, "rx_skin": 0.0, "rx_legs": 0.0,
 		"key": Vector3(-0.4, 0.8, 0.4),

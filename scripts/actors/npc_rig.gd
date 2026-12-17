@@ -14,6 +14,9 @@ const COFFEE := "#251f1e"
 const GRAPHITE := "#202126"
 const DETECTIVE_LEATHER := "#1c1919"
 
+# Shared studio colours before the street's blue ambient tint.
+const SKIN_TONES := ["#a79681", "#9d816b", "#b39a82", "#927562", "#ad9076"]
+
 var _trouser_legs: Array[MeshInstance3D] = []
 var footwear := ""
 var _sole := PackedVector3Array()
@@ -21,7 +24,7 @@ var _sole := PackedVector3Array()
 
 func setup_detective(p_world, settings: Dictionary) -> void:
 	var look := detective_look(settings.duplicate())
-	look.merge({"trousers": "#1d1e22", "legs_w": 0.96}, true)
+	look.merge({"portrait": true, "trousers": "#1d1e22", "legs_w": 0.96}, true)
 	setup_outfit(p_world, look, OXFORD, DETECTIVE_LEATHER)
 
 

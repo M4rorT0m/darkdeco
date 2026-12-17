@@ -129,7 +129,7 @@ const SCENE_INFO := {
 const DESKTOP := {
 	"lantern": ["LANTERN QUARTER", "Café Lune  ·  G Stadtplan  ·  K Freie Kamera"],
 	"pier": ["AUTO-TESTSTEG", "13 Speeder  ·  F Einsteigen  ·  R Zurück zum Steg"],
-	"charsheet": ["CHARACTER DESIGN", "Detektiv und 20 NPCs  ·  N / P Einzelfigur"],
+	"charsheet": ["CHARACTER DESIGN", "32 NPCs  ·  Tab Straße / Abendgesellschaft"],
 	"lineup": ["GEBÄUDESTUDIEN", "Drei Wohnhäuser und ein Funkhaus  ·  N / P Auswahl"],
 }
 var scenes := SCENES

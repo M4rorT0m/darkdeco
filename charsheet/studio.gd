@@ -31,7 +31,7 @@ func setup(look, _cfg, opts: Dictionary) -> void:
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(caption)
 	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	caption.offset_top = -53
+	caption.offset_top = -61
 	caption.offset_bottom = -18
 	caption.visible = not opts.has("no-hud") and (not Sim.shot_mode or opts.has("hud"))
 	_caption()
@@ -40,6 +40,8 @@ func setup(look, _cfg, opts: Dictionary) -> void:
 func _fit() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var aspect := size.y / maxf(1, size.x)
+	if caption:
+		_caption()
 	camera.position.y = 0.245 if shoes else 0.84
 	if shoes:
 		camera.size = camera.near * maxf(0.72, 1.16 * aspect) / (DIST - Sheet.FRONT.z)
@@ -61,6 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			for i in sheet.figures.size():
 				var rig := sheet.figures[i]
+				if not rig.visible:
+					continue
 				var head := camera.unproject_position(rig.position + Vector3.UP * 1.89 * rig.scale.y + Vector3.LEFT * 0.31)
 				var feet := camera.unproject_position(rig.position + Vector3.RIGHT * 0.31)
 				if Rect2(head, feet - head).has_point(event.position):
@@ -69,9 +73,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.physical_keycode:
+		KEY_TAB:
+			sheet.party = not sheet.party
+			_select(-1)
+			get_viewport().set_input_as_handled()
 		KEY_N, KEY_P:
 			var step := 1 if event.physical_keycode == KEY_N else -1
-			_select(Sheet.LEAD if selected < 0 else posmod(selected + step, sheet.figures.size()))
+			_select(sheet.step_from(selected, step))
 		KEY_H, KEY_B:
 			_select(-1)
 		KEY_S:
@@ -106,13 +114,22 @@ func _select(i: int) -> void:
 
 
 func _caption() -> void:
-	var label := "Klick auf Figur    ·    N / P   Auswahl"
+	var group := "ABENDGESELLSCHAFT" if sheet.party else "STRASSE"
+	var other := "Straße" if sheet.party else "Abendgesellschaft"
+	var label := "%s     ·     Tab   %s     ·     Klick oder N / P   Auswahl" % [group, other]
 	if selected >= 0:
 		var outfit: Dictionary = Sheet.CAST[selected]
 		var title: String = sheet.figures[selected].footwear if shoes else outfit.title
-		label = "%02d   %s     ·     N / P   Auswahl     ·     A / D   Drehen     ·     S   %s     ·     H   Alle" % [
+		label = "%02d   %s     ·     N / P   Auswahl     ·     A / D   Drehen     ·     S   %s     ·     H   Gruppe     ·     Tab   Wechsel" % [
 			selected + 1, title.to_upper(), "Ganze Figur" if shoes else "Schuhe"]
-	caption.text = label + "     ·     Leertaste   " + ("Anhalten" if walking else "Gehen") + "     ·     M   Szenen"
+	label += "     ·     Leertaste   " + ("Anhalten" if walking else "Gehen") + "     ·     M   Szenen"
+	var available := get_viewport().get_visible_rect().size.x - 24
+	var font := caption.get_theme_font("font")
+	if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > available:
+		label = label.replace("     ·     ", "  ·  ")
+		var split := "  ·  N / P" if selected >= 0 else "  ·  Klick"
+		label = label.replace(split, "\n" + split.trim_prefix("  ·  "))
+	caption.text = label
 
 
 func _process(delta: float) -> void:

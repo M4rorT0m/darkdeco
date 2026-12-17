@@ -1,13 +1,16 @@
 extends Node3D
 ## The detective stands on the central podium between two tiers of guests.
 const PersonRig = preload("res://scripts/actors/person_rig.gd")
-const Wardrobe = preload("res://scripts/actors/wardrobe.gd")
-const Evening = preload("res://scripts/actors/evening_rig.gd")
-const LEAD := Wardrobe.LEAD
+const Guests = preload("res://scripts/actors/guest_cast.gd")
+const LEAD := Guests.LEAD
 const FRONT := Vector3(0, 0, 2.15)
-const LINEUP := [[0, 11, 1, 13, 9, 16, 5, 12, 7, 18], [15, 2, 14, 3, 17, 10, 19, 6, 20, 8]]
-const SUITS := Wardrobe.SUITS
-const CAST := SUITS + Evening.LOOKS
+const CAST := Guests.LOOKS
+# Front and rear rows, with the detective on the central podium in both views.
+const LINEUPS := [
+	[[0, 23, 9, 21, 24, 1, 22, 7], [25, 2, 8, 3, 5, 6, 10, 26]],
+	[[11, 28, 12, 27, 29, 13, 30, 14], [15, 31, 16, 17, 18, 19, 32, 20]],
+]
+var party := false
 var stands: Node3D
 var figures: Array[Node3D] = []
 
@@ -34,42 +37,45 @@ func setup(world, opts: Dictionary) -> void:
 			base.key = Vector3(key[0], key[1], key[2])
 	# Preserve the tooling's old six poses and camera coordinates for head crops.
 	var poses := [0, 40, 90, 180, 90, 180] if opts.has("sheet-turnaround") else []
-	for i in (SUITS.size() if poses.is_empty() else poses.size()):
+	base.detail = int(opts.get("sheet-detail", base.detail))
+	base.skin = opts.get("sheet-skin", base.skin)
+	for i in (CAST.size() if poses.is_empty() else poses.size()):
 		var cfg := base.duplicate()
 		if not poses.is_empty() or i == LEAD:
 			cfg.coat = opts.get("sheet-coat", cfg.coat)
 			cfg.hat_on = opts.get("sheet-hat", "1") != "0"
 			cfg.brim_scale = float(opts.get("sheet-brim", cfg.brim_scale))
-		cfg.detail = int(opts.get("sheet-detail", cfg.detail))
-		cfg.skin = opts.get("sheet-skin", cfg.skin)
-		var rig := Wardrobe.new() if poses.is_empty() else PersonRig.new()
+		if not poses.is_empty():
+			var pose := PersonRig.new()
+			add_child(pose)
+			pose.setup(world, cfg)
+			pose.position.x = (i - 2.5) * 0.85
+			pose.rotation_degrees.y = poses[i]
+			if i >= 4:
+				pose.pose_walk(0.5, 1.0, 1.0)
+			continue
+		var rig: Node3D = Guests.make(world, cfg, i)
 		rig.name = "Figure%d" % i
 		add_child(rig)
-		if poses.is_empty() and i != LEAD:
-			rig.setup_suit(world, cfg, i)
-		elif poses.is_empty():
-			rig.setup_detective(world, cfg)
-		else:
-			rig.setup(world, cfg)
-		if not poses.is_empty():
-			rig.position.x = (i - 2.5) * 0.85
-			rig.rotation_degrees.y = poses[i]
-			if i >= 4:
-				rig.pose_walk(0.5, 1.0, 1.0)
-			continue
 		figures.append(rig)
 		_shadow(world, rig)
 	if not figures.is_empty():
-		for i in Evening.LOOKS.size():
-			var guest := Evening.new()
-			guest.name = "Guest%d" % i
-			add_child(guest)
-			guest.setup_guest(world, base, i)
-			figures.append(guest)
-			_shadow(world, guest)
 		_build_stands(world)
 		add_to_group("studio_cast")
 		arrange(-1)
+
+
+func lineup() -> Array:
+	return LINEUPS[int(party)]
+
+
+func step_from(selected: int, step: int) -> int:
+	if selected < 0:
+		return LEAD
+	var rows := lineup()
+	var order: Array = [LEAD] + rows[0] + rows[1]
+	order.sort()
+	return order[posmod(order.find(selected) + step, order.size())]
 
 
 func _build_stands(world) -> void:
@@ -102,18 +108,20 @@ func arrange(selected: int) -> void:
 	stands.visible = selected < 0
 	for i in figures.size():
 		var rig := figures[i]
-		rig.visible = selected < 0 or i == selected
+		rig.visible = i == selected or (selected < 0 and i == LEAD)
 		rig.rotation.y = 0
 		rig.position = FRONT
 	if selected < 0:
 		figures[LEAD].position = Vector3(0, 0.49, 3.65)
 		figures[LEAD].rotation_degrees.y = CAST[LEAD].angle
-		for row in LINEUP.size():
-			for slot in LINEUP[row].size():
-				var i: int = LINEUP[row][slot]
-				var side := -1 if slot < 5 else 1
-				var x: float = (slot - 4.5) * 0.717 + side * 0.631
+		var rows := lineup()
+		for row in rows.size():
+			for slot in rows[row].size():
+				var i: int = rows[row][slot]
+				var side := -1 if slot < 4 else 1
+				var x: float = (slot - 3.5) * 0.895 + side * 0.584
 				var rig := figures[i]
+				rig.visible = true
 				rig.position = Vector3(x, 0, 0) if row == 0 else Vector3(x * 1.1, 2.27, -0.83)
 				rig.rotation_degrees.y = -side * absf(float(CAST[i].get("angle", 8 + slot % 3 * 7)))
 	rest(selected)
@@ -123,7 +131,8 @@ func rest(selected: int) -> void:
 	for i in figures.size():
 		var rig := figures[i]
 		var side := i - LEAD
-		rig.pose_walk(0.0 if side < 0 else 0.5, 0.0 if selected >= 0 else 0.26, 0.0)
+		if rig.visible:
+			rig.pose_walk(0.0 if side < 0 else 0.5, 0.0 if selected >= 0 else 0.26, 0.0)
 
 
 func _shadow(world, rig: Node3D) -> void:

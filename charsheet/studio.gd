@@ -1,5 +1,5 @@
 extends Node
-## Level studio lens. Shoe inspection lowers the framing without tilting it.
+## Level studio lens. Reframe the face and shoes without tilting the camera.
 const Sim = preload("res://scripts/sim.gd")
 const Sheet = preload("res://charsheet/actors/sheet.gd")
 const DIST := 7.65
@@ -8,6 +8,8 @@ var sheet: Sheet
 var selected := -1
 var walking := false
 var shoes := false
+var portrait := false
+var hat_before_portrait := true
 var caption: Label
 
 
@@ -27,6 +29,8 @@ func setup(look, _cfg, opts: Dictionary) -> void:
 	caption = Label.new()
 	caption.add_theme_font_size_override("font_size", 17)
 	caption.add_theme_color_override("font_color", Color("#d3d5c9"))
+	caption.add_theme_color_override("font_shadow_color", Color("#090f13"))
+	caption.add_theme_constant_override("shadow_outline_size", 2)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(caption)
@@ -43,7 +47,10 @@ func _fit() -> void:
 	if caption:
 		_caption()
 	camera.position.y = 0.245 if shoes else 0.84
-	if shoes:
+	if portrait:
+		camera.position.y = 1.69
+		camera.size = camera.near * maxf(0.49, 0.66 * aspect) / (DIST - Sheet.FRONT.z)
+	elif shoes:
 		camera.size = camera.near * maxf(0.72, 1.16 * aspect) / (DIST - Sheet.FRONT.z)
 	else:
 		camera.size = camera.near * maxf(3.45, 6.48 * aspect) / DIST
@@ -82,14 +89,30 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select(sheet.step_from(selected, step))
 		KEY_H, KEY_B:
 			_select(-1)
+		KEY_F:
+			if portrait:
+				_leave_portrait()
+			else:
+				shoes = false
+				if selected != Sheet.LEAD:
+					_select(Sheet.LEAD)
+					sheet.figures[Sheet.LEAD].rotation_degrees.y = -22.0
+				hat_before_portrait = sheet.figures[Sheet.LEAD].hat_node.visible
+				portrait = true
+			_fit()
+		KEY_T:
+			if portrait:
+				var hero := sheet.figures[Sheet.LEAD]
+				hero.set_hat(not hero.hat_node.visible)
+				_caption()
 		KEY_S:
 			if selected >= 0:
+				_leave_portrait()
 				shoes = not shoes
 				var rig := sheet.figures[selected]
 				if shoes and is_zero_approx(rig.rotation.y):
 					rig.rotation_degrees.y = 56.0
 				_fit()
-				_caption()
 		KEY_SPACE:
 			walking = not walking
 			if not walking:
@@ -99,35 +122,46 @@ func _unhandled_input(event: InputEvent) -> void:
 			caption.visible = not caption.visible
 
 
+func _leave_portrait() -> void:
+	if portrait:
+		sheet.figures[Sheet.LEAD].set_hat(hat_before_portrait)
+		portrait = false
+
+
 func _select(i: int) -> void:
+	_leave_portrait()
 	var angle := sheet.figures[selected].rotation.y if shoes else 0.0
 	selected = i
 	sheet.arrange(i)
 	if selected < 0:
 		shoes = false
-		_fit()
 	elif shoes:
 		sheet.figures[selected].rotation.y = angle
-	else:
-		_fit()
-	_caption()
+	_fit()
 
 
 func _caption() -> void:
 	var group := "ABENDGESELLSCHAFT" if sheet.party else "STRASSE"
 	var other := "Straße" if sheet.party else "Abendgesellschaft"
-	var label := "%s     ·     Tab   %s     ·     Klick oder N / P   Auswahl" % [group, other]
-	if selected >= 0:
+	var label := "%s     ·     Tab   %s     ·     Klick oder N / P   Auswahl     ·     F   Gesicht des Detektivs" % [group, other]
+	if portrait:
+		var hat := "abnehmen" if sheet.figures[Sheet.LEAD].hat_node.visible else "aufsetzen"
+		label = "DETEKTIV     ·     A / D   Drehen     ·     T   Hut %s     ·     F   Ganze Figur     ·     H   Gruppe" % hat
+	elif selected >= 0:
 		var outfit: Dictionary = Sheet.CAST[selected]
 		var title: String = sheet.figures[selected].footwear if shoes else outfit.title
 		label = "%02d   %s     ·     N / P   Auswahl     ·     A / D   Drehen     ·     S   %s     ·     H   Gruppe     ·     Tab   Wechsel" % [
 			selected + 1, title.to_upper(), "Ganze Figur" if shoes else "Schuhe"]
+		if selected == Sheet.LEAD:
+			label += "     ·     F   Gesicht"
 	label += "     ·     Leertaste   " + ("Anhalten" if walking else "Gehen") + "     ·     M   Szenen"
 	var available := get_viewport().get_visible_rect().size.x - 24
 	var font := caption.get_theme_font("font")
 	if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > available:
 		label = label.replace("     ·     ", "  ·  ")
 		var split := "  ·  N / P" if selected >= 0 else "  ·  Klick"
+		if portrait:
+			split = "  ·  F   Ganze Figur"
 		label = label.replace(split, "\n" + split.trim_prefix("  ·  "))
 	caption.text = label
 

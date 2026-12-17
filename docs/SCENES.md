@@ -77,7 +77,9 @@ After a switch, main.gd moves it to `SPAWNS[spawn]` and sets its `yaw`.
   building studies. In the studio, Tab switches between street clothes and evening wear.
   Click or use N/P to select a figure in the current group, A/D to turn it,
   S to inspect shoes or return to full height, Space to walk or stop and H to return to
-  the group. N/P keeps the viewing angle while comparing shoes. In the building studies, N/P steps
+  the group. N/P keeps the viewing angle while comparing shoes. F frames the detective's
+  face from either group or any selection. A/D turns him and T toggles his hat until
+  you leave the portrait. F returns to the full figure. In the building studies, N/P steps
   through the buildings, B shows all four and Z/X frames the entrance or roof.
   Run the desktop smoke test on macOS with
   `Godot --path . --position -2500,-2500 --script res://charsheet/check.gd -- --desktop --hud`.

@@ -67,6 +67,7 @@ func check_player() -> void:
 		check(false, "detective walking rig in " + Sim.scene)
 		return
 	var rig := player.rig as Npc
+	check(rig.neck.has_node("DetectiveFace"), "detective portrait in " + Sim.scene)
 	check_upright(rig)
 	for phase in 32:
 		rig.pose_walk(phase / 32.0, 1.0, 1.0)
@@ -81,6 +82,7 @@ func check_promenade() -> void:
 	for figure in current_scene.find_children("Guest*", "Node3D", true, false):
 		if figure is Npc and figure.cfg.has("title"):
 			check_upright(figure)
+			check(not figure.neck.has_node("DetectiveFace"), "no face on street guest")
 			var title: String = figure.cfg.title
 			check(not guests.has(title), "one street guest per outfit " + title)
 			guests[title] = true
@@ -156,6 +158,31 @@ func check_group(cast: Sheet, seen: Dictionary) -> void:
 	key(KEY_H)
 
 
+func check_portrait(cast: Sheet) -> void:
+	var hero := cast.figures[Sheet.LEAD] as Npc
+	var layer = current_scene.rig
+	var camera := root.get_camera_3d()
+	var hat := hero.hat_node.visible
+	key(KEY_F)
+	check(layer.portrait and layer.selected == Sheet.LEAD, "F focuses the detective")
+	for y in [0.0, 0.30]:
+		check(camera.is_position_in_frustum(hero.neck.to_global(Vector3.UP * y)), "frame chin and crown")
+	await shot("portrait")
+	key(KEY_T)
+	check(hero.hat_node.visible != hat and hero.hair_full_node.visible == hat, "hat off and hair visible")
+	await shot("bare")
+	key(KEY_F)
+	check(not layer.portrait and hero.hat_node.visible == hat, "restore hat and height")
+	key(KEY_P)
+	key(KEY_S)
+	key(KEY_F)
+	check(layer.portrait and not layer.shoes and layer.selected == Sheet.LEAD, "portrait from guest shoes")
+	key(KEY_T)
+	key(KEY_TAB)
+	check(not layer.portrait and layer.selected == -1 and hero.hat_node.visible == hat, "group resets portrait")
+	key(KEY_TAB)
+
+
 func studio() -> void:
 	var camera := root.get_camera_3d()
 	var layer = current_scene.rig
@@ -172,6 +199,7 @@ func studio() -> void:
 	for i in cast.figures.size():
 		var npc := cast.figures[i] as Npc
 		check_stance(npc)
+		check(npc.neck.has_node("DetectiveFace") == (i == Sheet.LEAD), "portrait only on detective %d" % i)
 		if i == Sheet.LEAD:
 			check(npc.footwear == Npc.OXFORD, "detective in Oxfords")
 		elif npc is Daywear:
@@ -188,6 +216,7 @@ func studio() -> void:
 	check(gowns == 10 and fur == 2, "ten gowns and two fur collars")
 	check(styles.size() == 5 and not styles.has(""), "five men's shoe designs")
 	cast.rest(-1)
+	await check_portrait(cast)
 	var seen := {}
 	for party in [false, true]:
 		check(cast.party == party, "Tab selects the right group")

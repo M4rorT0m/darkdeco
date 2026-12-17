@@ -32,8 +32,12 @@ var year: int
 
 
 func setup_guest(p_world, settings: Dictionary, index: int) -> void:
+	_setup_look(p_world, settings, LOOKS[index], index)
+
+
+func _setup_look(p_world, settings: Dictionary, outfit: Dictionary, index: int) -> void:
 	var look := settings.duplicate()
-	look.merge(LOOKS[index], true)
+	look.merge(outfit, true)
 	year = look.year
 	look.merge({"detail": 3, "hat_on": false, "torso_w": 0.83, "stride": 0.78,
 		"arm_swing": 10.0, "elbow": 13.0, "toe_off": 16.0,
@@ -102,13 +106,14 @@ func _hairdress(b) -> void:
 	stack(b, layers, hair)
 	_oval(b, Vector3(-0.027, 0.222, 0.103), Vector3(0.063, 0.045, 0.052), _tone(hair, 1.15))
 	if up:
-		_oval(b, Vector3(0, 0.207, -0.047), Vector3(0.078, 0.083, 0.069), hair)
-		_oval(b, Vector3(0.062, 0.203, -0.074), Vector3(0.019, 0.019, 0.018), trim)
-	elif bob:
+		var bun_y := 0.11 if cfg.get("millinery", "") == "wide" else 0.207
+		_oval(b, Vector3(0, bun_y, -0.047), Vector3(0.078, 0.083, 0.069), hair)
+		_oval(b, Vector3(0.062, bun_y - 0.004, -0.074), Vector3(0.019, 0.019, 0.018), trim)
+	elif bob and not cfg.has("millinery"):
 		stack(b, [ring(0.183, 0.05, 0.104, 0.103, 0.105, 24),
 			ring(0.198, 0.05, 0.102, 0.102, 0.102, 24)], trim)
 		_oval(b, Vector3(-0.092, 0.193, 0.09), Vector3(0.018, 0.028, 0.021), trim)
-	else:
+	elif not bob:
 		for side in [-1, 1]:
 			for j in 3:
 				_oval(b, Vector3(side * (0.073 + 0.006 * j), 0.18 - 0.058 * j, 0.032 - 0.024 * j),
@@ -243,7 +248,7 @@ func _skirt_walk(amount: float, _speed01: float, _swing: Vector2 = Vector2.ZERO)
 			var z := _leg_z_at(leg, y)
 			reach = maxf(reach, z)
 			back = maxf(back, -z)
-	var ease := 0.135 if year == 50 else 0.042
+	var ease: float = cfg.get("skirt_ease", 0.135 if year == 50 else 0.042)
 	var movement := Vector3(maxf(0, reach - ease), maxf(0, back - ease),
 		(_leg_k[0].y - _leg_k[1].y) * 0.07 * amount)
 	_dress_mesh.set_instance_shader_parameter("skirt_swing", movement)

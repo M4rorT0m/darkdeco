@@ -391,15 +391,15 @@ func _out_tri(b, p0: Vector3, p1: Vector3, p2: Vector3, col, inner: Vector3, fli
 ## A flat shape "painted" onto a curved front surface: the outline (x, y) is triangulated,
 ## split into pieces no longer than DECAL_EDGE, and every point placed by
 ## pt = Callable(x, y, off).
-func _decal(b, outline: PackedVector2Array, pt: Callable, off: float, col) -> void:
+func _decal(b, outline: PackedVector2Array, pt: Callable, off: float, col, edge_limit := DECAL_EDGE) -> void:
 	var idx: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
 	for i in range(0, idx.size(), 3):
-		_decal_tri(b, outline[idx[i]], outline[idx[i + 1]], outline[idx[i + 2]], pt, off, col, 5)
+		_decal_tri(b, outline[idx[i]], outline[idx[i + 1]], outline[idx[i + 2]], pt, off, col, 5, edge_limit)
 
 
-func _decal_tri(b, p0: Vector2, p1: Vector2, p2: Vector2, pt: Callable, off: float, col, sub: int) -> void:
+func _decal_tri(b, p0: Vector2, p1: Vector2, p2: Vector2, pt: Callable, off: float, col, sub: int, edge_limit: float) -> void:
 	var longest: float = maxf(p0.distance_to(p1), maxf(p1.distance_to(p2), p2.distance_to(p0)))
-	if sub <= 0 or longest < DECAL_EDGE:
+	if sub <= 0 or longest < edge_limit:
 		var a: Vector3 = pt.call(p0.x, p0.y, off)
 		var c: Vector3 = pt.call(p1.x, p1.y, off)
 		var d: Vector3 = pt.call(p2.x, p2.y, off)
@@ -414,10 +414,10 @@ func _decal_tri(b, p0: Vector2, p1: Vector2, p2: Vector2, pt: Callable, off: flo
 	var m01: Vector2 = (p0 + p1) * 0.5
 	var m12: Vector2 = (p1 + p2) * 0.5
 	var m20: Vector2 = (p2 + p0) * 0.5
-	_decal_tri(b, p0, m01, m20, pt, off, col, sub - 1)
-	_decal_tri(b, m01, p1, m12, pt, off, col, sub - 1)
-	_decal_tri(b, m20, m12, p2, pt, off, col, sub - 1)
-	_decal_tri(b, m01, m12, m20, pt, off, col, sub - 1)
+	_decal_tri(b, p0, m01, m20, pt, off, col, sub - 1, edge_limit)
+	_decal_tri(b, m01, p1, m12, pt, off, col, sub - 1, edge_limit)
+	_decal_tri(b, m20, m12, p2, pt, off, col, sub - 1, edge_limit)
+	_decal_tri(b, m01, m12, m20, pt, off, col, sub - 1, edge_limit)
 
 
 static func _mirror(pts: PackedVector2Array) -> PackedVector2Array:
@@ -531,20 +531,24 @@ func _yoke_pt(v: float, a: float, off: float) -> Vector3:
 
 ## head cross-sections, neck local: [y, cz, rx, zf, zb, e]; e < 1 squares the section off
 ## (a jaw with corners), 1 = an ellipse
-const HEAD_RINGS := [
-	[-0.020, 0.030, 0.047, 0.050, 0.046, 1.0],     # neck
-	[0.020, 0.034, 0.047, 0.052, 0.048, 1.0],
-	[0.030, 0.050, 0.046, 0.074, 0.054, 0.9],      # under the chin
-	[0.046, 0.053, 0.064, 0.079, 0.068, 0.78],     # chin and jaw corner
-	[0.078, 0.055, 0.074, 0.0805, 0.080, 0.78],    # mouth level
+const UPPER_HEAD := [
 	[0.105, 0.055, 0.078, 0.079, 0.086, 0.82],     # cheekbones
 	[0.142, 0.055, 0.079, 0.081, 0.086, 0.86],     # brow
 	[0.200, 0.054, 0.077, 0.077, 0.077, 0.9],      # forehead
 	[0.232, 0.050, 0.064, 0.060, 0.070, 1.0],
 	[0.248, 0.048, 0.034, 0.030, 0.040, 1.0],      # crown
 ]
+const HEAD_RINGS := [
+	[-0.020, 0.030, 0.047, 0.050, 0.046, 1.0],     # neck
+	[0.020, 0.034, 0.047, 0.052, 0.048, 1.0],
+	[0.030, 0.050, 0.046, 0.074, 0.054, 0.9],      # under the chin
+	[0.046, 0.053, 0.064, 0.079, 0.068, 0.78],     # chin and jaw corner
+	[0.078, 0.055, 0.074, 0.0805, 0.080, 0.78],    # mouth level
+] + UPPER_HEAD
+const PORTRAIT_RINGS := DetectiveFace.JAW + UPPER_HEAD
 const HAIR_N := 36
 const DECAL_EDGE := 0.016      ## m: painted shapes are split into pieces no longer than this
+var _head_sections := HEAD_RINGS
 
 
 static func head_ring(y: float, cz: float, rx: float, zf: float, zb: float, e: float, n: int = 16) -> PackedVector3Array:
@@ -562,18 +566,18 @@ static func _head_xz(a: float, cz: float, rx: float, zf: float, zb: float, e: fl
 
 
 ## head section [cz, rx, zf, zb, e] at neck-local height y
-static func _head_at(y: float) -> Array:
-	var last: int = HEAD_RINGS.size() - 1
-	var r0: Array = HEAD_RINGS[0]
-	var r1: Array = HEAD_RINGS[0]
-	if y >= float(HEAD_RINGS[last][0]):
-		r0 = HEAD_RINGS[last]
+func _head_at(y: float) -> Array:
+	var last: int = _head_sections.size() - 1
+	var r0: Array = _head_sections[0]
+	var r1: Array = _head_sections[0]
+	if y >= float(_head_sections[last][0]):
+		r0 = _head_sections[last]
 		r1 = r0
 	else:
 		for k in range(last):
-			if y >= float(HEAD_RINGS[k][0]) and y <= float(HEAD_RINGS[k + 1][0]):
-				r0 = HEAD_RINGS[k]
-				r1 = HEAD_RINGS[k + 1]
+			if y >= float(_head_sections[k][0]) and y <= float(_head_sections[k + 1][0]):
+				r0 = _head_sections[k]
+				r1 = _head_sections[k + 1]
 	var t: float = clampf((y - float(r0[0])) / maxf(float(r1[0]) - float(r0[0]), 1e-4), 0.0, 1.0)
 	var out: Array = []
 	for k in range(1, 6):
@@ -589,12 +593,21 @@ func _hp(y: float, a: float, off: float = 0.0) -> Vector3:
 
 ## Keep the smooth, unmarked head for the cast. Only the player opts into ink.
 func _build_head(b, skin: Color) -> void:
-	var under := _tone(skin, 0.66)
-	var skin_shade := func(p: Vector3, _n: Vector3) -> Color:
+	var portrait := bool(cfg.get("portrait", false))
+	# Project the ink onto the same profile that defines the mesh.
+	_head_sections = PORTRAIT_RINGS if portrait else HEAD_RINGS
+	var under := _tone(skin, 0.46 if portrait else 0.66)
+	var skin_shade := func(p: Vector3, n: Vector3) -> Color:
+		if portrait:
+			return under if n.y < -0.88 else skin
 		return under if p.y < 0.026 else skin
 	var rings: Array = []
-	var segments := 40 if cfg.get("portrait", false) else 16
-	for r in HEAD_RINGS:
+	var segments := 40 if portrait else 16
+	if portrait:
+		# The sloping underside of the jaw meets a separate, shaded neck.
+		stack(b, [ring(-0.020, 0.030, 0.047, 0.050, 0.046, 20),
+			ring(0.070, 0.034, 0.048, 0.052, 0.049, 20)], under)
+	for r in _head_sections:
 		rings.append(head_ring(float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5]), segments))
 	stack(b, rings, skin_shade)
 

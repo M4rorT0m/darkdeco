@@ -220,18 +220,37 @@ func _furnish() -> void:
 	street.kiosk(b, Vector3(9.8, 0, -28.9), 0)
 	# Small groups beside the walking routes. Indices match the studio cast.
 	street.person(b, Vector3(9.1, 0, -27.1), PI, 2)
-	street.person(b, Vector3(8.15, 0, -26.65), 2.1, 16)
-	street.person(b, Vector3(7.6, 0, -27.6), 0.54, 14)
+	street.person(b, Vector3(8.15, 0, -26.65), 2.1, 25)
+	street.person(b, Vector3(7.6, 0, -27.6), 0.54, 21)
 	street.person(b, Vector3(-8.1, 0, -13.1), PI / 2, 0)
 	street.person(b, Vector3(-11.36, 0, 4.46), -1.7, 9)
 	street.person(b, Vector3(-13.11, 0, 4.21), 1.48, 7)
-	street.person(b, Vector3(-11.65, 0, 2.85), -0.25, 12)
-	street.person(b, Vector3(-12.61, 0, 5.66), 2.8, 17)
+	street.person(b, Vector3(-11.65, 0, 2.85), -0.25, 24)
+	street.person(b, Vector3(-12.61, 0, 5.66), 2.8, 22)
 	street.person(b, Vector3(-5.3, 0, -32.4), -0.65, 6)
 	street.person(b, Vector3(-4.4, 0, -32.0), 2.5, 1)
-	street.person(b, Vector3(-5.82, 0, -30.4), 2.9, 18)
-	street.person(b, Vector3(-4.64, 0, -30.28), -2.4, 20)
 	street.person(b, Vector3(21.3, HEIGHT, -10.8), 3.0, 10)
-	street.person(b, Vector3(22.17, HEIGHT, -10.32), -1.99, 15)
-	street.person(b, Vector3(21.66, HEIGHT, -9.49), -2.96, 19)
+	_reception(D.CASINO, -1.0, 27, 11)
+	_reception(D.VALMONT, 1.0, 30, 16)
 	street.pedestrians(b)
+
+
+func _reception(door: float, side: float, tux: int, gown: int) -> void:
+	# Couples and conversation groups inside the two recessed entrances.
+	# Local X points into the venue. Leave the centre and two bridge lanes open.
+	var depth := 1.58 if side > 0 else 1.0
+	for group in [
+		[[tux, 2.30, -1.41], [gown, 1.78, -3.08], [gown + 1, 0.79, -2.02]],
+		[[tux + 1, 1.99, 2.66], [gown + 2, 2.35, 1.38]],
+		[[tux + 2, 0.14, 1.72], [gown + 3, 0.17, 2.83], [gown + 4, -0.85, 2.84]],
+	]:
+		var positions: Array[Vector3] = []
+		var centre := Vector3.ZERO
+		for guest in group:
+			var p := Vector3(door + side * guest[1] * depth, 0, D.AXIS + side * guest[2])
+			positions.append(p)
+			centre += p
+		centre /= positions.size()
+		for i in group.size():
+			var delta := centre - positions[i]
+			street.person(b, positions[i], atan2(delta.x, delta.z), group[i][0])

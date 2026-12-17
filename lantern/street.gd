@@ -8,8 +8,7 @@ const District = preload("res://lantern/plan.gd")
 const NpcWalker = preload("res://scripts/actors/npc_walker.gd")
 const PersonRig = preload("res://scripts/actors/person_rig.gd")
 const Npc = preload("res://scripts/actors/npc_rig.gd")
-const Wardrobe = preload("res://scripts/actors/wardrobe.gd")
-const Evening = preload("res://scripts/actors/evening_rig.gd")
+const Guests = preload("res://scripts/actors/guest_cast.gd")
 const Shim = preload("res://foot/shim.gd")
 
 const IRON := {"all": "#101a20", "left": "#18262b", "right": "#1b2b30", "top": "#273940"}
@@ -160,12 +159,8 @@ func _figure(people: Shim, index: int) -> Npc:
 		rig = Npc.new()
 		rig.setup_outfit(people, {"detail": 1, "coat": "#141b20", "hat": "#10171b",
 			"skin": "#241d1c", "hand": "#211e1b", "trousers": "#11181b"}, Npc.CHELSEA, Npc.WALNUT)
-	elif index < Wardrobe.SUITS.size():
-		rig = Wardrobe.new()
-		rig.setup_suit(people, STREET_LOOK, index)
 	else:
-		rig = Evening.new()
-		rig.setup_guest(people, STREET_LOOK, index - Wardrobe.SUITS.size())
+		rig = Guests.make(people, STREET_LOOK, index)
 	rig.name = "Attendant" if index < 0 else "Guest%02d" % (index + 1)
 	footprint(people, rig)
 	return rig
@@ -187,13 +182,13 @@ func pedestrians(b) -> void:
 		return
 	# Separate lanes down the bridge and across the newspaper court.
 	_walk(people, Vector3(-5.35, 0, 4), Vector3(-5.35, 0, -23.8), 12, 1.32, 8)
-	_walk(people, Vector3(-7.20, 0, -23.8), Vector3(-7.20, 0, 4), 6, 0.94, 13)
+	_walk(people, Vector3(-7.20, 0, -23.8), Vector3(-7.20, 0, 4), 6, 0.94, 23)
 	_walk(people, Vector3(District.CASINO + 1, 0, District.AXIS - 1.5),
 		Vector3(-2, 0, District.AXIS - 1.5), 6, 1.12, 5)
 	_walk(people, Vector3(District.VALMONT - 1, 0, District.AXIS + 1.45),
 		Vector3(12, 0, District.AXIS + 1.45), 12, 1.47, 3)
 	_walk(people, Vector3(12, 0, District.AXIS - 1.35),
-		Vector3(District.VALMONT - 1, 0, District.AXIS - 1.35), 9, 0.98, 11)
+		Vector3(District.VALMONT - 1, 0, District.AXIS - 1.35), 9, 0.98, 26)
 
 
 func _walk(people: Shim, a: Vector3, c: Vector3, offset: float, speed: float, index: int) -> void:

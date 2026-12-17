@@ -3,6 +3,7 @@ extends SceneTree
 ## Optional: --studio-shots=DIR. Use the real main scene, input dispatch, fade and reload.
 const Sim = preload("res://scripts/sim.gd")
 const Sheet = preload("res://charsheet/actors/sheet.gd")
+const Npc = preload("res://scripts/actors/npc_rig.gd")
 const Fleet = preload("res://speeder/variants/session.gd")
 const Plan = preload("res://lineup/plan.gd")
 var failures := 0
@@ -50,6 +51,22 @@ func change(code: Key, expected: String) -> bool:
 	return Sim.scene == expected
 
 
+func check_stance(rig: Npc) -> void:
+	var head := rig.to_local(rig.neck.to_global(Vector3(0, 0.12, 0.055)))
+	var shoulders := rig.to_local((rig.shoulders[0].global_position + rig.shoulders[1].global_position) * 0.5)
+	check(absf(head.z - shoulders.z) < 0.025, "head over shoulders " + str(rig.name))
+	var shoe := rig.ankles[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var verts: PackedVector3Array = shoe.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for step in 16:
+		rig.pose_walk(step / 16.0, 0.85, 0.7)
+		var lowest := INF
+		for ankle in rig.ankles:
+			var foot: Transform3D = ankle.global_transform * shoe.transform
+			for v in verts:
+				lowest = minf(lowest, (foot * v).y)
+		check(absf(lowest) < 0.001, "ground contact %s step %d" % [rig.footwear, step])
+
+
 func studio() -> void:
 	var camera := root.get_camera_3d()
 	var layer = current_scene.rig
@@ -58,6 +75,16 @@ func studio() -> void:
 		check(false, "studio actors loaded")
 		return
 	check(cast.figures.size() == 9, "detective and eight NPCs")
+	var styles := {}
+	for i in cast.figures.size():
+		var npc := cast.figures[i] as Npc
+		if i == Sheet.LEAD:
+			check(npc.footwear.is_empty(), "detective keeps original footwear")
+			continue
+		check_stance(npc)
+		styles[npc.footwear] = true
+	check(styles.size() == 5 and not styles.has(""), "five NPC shoe designs")
+	cast.rest(-1)
 	var last := -INF
 	for rig in cast.figures:
 		var p := rig.global_position
@@ -79,8 +106,19 @@ func studio() -> void:
 	check(layer.selected == Sheet.LEAD, "wrap around")
 	key(KEY_P)
 	check(layer.selected == Sheet.LEAD - 1, "previous figure")
+	var height := camera.position.y
+	key(KEY_S)
+	check(layer.shoes and camera.position.y < 0.3, "shoe close-up")
+	var angle := cast.figures[layer.selected].rotation.y
+	await shot("loafers")
+	key(KEY_P)
+	check(is_equal_approx(cast.figures[layer.selected].rotation.y, angle), "same angle for next pair")
+	await shot("boots")
+	key(KEY_S)
+	check(not layer.shoes and is_equal_approx(camera.position.y, height), "return to full height")
+	key(KEY_S)
 	key(KEY_H)
-	check(layer.selected == -1, "H shows full cast")
+	check(layer.selected == -1 and not layer.shoes and is_equal_approx(camera.position.y, height), "H shows full cast")
 	var click := InputEventMouseButton.new()
 	click.position = camera.unproject_position(cast.figures[1].position + Vector3.UP)
 	click.button_index = MOUSE_BUTTON_LEFT

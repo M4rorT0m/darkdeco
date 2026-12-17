@@ -1,4 +1,4 @@
-extends "res://scripts/actors/person_rig.gd"
+extends "res://scripts/actors/npc_rig.gd"
 ## Tailoring samples for the studio. Keep the shared skeleton, gait, hat and hair,
 ## and let the rig calculate leg clearance at the actual hem of each garment.
 

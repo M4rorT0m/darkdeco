@@ -5,15 +5,23 @@ const Wardrobe = preload("res://charsheet/wardrobe.gd")
 const LEAD := 4
 const FRONT := Vector3(0, 0, 2.15)
 const CAST := [
-	{"title": "Zweireiher", "angle": 35, "height_scale": 0.93, "cut": "short", "coat": "#283840", "brim_scale": 0.88, "legs_w": 0.54},
-	{"title": "Abendanzug", "angle": 12, "height_scale": 1.04, "cut": "suit", "coat": "#141e26", "tie": "#324753", "hat_on": false, "legs_w": 0.5},
-	{"title": "Stehkragen", "angle": -8, "height_scale": 0.97, "cut": "closed", "coat": "#3b474b", "hat": "#2a343a", "torso_w": 1.07},
-	{"title": "Stadtmantel", "angle": 23, "height_scale": 1.01, "cut": "trench", "coat": "#293539", "hat_on": false, "hem_y": -0.42},
+	{"title": "Zweireiher", "angle": 35, "height_scale": 0.93, "cut": "short", "coat": "#283840", "brim_scale": 0.88, "legs_w": 0.54,
+		"footwear": Wardrobe.CHELSEA, "leather": "#49362c"},
+	{"title": "Abendanzug", "angle": 12, "height_scale": 1.04, "cut": "suit", "coat": "#141e26", "tie": "#324753", "hat_on": false, "legs_w": 0.5,
+		"footwear": Wardrobe.OXFORD, "leather": "#21272c"},
+	{"title": "Stehkragen", "angle": -8, "height_scale": 0.97, "cut": "closed", "coat": "#3b474b", "hat": "#2a343a", "torso_w": 1.07,
+		"footwear": Wardrobe.BOOTS, "leather": "#302827"},
+	{"title": "Stadtmantel", "angle": 23, "height_scale": 1.01, "cut": "trench", "coat": "#293539", "hat_on": false, "hem_y": -0.42,
+		"footwear": Wardrobe.LOAFER, "leather": "#4a332b"},
 	{"title": "Detektiv", "angle": -9, "cut": "trench", "coat": "#16191c"},
-	{"title": "Kurzmantel", "angle": -20, "height_scale": 0.96, "cut": "short", "coat": "#35444c", "hat_on": false, "legs_w": 0.42},
-	{"title": "Geschlossener Trenchcoat", "angle": 7, "height_scale": 1.045, "cut": "closed", "coat": "#17252c", "hat_on": false, "hem_y": -0.59},
-	{"title": "Anzug mit Fedora", "angle": -11, "height_scale": 0.95, "cut": "suit", "coat": "#29373d", "hat": "#1a252a", "tie": "#131a1f", "brim_scale": 1.05},
-	{"title": "Reisemantel", "angle": -38, "height_scale": 1.02, "cut": "trench", "coat": "#23313c", "brim_scale": 0.96, "hem_y": -0.61},
+	{"title": "Kurzmantel", "angle": -20, "height_scale": 0.96, "cut": "short", "coat": "#35444c", "hat_on": false, "legs_w": 0.42,
+		"footwear": Wardrobe.BOOTS, "leather": "#222c31"},
+	{"title": "Geschlossener Trenchcoat", "angle": 7, "height_scale": 1.045, "cut": "closed", "coat": "#17252c", "hat_on": false, "hem_y": -0.59,
+		"footwear": Wardrobe.CHELSEA, "leather": "#25272a"},
+	{"title": "Anzug mit Fedora", "angle": -11, "height_scale": 0.95, "cut": "suit", "coat": "#29373d", "hat": "#1a252a", "tie": "#131a1f", "brim_scale": 1.05,
+		"footwear": Wardrobe.SPECTATOR, "leather": "#1a2127"},
+	{"title": "Reisemantel", "angle": -38, "height_scale": 1.02, "cut": "trench", "coat": "#23313c", "brim_scale": 0.96, "hem_y": -0.61,
+		"footwear": Wardrobe.LOAFER, "leather": "#303940"},
 ]
 var figures: Array[Node3D] = []
 
@@ -60,7 +68,10 @@ func setup(world, opts: Dictionary) -> void:
 		var rig := Wardrobe.new() if poses.is_empty() else PersonRig.new()
 		rig.name = "Figure%d" % i
 		add_child(rig)
-		rig.setup(world, cfg)
+		if poses.is_empty() and i != LEAD:
+			rig.setup_npc(world, cfg, cfg.footwear, cfg.leather)
+		else:
+			rig.setup(world, cfg)
 		if not poses.is_empty():
 			rig.position.x = (i - 2.5) * 0.85
 			rig.rotation_degrees.y = poses[i]

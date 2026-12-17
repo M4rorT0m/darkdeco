@@ -75,7 +75,8 @@ After a switch, main.gd moves it to `SPAWNS[spawn]` and sets its `yaw`.
   `--desktop`. This preset limits the menu and shortcuts to **1** Lantern Quarter (start),
   **2** the test pier with the full fleet, **3** the character studio and **4** the four
   building studies. In the studio, click or use N/P to select a figure, A/D to turn it,
-  Space to walk or stop and H to return to the cast. In the building studies, N/P steps
+  S to inspect shoes or return to full height, Space to walk or stop and H to return to
+  the cast. N/P keeps the viewing angle while comparing shoes. In the building studies, N/P steps
   through the buildings, B shows all four and Z/X frames the entrance or roof.
   Run the desktop smoke test on macOS with
   `Godot --path . --position -2500,-2500 --script res://charsheet/check.gd -- --desktop --hud`.

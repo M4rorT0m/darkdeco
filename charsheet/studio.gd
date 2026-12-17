@@ -1,5 +1,5 @@
 extends Node
-## Level studio lens. The camera stays put while the chosen outfit moves forward.
+## Level studio lens. Shoe inspection lowers the framing without tilting it.
 const Sim = preload("res://scripts/sim.gd")
 const Sheet = preload("res://charsheet/actors/sheet.gd")
 const DIST := 7.65
@@ -7,12 +7,13 @@ var camera: Camera3D
 var sheet: Sheet
 var selected := -1
 var walking := false
+var shoes := false
 var caption: Label
 
 
 func setup(look, _cfg, opts: Dictionary) -> void:
 	camera = look.camera
-	camera.position = Vector3(0, 0.84, DIST)
+	camera.position.z = DIST
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	sheet = get_tree().get_first_node_in_group("studio_cast")
@@ -38,8 +39,12 @@ func setup(look, _cfg, opts: Dictionary) -> void:
 
 func _fit() -> void:
 	var size := get_viewport().get_visible_rect().size
-	var height := maxf(3.45, 6.48 * size.y / maxf(1, size.x))
-	camera.size = camera.near * height / DIST
+	var aspect := size.y / maxf(1, size.x)
+	camera.position.y = 0.245 if shoes else 0.84
+	if shoes:
+		camera.size = camera.near * maxf(0.72, 1.16 * aspect) / (DIST - Sheet.FRONT.z)
+	else:
+		camera.size = camera.near * maxf(3.45, 6.48 * aspect) / DIST
 	camera.frustum_offset = Vector2.ZERO
 
 
@@ -65,6 +70,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select(Sheet.LEAD if selected < 0 else posmod(selected + step, sheet.figures.size()))
 		KEY_H, KEY_B:
 			_select(-1)
+		KEY_S:
+			if selected >= 0:
+				shoes = not shoes
+				var rig := sheet.figures[selected]
+				if shoes and is_zero_approx(rig.rotation.y):
+					rig.rotation_degrees.y = 56.0
+				_fit()
+				_caption()
 		KEY_SPACE:
 			walking = not walking
 			if not walking:
@@ -75,16 +88,24 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _select(i: int) -> void:
+	var angle := sheet.figures[selected].rotation.y if shoes else 0.0
 	selected = i
 	sheet.arrange(i)
+	if selected < 0:
+		shoes = false
+		_fit()
+	elif shoes:
+		sheet.figures[selected].rotation.y = angle
 	_caption()
 
 
 func _caption() -> void:
 	var label := "Klick auf Figur    ·    N / P   Auswahl"
 	if selected >= 0:
-		label = "%02d   %s     ·     N / P   Auswahl     ·     A / D   Drehen     ·     H   Alle" % [
-			selected + 1, String(Sheet.CAST[selected].title).to_upper()]
+		var outfit: Dictionary = Sheet.CAST[selected]
+		var title: String = outfit.get("footwear", "Anzugsschuhe") if shoes else outfit.title
+		label = "%02d   %s     ·     N / P   Auswahl     ·     A / D   Drehen     ·     S   %s     ·     H   Alle" % [
+			selected + 1, title.to_upper(), "Ganze Figur" if shoes else "Schuhe"]
 	caption.text = label + "     ·     Leertaste   " + ("Anhalten" if walking else "Gehen") + "     ·     M   Szenen"
 
 

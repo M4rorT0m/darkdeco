@@ -17,6 +17,7 @@ extends Node3D
 ##  cfg "mocap": true drives pose_walk from motion capture (scripts/actors/gait_clips.gd: a
 ##  CMU walk + run cycle, blended by amount 1 -> 1.3) instead of the procedural cycle.
 
+const DetectiveHair = preload("res://scripts/actors/detective_hair.gd")
 const DetectiveFace = preload("res://scripts/actors/detective_face.gd")
 const Builder = preload("res://scripts/builder.gd")
 const Gait = preload("res://scripts/actors/gait_clips.gd")
@@ -629,8 +630,22 @@ func _build_hair(hair: Color, rx_hat: float) -> void:
 	hair_full_node = Node3D.new()
 	hair_full_node.name = "hair"
 	neck.add_child(hair_full_node)
-	var b = _builder(hair_full_node)
-	b.light = rx_hat
+	hair_hat_node = Node3D.new()
+	hair_hat_node.name = "hair_under_hat"
+	neck.add_child(hair_hat_node)
+	for part in [hair_full_node, hair_hat_node]:
+		var b = _builder(part)
+		b.light = rx_hat
+		if cfg.get("portrait", false):
+			DetectiveHair.build(self, b, hair, part == hair_hat_node)
+		elif part == hair_hat_node:
+			_build_hat_hair(b, hair)
+		else:
+			_build_swept_hair(b, hair)
+		_finish(b, 50.0)
+
+
+func _build_swept_hair(b, hair: Color) -> void:
 	# short sides and back: a thin layer close to the head, a shade darker
 	var side_col := _tone(hair, 0.86)
 	var rings: Array = []
@@ -675,13 +690,9 @@ func _build_hair(hair: Color, rx_hat: float) -> void:
 		b.loft(caps[i], caps[i + 1], hair, false)
 	b.poly(caps[0], hair, Vector3(0, 0, 1))
 	b.poly(caps[caps.size() - 1], hair, Vector3(0, 0, -1))
-	_finish(b, 50.0)
 
-	hair_hat_node = Node3D.new()
-	hair_hat_node.name = "hair_under_hat"
-	neck.add_child(hair_hat_node)
-	b = _builder(hair_hat_node)
-	b.light = rx_hat
+
+func _build_hat_hair(b, hair: Color) -> void:
 	var lo := PackedVector3Array()
 	var mid := PackedVector3Array()
 	var hi := PackedVector3Array()
@@ -694,7 +705,6 @@ func _build_hair(hair: Color, rx_hat: float) -> void:
 	_hair_edge_fill(b, lo, hair)
 	b.loft(lo, mid, hair, false)
 	b.loft(mid, hi, hair, false)
-	_finish(b, 50.0)
 
 
 func _hair_edge_fill(b, edge: PackedVector3Array, hair: Color) -> void:

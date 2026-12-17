@@ -1,28 +1,14 @@
 extends Node3D
-## Left to right, with the detective in the centre and closer to the lens.
+## The detective stands on the central podium between two tiers of guests.
 const PersonRig = preload("res://scripts/actors/person_rig.gd")
-const Wardrobe = preload("res://charsheet/wardrobe.gd")
-const LEAD := 4
+const Wardrobe = preload("res://scripts/actors/wardrobe.gd")
+const Evening = preload("res://scripts/actors/evening_rig.gd")
+const LEAD := Wardrobe.LEAD
 const FRONT := Vector3(0, 0, 2.15)
-const CAST := [
-	{"title": "Zweireiher", "angle": 35, "height_scale": 0.93, "cut": "short", "coat": "#283840", "brim_scale": 0.88, "legs_w": 0.54,
-		"footwear": Wardrobe.CHELSEA, "leather": "#49362c"},
-	{"title": "Abendanzug", "angle": 12, "height_scale": 1.04, "cut": "suit", "coat": "#141e26", "tie": "#324753", "hat_on": false, "legs_w": 0.5,
-		"footwear": Wardrobe.OXFORD, "leather": "#21272c"},
-	{"title": "Stehkragen", "angle": -8, "height_scale": 0.97, "cut": "closed", "coat": "#3b474b", "hat": "#2a343a", "torso_w": 1.07,
-		"footwear": Wardrobe.BOOTS, "leather": "#302827"},
-	{"title": "Stadtmantel", "angle": 23, "height_scale": 1.01, "cut": "trench", "coat": "#293539", "hat_on": false, "hem_y": -0.42,
-		"footwear": Wardrobe.LOAFER, "leather": "#4a332b"},
-	{"title": "Detektiv", "angle": -9, "cut": "trench", "coat": "#16191c"},
-	{"title": "Kurzmantel", "angle": -20, "height_scale": 0.96, "cut": "short", "coat": "#35444c", "hat_on": false, "legs_w": 0.42,
-		"footwear": Wardrobe.BOOTS, "leather": "#222c31"},
-	{"title": "Geschlossener Trenchcoat", "angle": 7, "height_scale": 1.045, "cut": "closed", "coat": "#17252c", "hat_on": false, "hem_y": -0.59,
-		"footwear": Wardrobe.CHELSEA, "leather": "#25272a"},
-	{"title": "Anzug mit Fedora", "angle": -11, "height_scale": 0.95, "cut": "suit", "coat": "#29373d", "hat": "#1a252a", "tie": "#131a1f", "brim_scale": 1.05,
-		"footwear": Wardrobe.SPECTATOR, "leather": "#1a2127"},
-	{"title": "Reisemantel", "angle": -38, "height_scale": 1.02, "cut": "trench", "coat": "#23313c", "brim_scale": 0.96, "hem_y": -0.61,
-		"footwear": Wardrobe.LOAFER, "leather": "#303940"},
-]
+const LINEUP := [[0, 11, 1, 13, 9, 16, 5, 12, 7, 18], [15, 2, 14, 3, 17, 10, 19, 6, 20, 8]]
+const SUITS := Wardrobe.SUITS
+const CAST := SUITS + Evening.LOOKS
+var stands: Node3D
 var figures: Array[Node3D] = []
 
 
@@ -48,18 +34,9 @@ func setup(world, opts: Dictionary) -> void:
 			base.key = Vector3(key[0], key[1], key[2])
 	# Preserve the tooling's old six poses and camera coordinates for head crops.
 	var poses := [0, 40, 90, 180, 90, 180] if opts.has("sheet-turnaround") else []
-	for i in (CAST.size() if poses.is_empty() else poses.size()):
+	for i in (SUITS.size() if poses.is_empty() else poses.size()):
 		var cfg := base.duplicate()
-		if poses.is_empty() and i != LEAD:
-			cfg.merge({"brim_scale": 1.0, "shirt": "#b2ada0", "tie": "#1b2a34", "sweater": "#101d25",
-				"trousers": "#172027", "hair": "#15191b"}, true)
-			cfg.merge(CAST[i], true)
-			if cfg.cut == "suit":
-				cfg.merge({"hem_y": -0.085, "hem_side": 0.177, "hem_front": 0.157,
-					"hem_back": 0.15, "trousers": cfg.coat}, true)
-			elif cfg.cut == "short":
-				cfg.merge({"hem_y": -0.279, "hem_side": 0.206, "hem_back": 0.18}, true)
-		else:
+		if not poses.is_empty() or i == LEAD:
 			cfg.coat = opts.get("sheet-coat", cfg.coat)
 			cfg.hat_on = opts.get("sheet-hat", "1") != "0"
 			cfg.brim_scale = float(opts.get("sheet-brim", cfg.brim_scale))
@@ -69,7 +46,9 @@ func setup(world, opts: Dictionary) -> void:
 		rig.name = "Figure%d" % i
 		add_child(rig)
 		if poses.is_empty() and i != LEAD:
-			rig.setup_npc(world, cfg, cfg.footwear, cfg.leather)
+			rig.setup_suit(world, cfg, i)
+		elif poses.is_empty():
+			rig.setup_detective(world, cfg)
 		else:
 			rig.setup(world, cfg)
 		if not poses.is_empty():
@@ -78,22 +57,65 @@ func setup(world, opts: Dictionary) -> void:
 			if i >= 4:
 				rig.pose_walk(0.5, 1.0, 1.0)
 			continue
-		rig.scale = Vector3.ONE * float(cfg.get("height_scale", 1.0))
 		figures.append(rig)
 		_shadow(world, rig)
 	if not figures.is_empty():
+		for i in Evening.LOOKS.size():
+			var guest := Evening.new()
+			guest.name = "Guest%d" % i
+			add_child(guest)
+			guest.setup_guest(world, base, i)
+			figures.append(guest)
+			_shadow(world, guest)
+		_build_stands(world)
 		add_to_group("studio_cast")
 		arrange(-1)
 
 
+func _build_stands(world) -> void:
+	stands = Node3D.new()
+	add_child(stands)
+	var b = world.new_builder(stands, "risers")
+	b.fog = 0.0
+	b.light = 0.0
+	for side in [-1, 1]:
+		var x: float = 2.85 * side
+		b.box_d(x - 2.17, x + 2.17, 0, 2.27, 0.656, 1.4, {"vgrad": [0, 2.27, "#354852", "#506974", 1.0]})
+		b.box_d(x - 2.17, x + 2.17, 2.14, 2.265, 0.641, 0.68, "#15242c")
+		for y in [2.171, 2.227]:
+			b.box_d(x - 2.17, x + 2.17, y, y + 0.009, 0.632, 0.68, "#93836b")
+		b.box_d(x - 2.17, x + 2.17, 2.27, 5.6, 1.30, 1.36, {"vgrad": [2.27, 5.5, "#5b727a", "#1a2c36", 1.0]})
+		for j in 3:
+			var edge: float = side * (4.68 + j * 0.085)
+			b.box_d(edge - 0.007, edge + 0.007, 2.27, 5.6, 1.27, 1.31, "#879695")
+	for i in range(-5, 6):
+		var x: float = i * 0.131
+		var h := 4.66 - absf(i) * 0.154
+		b.box_d(x - 0.066, x + 0.066, 0, h, 1.11, 1.38, "#1b2b32")
+		b.box_d(x - 0.058, x + 0.058, 0.05, h - 0.023, 1.09, 1.11, {"vgrad": [0, h, "#71523b", "#ffd299", 1.0]})
+	b.box_d(-0.355, 0.355, 0, 0.49, -4.01, -3.15, {"all": "#12222b", "top": "#293740"})
+	b.box_d(-0.355, 0.355, 0.441, 0.451, -4.02, -4.0, "#bb9569")
+	b.commit()
+
+
 func arrange(selected: int) -> void:
+	stands.visible = selected < 0
 	for i in figures.size():
 		var rig := figures[i]
 		rig.visible = selected < 0 or i == selected
-		var side := i - LEAD
-		var x := 0.666 * side + signi(side) * 0.132
-		rig.position = FRONT if i == LEAD or selected >= 0 else Vector3(x, 0, -0.035 * absi(side))
-		rig.rotation_degrees.y = CAST[i].angle if selected < 0 else 0
+		rig.rotation.y = 0
+		rig.position = FRONT
+	if selected < 0:
+		figures[LEAD].position = Vector3(0, 0.49, 3.65)
+		figures[LEAD].rotation_degrees.y = CAST[LEAD].angle
+		for row in LINEUP.size():
+			for slot in LINEUP[row].size():
+				var i: int = LINEUP[row][slot]
+				var side := -1 if slot < 5 else 1
+				var x: float = (slot - 4.5) * 0.717 + side * 0.631
+				var rig := figures[i]
+				rig.position = Vector3(x, 0, 0) if row == 0 else Vector3(x * 1.1, 2.27, -0.83)
+				rig.rotation_degrees.y = -side * absf(float(CAST[i].get("angle", 8 + slot % 3 * 7)))
 	rest(selected)
 
 

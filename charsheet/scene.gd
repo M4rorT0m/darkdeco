@@ -1,6 +1,6 @@
 extends RefCounted
 ## Scene "charsheet": the NPC and character-design test stand for the shared figure rig.
-## Scene 3 shows the detective in front of a small cast of coat, suit, hat and hair variants.
+## Scene 3 shows the detective in front of two tiers of guests in coats, suits and evening gowns.
 
 const TITLE := "NPC / Character Design"
 

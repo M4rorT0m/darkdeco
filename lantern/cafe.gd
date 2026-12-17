@@ -194,7 +194,7 @@ func _people() -> void:
 			rig.rotation.y = PI - 0.18
 			rig.pose_sit(0.0)
 		else:
-			rig.setup_npc(room, look, Npc.OXFORD, "#161c21")
+			rig.setup_outfit(room, look, Npc.OXFORD, Npc.INK)
 			# Leave 0.79 m clear between the attendant and the rear worktop.
 			rig.position = Vector3(1.13, 0, -4.25)
 			rig.rotation.y = -0.72

@@ -8,7 +8,7 @@ func build(b) -> void:
 	b.view_origin = Vector3(0, 0.84, 7.65)
 	# Cool light at shoulder height, falling into shadow at the skirting.
 	var levels := [[-1.0, "#192932"], [0.0, "#304851"], [1.32, "#607a80"],
-		[1.86, "#516b74"], [2.65, "#21343e"], [5.0, "#10191f"]]
+		[1.86, "#516b74"], [2.65, "#21343e"], [5.0, "#10191f"], [12.0, "#10191f"]]
 	for i in range(1, levels.size()):
 		var low: Array = levels[i - 1]
 		var high: Array = levels[i]

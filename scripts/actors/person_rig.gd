@@ -698,7 +698,15 @@ static func trouser_ring(y: float, rx: float, zf: float, zb: float, k: float = 1
 	return pts
 
 
-## Shin-local. A fitted outfit can end the trousers at the top of a boot.
+func _build_thigh(b, lw: float, trousers: Color) -> void:
+	# thighs stay inside the coat: kept slim so a trailing leg never pokes through it
+	stack(b, [
+		trouser_ring(-THIGH, lerpf(0.06, 0.072, lw), lerpf(0.064, 0.076, lw), lerpf(0.062, 0.072, lw), lw),
+		trouser_ring(0.04, lerpf(0.062, 0.068, lw), lerpf(0.064, 0.07, lw), lerpf(0.060, 0.066, lw), lw),
+	], trousers)
+
+
+## Shin-local. Fitted outfits can shape the break to each shoe.
 func _build_shin(b, lw: float, trousers: Color) -> void:
 	var hem_lo: float = lerpf(-SHIN + 0.02, -SHIN + 0.005, lw)
 	stack(b, [
@@ -920,11 +928,7 @@ func _build_meshes() -> void:
 	for i in 2:
 		b = _builder(hips[i])
 		b.light = rx_legs
-		# thighs stay inside the coat: kept slim so a trailing leg never pokes through it
-		stack(b, [
-			trouser_ring(-THIGH, lerpf(0.06, 0.072, lw), lerpf(0.064, 0.076, lw), lerpf(0.062, 0.072, lw), lw),
-			trouser_ring(0.04, lerpf(0.062, 0.068, lw), lerpf(0.064, 0.07, lw), lerpf(0.060, 0.066, lw), lw),
-		], trousers)
+		_build_thigh(b, lw, trousers)
 		_finish(b)
 		b = _builder(knees[i])
 		b.light = rx_legs
@@ -1249,7 +1253,8 @@ func _pose_mocap(phase: float, amount: float, speed01: float, extra: Dictionary)
 	var row := _gait_row(phase, maxf(amount, 1.0))
 	var k_stride: float = float(cfg.get("mocap_stride", 1.0))
 	# pelvis height: the clip's bob around the standing height (scaled in with amount)
-	var h: float = lerpf(HIP_Y, ANKLE_H + row[10] * LEG, g)
+	var rest_height := HIP_Y + float(cfg.get("stand_lift", 0.0))
+	var h: float = lerpf(rest_height, ANKLE_H + row[10] * LEG, g)
 	var breath: float = float(extra.get("breath", 0.0))
 	var bank: float = deg_to_rad(float(extra.get("bank", 0.0)))
 	var sway: float = 0.008 * g * cos(TAU * phase)
@@ -1264,7 +1269,7 @@ func _pose_mocap(phase: float, amount: float, speed01: float, extra: Dictionary)
 		var o: int = 0 if i == 0 else 3
 		# ankle relative to the hip joint; at amount 0 both feet stand under the hips
 		var az: float = row[o] * LEG * k_stride * g
-		var stand_y: float = -(HIP_Y - ANKLE_H)
+		var stand_y: float = ANKLE_H - rest_height
 		var ay: float = lerpf(stand_y, row[o + 1] * LEG, g)
 		# keep the planted foot on the ground: the ankle never sinks below ANKLE_H
 		ay = maxf(ay, ANKLE_H - h)

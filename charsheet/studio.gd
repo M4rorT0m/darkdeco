@@ -15,8 +15,8 @@ func setup(look, _cfg, opts: Dictionary) -> void:
 	camera = look.camera
 	camera.position.z = DIST
 	get_viewport().size_changed.connect(_fit)
-	_fit()
 	sheet = get_tree().get_first_node_in_group("studio_cast")
+	_fit()
 	if sheet == null:
 		return
 	if not Sim.shot_mode:
@@ -46,6 +46,10 @@ func _fit() -> void:
 	else:
 		camera.size = camera.near * maxf(3.45, 6.48 * aspect) / DIST
 	camera.frustum_offset = Vector2.ZERO
+	if selected < 0 and sheet != null:
+		var frame := maxf(4.95, 8.68 * aspect)
+		camera.size = camera.near * frame / DIST
+		camera.frustum_offset.y = camera.near * (1.84 - camera.position.y) / DIST
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -96,6 +100,8 @@ func _select(i: int) -> void:
 		_fit()
 	elif shoes:
 		sheet.figures[selected].rotation.y = angle
+	else:
+		_fit()
 	_caption()
 
 
@@ -103,7 +109,7 @@ func _caption() -> void:
 	var label := "Klick auf Figur    ·    N / P   Auswahl"
 	if selected >= 0:
 		var outfit: Dictionary = Sheet.CAST[selected]
-		var title: String = outfit.get("footwear", "Anzugsschuhe") if shoes else outfit.title
+		var title: String = sheet.figures[selected].footwear if shoes else outfit.title
 		label = "%02d   %s     ·     N / P   Auswahl     ·     A / D   Drehen     ·     S   %s     ·     H   Alle" % [
 			selected + 1, title.to_upper(), "Ganze Figur" if shoes else "Schuhe"]
 	caption.text = label + "     ·     Leertaste   " + ("Anhalten" if walking else "Gehen") + "     ·     M   Szenen"

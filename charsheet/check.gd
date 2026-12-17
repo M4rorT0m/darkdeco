@@ -4,6 +4,7 @@ extends SceneTree
 const Sim = preload("res://scripts/sim.gd")
 const Sheet = preload("res://charsheet/actors/sheet.gd")
 const Npc = preload("res://scripts/actors/npc_rig.gd")
+const Evening = preload("res://scripts/actors/evening_rig.gd")
 const Fleet = preload("res://speeder/variants/session.gd")
 const Plan = preload("res://lineup/plan.gd")
 var failures := 0
@@ -51,10 +52,41 @@ func change(code: Key, expected: String) -> bool:
 	return Sim.scene == expected
 
 
-func check_stance(rig: Npc) -> void:
+func check_upright(rig: Npc) -> void:
 	var head := rig.to_local(rig.neck.to_global(Vector3(0, 0.12, 0.055)))
 	var shoulders := rig.to_local((rig.shoulders[0].global_position + rig.shoulders[1].global_position) * 0.5)
 	check(absf(head.z - shoulders.z) < 0.025, "head over shoulders " + str(rig.name))
+
+
+func check_player() -> void:
+	var player = get_first_node_in_group("player")
+	if not player or not (player.rig is Npc):
+		check(false, "detective walking rig in " + Sim.scene)
+		return
+	var rig := player.rig as Npc
+	check_upright(rig)
+	for phase in 32:
+		rig.pose_walk(phase / 32.0, 1.0, 1.0)
+		check_upright(rig)
+	rig.pose_walk(0.25, 0.0, 0.0)
+	check(rig.footwear == Npc.OXFORD, "detective shoes in " + Sim.scene)
+
+
+func check_promenade() -> void:
+	var guests := {}
+	for figure in current_scene.find_children("Guest*", "Node3D", true, false):
+		if figure is Npc and figure.cfg.has("title"):
+			check_upright(figure)
+			var title: String = figure.cfg.title
+			check(not guests.has(title), "one street guest per outfit " + title)
+			guests[title] = true
+	for i in Sheet.CAST.size():
+		if i != Sheet.LEAD:
+			check(guests.has(Sheet.CAST[i].title), "street guest " + Sheet.CAST[i].title)
+
+
+func check_stance(rig: Npc) -> void:
+	check_upright(rig)
 	var shoe := rig.ankles[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var verts: PackedVector3Array = shoe.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for step in 16:
@@ -64,7 +96,7 @@ func check_stance(rig: Npc) -> void:
 			var foot: Transform3D = ankle.global_transform * shoe.transform
 			for v in verts:
 				lowest = minf(lowest, (foot * v).y)
-		check(absf(lowest) < 0.001, "ground contact %s step %d" % [rig.footwear, step])
+		check(absf(lowest - rig.global_position.y) < 0.001, "ground contact %s step %d" % [rig.footwear, step])
 
 
 func studio() -> void:
@@ -74,25 +106,34 @@ func studio() -> void:
 	if not cast:
 		check(false, "studio actors loaded")
 		return
-	check(cast.figures.size() == 9, "detective and eight NPCs")
+	check(cast.figures.size() == 21, "detective and twenty guests")
 	var styles := {}
+	var gowns := 0
+	var fur := 0
 	for i in cast.figures.size():
 		var npc := cast.figures[i] as Npc
-		if i == Sheet.LEAD:
-			check(npc.footwear.is_empty(), "detective keeps original footwear")
-			continue
 		check_stance(npc)
-		styles[npc.footwear] = true
-	check(styles.size() == 5 and not styles.has(""), "five NPC shoe designs")
+		if i == Sheet.LEAD:
+			check(npc.footwear == Npc.OXFORD, "detective in Oxfords")
+		elif npc is Evening:
+			gowns += 1
+		else:
+			styles[npc.footwear] = true
+			if npc.cfg.has("fur"):
+				fur += 1
+	check(gowns == 10 and fur == 2, "ten gowns and two fur collars")
+	check(styles.size() == 5 and not styles.has(""), "five men's shoe designs")
 	cast.rest(-1)
-	var last := -INF
+	for row in Sheet.LINEUP:
+		var last := -INF
+		for i in row:
+			var x := camera.unproject_position(cast.figures[i].global_position).x
+			check(x > last, "cast in screen order")
+			last = x
 	for rig in cast.figures:
 		var p := rig.global_position
 		for point in [p, p + 1.89 * rig.scale.y * Vector3.UP, p + 0.30 * Vector3.RIGHT, p + 0.30 * Vector3.LEFT]:
 			check(camera.is_position_in_frustum(point), "full figure " + str(rig.name))
-		var x := camera.unproject_position(p).x
-		check(x > last, "cast in screen order")
-		last = x
 	await shot("characters")
 	key(KEY_N)
 	check(layer.selected == Sheet.LEAD, "N selects detective")
@@ -119,17 +160,20 @@ func studio() -> void:
 	key(KEY_S)
 	key(KEY_H)
 	check(layer.selected == -1 and not layer.shoes and is_equal_approx(camera.position.y, height), "H shows full cast")
-	var click := InputEventMouseButton.new()
-	click.position = camera.unproject_position(cast.figures[1].position + Vector3.UP)
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	Sim.shot_mode = false
-	root.push_input(click, true)
-	click.pressed = false
-	root.push_input(click, true)
-	Sim.shot_mode = true
-	check(layer.selected == 1, "select by click")
-	var focus := cast.figures[1]
+	for i in cast.figures.size():
+		var click := InputEventMouseButton.new()
+		click.position = camera.unproject_position(cast.figures[i].position + Vector3.UP)
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		Sim.shot_mode = false
+		root.push_input(click, true)
+		click.pressed = false
+		root.push_input(click, true)
+		Sim.shot_mode = true
+		check(layer.selected == i, "select by click " + str(i))
+		key(KEY_H)
+	key(KEY_N)
+	var focus := cast.figures[Sheet.LEAD]
 	var before := focus.rotation.y
 	Input.action_press("move_right")
 	Sim.shot_mode = false
@@ -165,8 +209,15 @@ func run() -> void:
 	if not folder.is_empty():
 		DirAccess.make_dir_recursive_absolute(folder)
 	await process_frame
+	if Sim.scene == "charsheet":
+		await studio()
+		print("[studio] failures: ", failures)
+		quit(0 if failures == 0 else 1)
+		return
 	check(main.scene_keys == ["lantern", "pier", "charsheet", "lineup"], "desktop shortcuts")
 	check(Sim.scene == "lantern", "start in Lantern Quarter")
+	check_player()
+	check_promenade()
 	key(KEY_M)
 	check(main.menu.is_open and main.menu._rows.size() == 4, "four menu rows")
 	await shot("menu")
@@ -175,6 +226,7 @@ func run() -> void:
 		key(digit)
 	check(not main._switching, "no other shortcuts")
 	if await change(KEY_2, "pier"):
+		check_player()
 		check(current_scene.find_children("Rotors", "", true, false).size() == Fleet.IDS.size(), "all cars")
 		await shot("pier")
 	if await change(KEY_3, "charsheet"):
